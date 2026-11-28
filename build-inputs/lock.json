@@ -1,7 +1,7 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:583b16649c4753f93e3d3d0e555822d692911de71d74e0299694d12565bd3afc",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:a3102a16a67b72b80b5f9263ca909821b33d0f6c73715c148b3cc14a49999ff4",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:30c120e9b7ad3d7c94ae9ead413025f316775adf94f8d5fb3f9a62f808f0763a",
+    "base": "quay.io/fedora/fedora-bootc@sha256:7611fa525a6c29a44fc12e7d860f8a5b1cdc658e2d5f69ab23a897cf8345f608",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
     "image_builder": "ghcr.io/osbuild/image-builder@sha256:9001c32779a0778c86e3bc01ed0a21b98575d79f2fc8fb0132a033993568bcd9",
@@ -26,14 +26,14 @@
       "adwaita-sans-fonts\t0\t51.0\t1.fc45\tnoarch\tadwaita-fonts-51.0-1.fc45.src.rpm",
       "alsa-lib\t0\t1.2.16.1\t2.fc45\tx86_64\talsa-lib-1.2.16.1-2.fc45.src.rpm",
       "alternatives\t0\t1.33\t6.fc45\tx86_64\tchkconfig-1.33-6.fc45.src.rpm",
-      "amd-gpu-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
-      "amd-ucode-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "amd-gpu-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
+      "amd-ucode-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "appstream\t0\t1.1.3\t4.fc45\tx86_64\tappstream-1.1.3-4.fc45.src.rpm",
       "appstream-data\t0\t45\t3.fc45\tnoarch\tappstream-data-45-3.fc45.src.rpm",
       "aribb24\t0\t1.0.3^20160216git5e9be27\t6.fc45\tx86_64\taribb24-1.0.3^20160216git5e9be27-6.fc45.src.rpm",
       "at-spi2-atk\t0\t2.62.2\t1.fc45\tx86_64\tat-spi2-core-2.62.2-1.fc45.src.rpm",
       "at-spi2-core\t0\t2.62.2\t1.fc45\tx86_64\tat-spi2-core-2.62.2-1.fc45.src.rpm",
-      "atheros-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "atheros-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "atk\t0\t2.62.2\t1.fc45\tx86_64\tat-spi2-core-2.62.2-1.fc45.src.rpm",
       "attr\t0\t2.6.0\t2.fc45\tx86_64\tattr-2.6.0-2.fc45.src.rpm",
       "audit-libs\t0\t4.2.1\t2.fc45\tx86_64\taudit-4.2.1-2.fc45.src.rpm",
@@ -59,7 +59,7 @@
       "bootupd\t0\t0.3.2\t1.fc45\tx86_64\trust-bootupd-0.3.2-1.fc45.src.rpm",
       "brave-keyring\t0\t1.19\t1\tnoarch\tbrave-keyring-1.19-1.src.rpm",
       "brave-origin\t0\t1.100.59\t1\tx86_64\tbrave-origin-1.100.59-1.src.rpm",
-      "brcmfmac-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "brcmfmac-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "btrfs-progs\t0\t7.1\t1.fc45\tx86_64\tbtrfs-progs-7.1-1.fc45.src.rpm",
       "bubblewrap\t0\t0.13.1\t1.fc45\tx86_64\tbubblewrap-0.13.1-1.fc45.src.rpm",
       "bzip2\t0\t1.0.8\t24.fc45\tx86_64\tbzip2-1.0.8-24.fc45.src.rpm",
@@ -74,7 +74,7 @@
       "checkpolicy\t0\t3.11\t2.fc45\tx86_64\tcheckpolicy-3.11-2.fc45.src.rpm",
       "chrony\t0\t4.9\t1.fc45\tx86_64\tchrony-4.9-1.fc45.src.rpm",
       "chunkah\t0\t0.7.1\t1.fc45\tx86_64\tchunkah-0.7.1-1.fc45.src.rpm",
-      "cirrus-audio-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "cirrus-audio-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "clevis\t0\t24\t1.fc45\tx86_64\tclevis-24-1.fc45.src.rpm",
       "clevis-dracut\t0\t24\t1.fc45\tx86_64\tclevis-24-1.fc45.src.rpm",
       "clevis-luks\t0\t24\t1.fc45\tx86_64\tclevis-24-1.fc45.src.rpm",
@@ -230,8 +230,8 @@
       "gnome-bluetooth\t1\t47.2\t3.fc45\tx86_64\tgnome-bluetooth-47.2-3.fc45.src.rpm",
       "gnome-bluetooth-libs\t1\t47.2\t3.fc45\tx86_64\tgnome-bluetooth-47.2-3.fc45.src.rpm",
       "gnome-color-manager\t0\t3.36.2\t10.fc45\tx86_64\tgnome-color-manager-3.36.2-10.fc45.src.rpm",
-      "gnome-control-center\t0\t51.1\t1.fc45.mertensia2\tx86_64\tgnome-control-center-51.1-1.fc45.mertensia2.src.rpm",
-      "gnome-control-center-filesystem\t0\t51.1\t1.fc45.mertensia2\tnoarch\tgnome-control-center-51.1-1.fc45.mertensia2.src.rpm",
+      "gnome-control-center\t0\t51.2.1\t1.fc45.mertensia2\tx86_64\tgnome-control-center-51.2.1-1.fc45.mertensia2.src.rpm",
+      "gnome-control-center-filesystem\t0\t51.2.1\t1.fc45.mertensia2\tnoarch\tgnome-control-center-51.2.1-1.fc45.mertensia2.src.rpm",
       "gnome-desktop3\t0\t51.0\t1.fc45\tx86_64\tgnome-desktop3-51.0-1.fc45.src.rpm",
       "gnome-desktop4\t0\t51.0\t1.fc45\tx86_64\tgnome-desktop3-51.0-1.fc45.src.rpm",
       "gnome-firmware\t0\t49.0\t12.fc45\tx86_64\tgnome-firmware-49.0-12.fc45.src.rpm",
@@ -633,13 +633,13 @@
       "icu-tzdata\t0\t2026f\t1.fc45\tnoarch\ticu-tzdata-2026f-1.fc45.src.rpm",
       "iio-sensor-proxy\t0\t3.9\t3.fc45\tx86_64\tiio-sensor-proxy-3.9-3.fc45.src.rpm",
       "ilbc\t0\t3.0.4\t21.fc45\tx86_64\tilbc-3.0.4-21.fc45.src.rpm",
-      "ima-evm-utils-libs\t0\t1.6.2\t12.fc45\tx86_64\tima-evm-utils-1.6.2-12.fc45.src.rpm",
+      "ima-evm-utils-libs\t0\t1.7\t1.fc45\tx86_64\tima-evm-utils-1.7-1.fc45.src.rpm",
       "inih\t0\t62\t3.fc45\tx86_64\tinih-62-3.fc45.src.rpm",
       "inih-cpp\t0\t62\t3.fc45\tx86_64\tinih-62-3.fc45.src.rpm",
-      "intel-audio-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
-      "intel-gpu-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "intel-audio-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
+      "intel-gpu-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "intel-mediasdk\t0\t23.2.2\t12.fc45\tx86_64\tintel-mediasdk-23.2.2-12.fc45.src.rpm",
-      "intel-npu-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "intel-npu-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "intel-vpl-gpu-rt\t0\t26.3.4\t1.fc45\tx86_64\tintel-vpl-gpu-rt-26.3.4-1.fc45.src.rpm",
       "iproute\t0\t7.0.0\t2.fc45\tx86_64\tiproute-7.0.0-2.fc45.src.rpm",
       "iproute-tc\t0\t7.0.0\t2.fc45\tx86_64\tiproute-7.0.0-2.fc45.src.rpm",
@@ -676,9 +676,9 @@
       "keyutils-libs\t0\t1.6.3\t8.fc45\tx86_64\tkeyutils-1.6.3-8.fc45.src.rpm",
       "kmod\t0\t34.2\t6.fc45\tx86_64\tkmod-34.2-6.fc45.src.rpm",
       "kmod-libs\t0\t34.2\t6.fc45\tx86_64\tkmod-34.2-6.fc45.src.rpm",
-      "kmscon\t0\t10.1.1\t3.fc45\tx86_64\tkmscon-10.1.1-3.fc45.src.rpm",
+      "kmscon\t0\t10.1.2\t1.fc45\tx86_64\tkmscon-10.1.2-1.fc45.src.rpm",
       "kpartx\t0\t0.14.3\t2.fc45\tx86_64\tdevice-mapper-multipath-0.14.3-2.fc45.src.rpm",
-      "krb5-libs\t0\t1.22.2\t11.fc45\tx86_64\tkrb5-1.22.2-11.fc45.src.rpm",
+      "krb5-libs\t0\t1.22.3\t1.fc45\tx86_64\tkrb5-1.22.3-1.fc45.src.rpm",
       "lame-libs\t0\t4.0\t1.fc45\tx86_64\tlame-4.0-1.fc45.src.rpm",
       "lcms2\t0\t2.16\t8.fc45\tx86_64\tlcms2-2.16-8.fc45.src.rpm",
       "less\t0\t710\t2.fc45\tx86_64\tless-710-2.fc45.src.rpm",
@@ -874,7 +874,7 @@
       "libqrtr-glib\t0\t1.2.2\t10.fc45\tx86_64\tlibqrtr-glib-1.2.2-10.fc45.src.rpm",
       "librepo\t0\t1.22.1\t1.fc45\tx86_64\tlibrepo-1.22.1-1.fc45.src.rpm",
       "libreport-filesystem\t0\t2.17.15\t14.fc45\tnoarch\tlibreport-2.17.15-14.fc45.src.rpm",
-      "librsvg2\t0\t2.63.2\t2.fc45\tx86_64\tlibrsvg2-2.63.2-2.fc45.src.rpm",
+      "librsvg2\t0\t2.63.4\t1.fc45\tx86_64\tlibrsvg2-2.63.4-1.fc45.src.rpm",
       "libsbc\t0\t2.2\t1.fc45\tx86_64\tsbc-2.2-1.fc45.src.rpm",
       "libseccomp\t0\t2.6.1\t3.fc45\tx86_64\tlibseccomp-2.6.1-3.fc45.src.rpm",
       "libsecret\t0\t0.21.8.2\t2.fc45\tx86_64\tlibsecret-0.21.8.2-2.fc45.src.rpm",
@@ -954,8 +954,8 @@
       "libzen\t0\t0.4.41\t11.fc45\tx86_64\tlibzen-0.4.41-11.fc45.src.rpm",
       "libzip\t0\t1.12.1\t1.fc45\tx86_64\tlibzip-1.12.1-1.fc45.src.rpm",
       "libzstd\t0\t1.6.0\t1.fc45\tx86_64\tzstd-1.6.0-1.fc45.src.rpm",
-      "linux-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
-      "linux-firmware-whence\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "linux-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
+      "linux-firmware-whence\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "llvm-filesystem\t0\t23.1.6\t1.fc45\tx86_64\tllvm-23.1.6-1.fc45.src.rpm",
       "llvm-libs\t0\t23.1.6\t1.fc45\tx86_64\tllvm-23.1.6-1.fc45.src.rpm",
       "lm_sensors-libs\t0\t3.6.0\t25.fc45\tx86_64\tlm_sensors-3.6.0-25.fc45.src.rpm",
@@ -977,7 +977,7 @@
       "malcontent-libs\t0\t0.14.0\t8.fc45\tx86_64\tmalcontent-0.14.0-8.fc45.src.rpm",
       "malcontent-ui-libs\t0\t0.14.0\t8.fc45\tx86_64\tmalcontent-0.14.0-8.fc45.src.rpm",
       "man-db\t0\t2.13.1\t4.fc45\tx86_64\tman-db-2.13.1-4.fc45.src.rpm",
-      "mdadm\t0\t4.6\t2.fc45\tx86_64\tmdadm-4.6-2.fc45.src.rpm",
+      "mdadm\t0\t4.6\t3.fc45\tx86_64\tmdadm-4.6-3.fc45.src.rpm",
       "memstrack\t0\t0.2.5\t9.fc45\tx86_64\tmemstrack-0.2.5-9.fc45.src.rpm",
       "mesa-dri-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
       "mesa-filesystem\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
@@ -994,7 +994,7 @@
       "mpfr\t0\t4.2.2\t4.fc45\tx86_64\tmpfr-4.2.2-4.fc45.src.rpm",
       "mpg123-libs\t0\t1.33.6\t3.fc45\tx86_64\tmpg123-1.33.6-3.fc45.src.rpm",
       "msgraph\t0\t0.3.5\t1.fc45\tx86_64\tmsgraph-0.3.5-1.fc45.src.rpm",
-      "mt7xxx-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "mt7xxx-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "mtdev\t0\t1.1.6\t13.fc45\tx86_64\tmtdev-1.1.6-13.fc45.src.rpm",
       "mutter\t0\t51.1\t1.fc45\tx86_64\tmutter-51.1-1.fc45.src.rpm",
       "mutter-common\t0\t51.1\t1.fc45\tnoarch\tmutter-51.1-1.fc45.src.rpm",
@@ -1032,12 +1032,12 @@
       "ntfs-3g-system-compression\t0\t1.1\t3.fc45\tx86_64\tntfs-3g-system-compression-1.1-3.fc45.src.rpm",
       "ntfsprogs\t2\t2026.2.25\t3.fc45\tx86_64\tntfs-3g-2026.2.25-3.fc45.src.rpm",
       "numactl-libs\t0\t2.0.19\t5.fc45\tx86_64\tnumactl-2.0.19-5.fc45.src.rpm",
-      "nvidia-gpu-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "nvidia-gpu-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "nvme-cli\t0\t2.16\t6.fc45\tx86_64\tnvme-cli-2.16-6.fc45.src.rpm",
-      "nxpwireless-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "nxpwireless-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "oniguruma\t0\t6.9.10\t5.fc45\tx86_64\toniguruma-6.9.10-5.fc45.src.rpm",
-      "oo7-daemon\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
-      "oo7-portal\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
+      "oo7-daemon\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
+      "oo7-portal\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
       "openal-soft\t0\t1.24.2\t10.fc45\tx86_64\topenal-soft-1.24.2-10.fc45.src.rpm",
       "openapv-libs\t0\t1.1.3.0\t1.fc45\tx86_64\topenapv-1.1.3.0-1.fc45.src.rpm",
       "opencore-amr\t0\t0.1.6\t11.fc45\tx86_64\topencore-amr-0.1.6-11.fc45.src.rpm",
@@ -1060,7 +1060,7 @@
       "p11-kit-trust\t0\t0.26.6\t1.fc45\tx86_64\tp11-kit-0.26.6-1.fc45.src.rpm",
       "pam\t0\t1.7.2\t4.fc45\tx86_64\tpam-1.7.2-4.fc45.src.rpm",
       "pam-libs\t0\t1.7.2\t4.fc45\tx86_64\tpam-1.7.2-4.fc45.src.rpm",
-      "pam_oo7\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
+      "pam_oo7\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
       "pango\t0\t1.58.2\t1.fc45\tx86_64\tpango-1.58.2-1.fc45.src.rpm",
       "passim-libs\t0\t0.1.13\t1.fc45\tx86_64\tpassim-0.1.13-1.fc45.src.rpm",
       "passt\t0\t0^20261002.gcba3570\t1.fc45\tx86_64\tpasst-0^20261002.gcba3570-1.fc45.src.rpm",
@@ -1090,7 +1090,7 @@
       "plymouth-plugin-two-step\t0\t26.134.222\t6.fc45\tx86_64\tplymouth-26.134.222-6.fc45.src.rpm",
       "plymouth-scripts\t0\t26.134.222\t6.fc45\tx86_64\tplymouth-26.134.222-6.fc45.src.rpm",
       "plymouth-theme-spinner\t0\t26.134.222\t6.fc45\tx86_64\tplymouth-26.134.222-6.fc45.src.rpm",
-      "podman\t5\t6.2.0\t1.fc45\tx86_64\tpodman-6.2.0-1.fc45.src.rpm",
+      "podman\t5\t6.2.1\t1.fc45\tx86_64\tpodman-6.2.1-1.fc45.src.rpm",
       "podman-sequoia\t0\t0.3.2\t4.fc45\tx86_64\trust-podman-sequoia-0.3.2-4.fc45.src.rpm",
       "policycoreutils\t0\t3.11\t2.fc45\tx86_64\tpolicycoreutils-3.11-2.fc45.src.rpm",
       "policycoreutils-python-utils\t0\t3.11\t2.fc45\tnoarch\tpolicycoreutils-3.11-2.fc45.src.rpm",
@@ -1152,13 +1152,13 @@
       "python3-six\t0\t1.17.0\t10.fc45\tnoarch\tpython-six-1.17.0-10.fc45.src.rpm",
       "python3-urllib3\t0\t2.8.0\t3.fc45\tnoarch\tpython-urllib3-2.8.0-3.fc45.src.rpm",
       "python3-urllib3+socks\t0\t2.8.0\t3.fc45\tnoarch\tpython-urllib3-2.8.0-3.fc45.src.rpm",
-      "qcom-wwan-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "qcom-wwan-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "quota\t1\t4.11\t4.fc45\tx86_64\tquota-4.11-4.fc45.src.rpm",
       "quota-nls\t1\t4.11\t4.fc45\tnoarch\tquota-4.11-4.fc45.src.rpm",
       "rav1e-libs\t0\t0.8.1\t4.fc45\tx86_64\trust-rav1e-0.8.1-4.fc45.src.rpm",
       "rdma-core-common\t0\t64.0\t3.fc45\tnoarch\trdma-core-64.0-3.fc45.src.rpm",
       "readline\t0\t8.3\t6.fc45\tx86_64\treadline-8.3-6.fc45.src.rpm",
-      "realtek-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "realtek-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "redhat-menus\t0\t12.0.2\t42.fc45\tnoarch\tredhat-menus-12.0.2-42.fc45.src.rpm",
       "redhat-systemd-presets\t0\t102\t3.fc45\tnoarch\tredhat-systemd-presets-102-3.fc45.src.rpm",
       "redhat-systemd-presets-common\t0\t102\t3.fc45\tnoarch\tredhat-systemd-presets-102-3.fc45.src.rpm",
@@ -1182,8 +1182,8 @@
       "samba-ndr-libs\t2\t4.25.1\t1.fc45\tx86_64\tsamba-4.25.1-1.fc45.src.rpm",
       "sdbus-cpp\t0\t2.3.1\t3.fc45\tx86_64\tsdbus-cpp-2.3.1-3.fc45.src.rpm",
       "sed\t0\t4.10\t2.fc45\tx86_64\tsed-4.10-2.fc45.src.rpm",
-      "selinux-policy\t0\t45.25\t1.fc45\tnoarch\tselinux-policy-45.25-1.fc45.src.rpm",
-      "selinux-policy-targeted\t0\t45.25\t1.fc45\tnoarch\tselinux-policy-45.25-1.fc45.src.rpm",
+      "selinux-policy\t0\t45.26\t1.fc45\tnoarch\tselinux-policy-45.26-1.fc45.src.rpm",
+      "selinux-policy-targeted\t0\t45.26\t1.fc45\tnoarch\tselinux-policy-45.26-1.fc45.src.rpm",
       "setup\t0\t2.15.1\t2.fc45\tnoarch\tsetup-2.15.1-2.fc45.src.rpm",
       "setxkbmap\t0\t1.3.5\t7.fc45\tx86_64\tsetxkbmap-1.3.5-7.fc45.src.rpm",
       "sg3_utils\t0\t1.48\t11.fc45\tx86_64\tsg3_utils-1.48-11.fc45.src.rpm",
@@ -1206,7 +1206,7 @@
       "spirv-tools-libs\t0\t2026.2\t3.fc45\tx86_64\tspirv-tools-2026.2-3.fc45.src.rpm",
       "sqlite-libs\t0\t3.54.1\t2.fc45\tx86_64\tsqlite-3.54.1-2.fc45.src.rpm",
       "squashfs-tools\t0\t4.7.4\t2.fc45\tx86_64\tsquashfs-tools-4.7.4-2.fc45.src.rpm",
-      "sso-mib-libs\t0\t0.9.0\t4.fc45\tx86_64\tsso-mib-0.9.0-4.fc45.src.rpm",
+      "sso-mib-libs\t0\t0.11.0\t1.fc45\tx86_64\tsso-mib-0.11.0-1.fc45.src.rpm",
       "stalld\t0\t1.28.1\t2.fc45\tx86_64\tstalld-1.28.1-2.fc45.src.rpm",
       "startup-notification\t0\t0.12\t45.fc45\tx86_64\tstartup-notification-0.12-45.fc45.src.rpm",
       "sudo\t0\t1.9.17\t18.p2.fc45\tx86_64\tsudo-1.9.17-18.p2.fc45.src.rpm",
@@ -1224,7 +1224,7 @@
       "tecla\t0\t51.0\t1.fc45\tx86_64\ttecla-51.0-1.fc45.src.rpm",
       "tinysparql\t0\t3.12.0\t2.fc45\tx86_64\ttinysparql-3.12.0-2.fc45.src.rpm",
       "tinyxml2\t0\t11.0.0\t6.fc45\tx86_64\ttinyxml2-11.0.0-6.fc45.src.rpm",
-      "tiwilink-firmware\t0\t20261019\t1.fc45\tnoarch\tlinux-firmware-20261019-1.fc45.src.rpm",
+      "tiwilink-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "toolbox\t0\t0.3\t7.fc45\tx86_64\ttoolbox-0.3-7.fc45.src.rpm",
       "totem-pl-parser\t0\t3.26.7\t4.fc45\tx86_64\ttotem-pl-parser-3.26.7-4.fc45.src.rpm",
       "tpm2-tools\t0\t5.8\t1.fc45\tx86_64\ttpm2-tools-5.8-1.fc45.src.rpm",
@@ -1250,8 +1250,8 @@
       "userspace-rcu\t0\t0.15.6\t2.fc45\tx86_64\tuserspace-rcu-0.15.6-2.fc45.src.rpm",
       "util-linux\t0\t2.42.4\t1.fc45\tx86_64\tutil-linux-2.42.4-1.fc45.src.rpm",
       "util-linux-core\t0\t2.42.4\t1.fc45\tx86_64\tutil-linux-2.42.4-1.fc45.src.rpm",
-      "vim-data\t2\t9.2.1302\t2.fc45\tnoarch\tvim-9.2.1302-2.fc45.src.rpm",
-      "vim-minimal\t2\t9.2.1302\t2.fc45\tx86_64\tvim-9.2.1302-2.fc45.src.rpm",
+      "vim-data\t2\t9.2.1302\t3.fc45\tnoarch\tvim-9.2.1302-3.fc45.src.rpm",
+      "vim-minimal\t2\t9.2.1302\t3.fc45\tx86_64\tvim-9.2.1302-3.fc45.src.rpm",
       "virt-what\t0\t1.27\t6.fc45\tx86_64\tvirt-what-1.27-6.fc45.src.rpm",
       "vo-amrwbenc\t0\t0.1.3\t25.fc45\tx86_64\tvo-amrwbenc-0.1.3-25.fc45.src.rpm",
       "volume_key-libs\t0\t0.3.12\t33.fc45\tx86_64\tvolume_key-0.3.12-33.fc45.src.rpm",
@@ -1464,7 +1464,7 @@
           "sysprof-capture-devel\t0\t51.0\t1.fc45\tx86_64\tsysprof-51.0-1.fc45.src.rpm",
           "systemd-devel\t0\t262.1\t1.fc45\tx86_64\tsystemd-262.1-1.fc45.src.rpm",
           "vala\t0\t0.56.19\t3.fc45\tx86_64\tvala-0.56.19-3.fc45.src.rpm",
-          "vim-filesystem\t2\t9.2.1302\t2.fc45\tnoarch\tvim-9.2.1302-2.fc45.src.rpm",
+          "vim-filesystem\t2\t9.2.1302\t3.fc45\tnoarch\tvim-9.2.1302-3.fc45.src.rpm",
           "which\t0\t2.25\t2.fc45\tx86_64\twhich-2.25-2.fc45.src.rpm",
           "xml-common\t0\t0.6.3\t70.fc45\tnoarch\tsgml-common-0.6.3-70.fc45.src.rpm",
           "zlib-ng-compat-devel\t0\t2.3.3\t6.fc45\tx86_64\tzlib-ng-2.3.3-6.fc45.src.rpm"
@@ -2216,9 +2216,9 @@
             "sha256": "c30462fb3d67d1f477c3704a57b09ad7eaea19440d326a163673065a3718ec60"
           },
           {
-            "file": "vim-filesystem-9.2.1302-2.fc45.noarch.rpm",
-            "rpm": "vim-filesystem\t2\t9.2.1302\t2.fc45\tnoarch\tvim-9.2.1302-2.fc45.src.rpm",
-            "sha256": "6736b71f63ef3e5003375620628e26dc3484396efc6c9d12b39db0b1790bde2a"
+            "file": "vim-filesystem-9.2.1302-3.fc45.noarch.rpm",
+            "rpm": "vim-filesystem\t2\t9.2.1302\t3.fc45\tnoarch\tvim-9.2.1302-3.fc45.src.rpm",
+            "sha256": "53cdf8e274897b3faf5f01476ebe4c3dbe3fe5fab9467ef3d8f38b54b59eae52"
           },
           {
             "file": "which-2.25-2.fc45.x86_64.rpm",
@@ -2891,7 +2891,7 @@
           "json-glib-devel\t0\t1.10.8\t11.fc45\tx86_64\tjson-glib-1.10.8-11.fc45.src.rpm",
           "kernel-headers\t0\t7.3.3\t300.fc45\tx86_64\tkernel-headers-7.3.3-300.fc45.src.rpm",
           "keyutils-libs-devel\t0\t1.6.3\t8.fc45\tx86_64\tkeyutils-1.6.3-8.fc45.src.rpm",
-          "krb5-devel\t0\t1.22.2\t11.fc45\tx86_64\tkrb5-1.22.2-11.fc45.src.rpm",
+          "krb5-devel\t0\t1.22.3\t1.fc45\tx86_64\tkrb5-1.22.3-1.fc45.src.rpm",
           "lame-libs\t0\t4.0\t1.fc45\tx86_64\tlame-4.0-1.fc45.src.rpm",
           "lcms2\t0\t2.16\t8.fc45\tx86_64\tlcms2-2.16-8.fc45.src.rpm",
           "libGLEW\t0\t2.2.0\t13.fc45\tx86_64\tglew-2.2.0-13.fc45.src.rpm",
@@ -2984,7 +2984,7 @@
           "libimobiledevice-glue\t0\t1.3.2\t2.fc45\tx86_64\tlibimobiledevice-glue-1.3.2-2.fc45.src.rpm",
           "libjpeg-turbo\t0\t3.1.4.1\t2.fc45\tx86_64\tlibjpeg-turbo-3.1.4.1-2.fc45.src.rpm",
           "libjxl\t1\t0.11.2\t3.fc45\tx86_64\tjpegxl-0.11.2-3.fc45.src.rpm",
-          "libkadm5\t0\t1.22.2\t11.fc45\tx86_64\tkrb5-1.22.2-11.fc45.src.rpm",
+          "libkadm5\t0\t1.22.3\t1.fc45\tx86_64\tkrb5-1.22.3-1.fc45.src.rpm",
           "liblc3\t0\t1.1.3\t9.fc45\tx86_64\tliblc3-1.1.3-9.fc45.src.rpm",
           "libldac\t0\t2.0.2.6\t1.fc45\tx86_64\tlibldac-2.0.2.6-1.fc45.src.rpm",
           "liblerc\t0\t4.3.0\t1.fc45\tx86_64\tliblerc-4.3.0-1.fc45.src.rpm",
@@ -3007,7 +3007,7 @@
           "libpsl-devel\t0\t0.23.1\t1.fc45\tx86_64\tlibpsl-0.23.1-1.fc45.src.rpm",
           "libpwquality-devel\t0\t1.4.5\t18.fc45\tx86_64\tlibpwquality-1.4.5-18.fc45.src.rpm",
           "libqmi-utils\t0\t1.36.0\t4.fc45\tx86_64\tlibqmi-1.36.0-4.fc45.src.rpm",
-          "librsvg2\t0\t2.63.2\t2.fc45\tx86_64\tlibrsvg2-2.63.2-2.fc45.src.rpm",
+          "librsvg2\t0\t2.63.4\t1.fc45\tx86_64\tlibrsvg2-2.63.4-1.fc45.src.rpm",
           "libsbc\t0\t2.2\t1.fc45\tx86_64\tsbc-2.2-1.fc45.src.rpm",
           "libseccomp-devel\t0\t2.6.1\t3.fc45\tx86_64\tlibseccomp-2.6.1-3.fc45.src.rpm",
           "libsecret-devel\t0\t0.21.8.2\t2.fc45\tx86_64\tlibsecret-0.21.8.2-2.fc45.src.rpm",
@@ -3228,7 +3228,7 @@
           "urw-base35-standard-symbols-ps-fonts\t0\t20200910\t29.fc45\tnoarch\turw-base35-fonts-20200910-29.fc45.src.rpm",
           "usbmuxd\t0\t1.1.1^20251205git3ded00c\t2.fc45\tx86_64\tusbmuxd-1.1.1^20251205git3ded00c-2.fc45.src.rpm",
           "vala\t0\t0.56.19\t3.fc45\tx86_64\tvala-0.56.19-3.fc45.src.rpm",
-          "vim-filesystem\t2\t9.2.1302\t2.fc45\tnoarch\tvim-9.2.1302-2.fc45.src.rpm",
+          "vim-filesystem\t2\t9.2.1302\t3.fc45\tnoarch\tvim-9.2.1302-3.fc45.src.rpm",
           "vo-amrwbenc\t0\t0.1.3\t25.fc45\tx86_64\tvo-amrwbenc-0.1.3-25.fc45.src.rpm",
           "vulkan-headers\t0\t1.4.350.0\t4.fc45\tnoarch\tvulkan-headers-1.4.350.0-4.fc45.src.rpm",
           "vulkan-loader\t0\t1.4.350.0\t2.fc45\tx86_64\tvulkan-loader-1.4.350.0-2.fc45.src.rpm",
@@ -3246,7 +3246,7 @@
           "xorg-x11-proto-devel\t0\t2025.1\t3.fc45\tnoarch\txorg-x11-proto-devel-2025.1-3.fc45.src.rpm",
           "xprop\t0\t1.2.8\t6.fc45\tx86_64\txprop-1.2.8-6.fc45.src.rpm",
           "xvidcore\t0\t1.3.7\t20.fc45\tx86_64\txvidcore-1.3.7-20.fc45.src.rpm",
-          "xxd\t2\t9.2.1302\t2.fc45\tx86_64\tvim-9.2.1302-2.fc45.src.rpm",
+          "xxd\t2\t9.2.1302\t3.fc45\tx86_64\tvim-9.2.1302-3.fc45.src.rpm",
           "xz-devel\t1\t5.8.3\t2.fc45\tx86_64\txz-5.8.3-2.fc45.src.rpm",
           "zlib-ng-compat-devel\t0\t2.3.3\t6.fc45\tx86_64\tzlib-ng-2.3.3-6.fc45.src.rpm",
           "zvbi\t0\t0.2.46\t1.fc45\tx86_64\tzvbi-0.2.46-1.fc45.src.rpm"
@@ -4048,9 +4048,9 @@
             "sha256": "ca49e7cb256042de98841f39038309769da6bf9601527356d474b5230c5a16b3"
           },
           {
-            "file": "krb5-devel-1.22.2-11.fc45.x86_64.rpm",
-            "rpm": "krb5-devel\t0\t1.22.2\t11.fc45\tx86_64\tkrb5-1.22.2-11.fc45.src.rpm",
-            "sha256": "c865d118432b59b37e1141be2b6782d982d0562020061cb4e0f933947105fcbe"
+            "file": "krb5-devel-1.22.3-1.fc45.x86_64.rpm",
+            "rpm": "krb5-devel\t0\t1.22.3\t1.fc45\tx86_64\tkrb5-1.22.3-1.fc45.src.rpm",
+            "sha256": "0b165dfe6021df3620ca6d2af4cd355fb55fb6bd8bc1d1ad98bee9fb6986623e"
           },
           {
             "file": "lame-libs-4.0-1.fc45.x86_64.rpm",
@@ -4513,9 +4513,9 @@
             "sha256": "a30438ec4845f677cffc3691da77ae7481fabeab83c49abaedfbbbdb75233f8e"
           },
           {
-            "file": "libkadm5-1.22.2-11.fc45.x86_64.rpm",
-            "rpm": "libkadm5\t0\t1.22.2\t11.fc45\tx86_64\tkrb5-1.22.2-11.fc45.src.rpm",
-            "sha256": "a86a4aa4f6eb3df16bd80b9a506a0befa89d9d71582c415bb5fb96556ca05567"
+            "file": "libkadm5-1.22.3-1.fc45.x86_64.rpm",
+            "rpm": "libkadm5\t0\t1.22.3\t1.fc45\tx86_64\tkrb5-1.22.3-1.fc45.src.rpm",
+            "sha256": "673b2c76750d908decaade86caeb0c3a45426cc2d97a960c44a2501882ec5199"
           },
           {
             "file": "liblc3-1.1.3-9.fc45.x86_64.rpm",
@@ -4628,9 +4628,9 @@
             "sha256": "e5840b7f197e293f1143aef5f83cc9521efd1043ebdcc5f28bf1d3ac2db74000"
           },
           {
-            "file": "librsvg2-2.63.2-2.fc45.x86_64.rpm",
-            "rpm": "librsvg2\t0\t2.63.2\t2.fc45\tx86_64\tlibrsvg2-2.63.2-2.fc45.src.rpm",
-            "sha256": "e8d1f3e73a17514fef606dcd40d9e0a13314cb44666a0fae076ffe779db1af78"
+            "file": "librsvg2-2.63.4-1.fc45.x86_64.rpm",
+            "rpm": "librsvg2\t0\t2.63.4\t1.fc45\tx86_64\tlibrsvg2-2.63.4-1.fc45.src.rpm",
+            "sha256": "2f44d982bd495493cf58929ba9b2312ffe28e92a4aa9eb912911265f9ef2d8ac"
           },
           {
             "file": "libsbc-2.2-1.fc45.x86_64.rpm",
@@ -5733,9 +5733,9 @@
             "sha256": "c30462fb3d67d1f477c3704a57b09ad7eaea19440d326a163673065a3718ec60"
           },
           {
-            "file": "vim-filesystem-9.2.1302-2.fc45.noarch.rpm",
-            "rpm": "vim-filesystem\t2\t9.2.1302\t2.fc45\tnoarch\tvim-9.2.1302-2.fc45.src.rpm",
-            "sha256": "6736b71f63ef3e5003375620628e26dc3484396efc6c9d12b39db0b1790bde2a"
+            "file": "vim-filesystem-9.2.1302-3.fc45.noarch.rpm",
+            "rpm": "vim-filesystem\t2\t9.2.1302\t3.fc45\tnoarch\tvim-9.2.1302-3.fc45.src.rpm",
+            "sha256": "53cdf8e274897b3faf5f01476ebe4c3dbe3fe5fab9467ef3d8f38b54b59eae52"
           },
           {
             "file": "vo-amrwbenc-0.1.3-25.fc45.x86_64.rpm",
@@ -5823,9 +5823,9 @@
             "sha256": "309c1d05e8fedb28caee1cc09fd2a1f2ba2ec3af35425c3d336f7752cb432d16"
           },
           {
-            "file": "xxd-9.2.1302-2.fc45.x86_64.rpm",
-            "rpm": "xxd\t2\t9.2.1302\t2.fc45\tx86_64\tvim-9.2.1302-2.fc45.src.rpm",
-            "sha256": "c03cf246077a559fb24e735aaffc90b9e0f80dbce363b7fd4b0fa2f8601876cf"
+            "file": "xxd-9.2.1302-3.fc45.x86_64.rpm",
+            "rpm": "xxd\t2\t9.2.1302\t3.fc45\tx86_64\tvim-9.2.1302-3.fc45.src.rpm",
+            "sha256": "762c0a19b008b680d335e3450f2ca005d802d0b5048f932c03769ad2a301278a"
           },
           {
             "file": "xz-devel-5.8.3-2.fc45.x86_64.rpm",
@@ -5849,9 +5849,9 @@
         "added": [],
         "packages": [
           {
-            "file": "gnome-control-center-51.1-1.fc45.src.rpm",
-            "rpm": "gnome-control-center\t0\t51.1\t1.fc45\ti686\t(none)",
-            "sha256": "f79155d547bf9efd045a4ec44f93b64c1a14cfeafdb9b7821b9535717cc1da8a"
+            "file": "gnome-control-center-51.2.1-1.fc45.src.rpm",
+            "rpm": "gnome-control-center\t0\t51.2.1\t1.fc45\ti686\t(none)",
+            "sha256": "3bbfd9c044fc744e86fc3f63df24a38d0b8599519c460b1b67092767ba69744f"
           }
         ],
         "removed": []
@@ -6894,7 +6894,7 @@
           "libosinfo\t0\t1.12.0\t12.fc45\tx86_64\tlibosinfo-1.12.0-12.fc45.src.rpm",
           "libplist\t0\t2.7.0\t4.fc45\tx86_64\tlibplist-2.7.0-4.fc45.src.rpm",
           "libpng\t2\t1.6.59\t1.fc45\tx86_64\tlibpng-1.6.59-1.fc45.src.rpm",
-          "librsvg2\t0\t2.63.2\t2.fc45\tx86_64\tlibrsvg2-2.63.2-2.fc45.src.rpm",
+          "librsvg2\t0\t2.63.4\t1.fc45\tx86_64\tlibrsvg2-2.63.4-1.fc45.src.rpm",
           "libsbc\t0\t2.2\t1.fc45\tx86_64\tsbc-2.2-1.fc45.src.rpm",
           "libsndfile\t0\t1.2.2\t12.fc45\tx86_64\tlibsndfile-1.2.2-12.fc45.src.rpm",
           "libstemmer\t0\t3.1.1\t2.fc45\tx86_64\tsnowball-3.1.1-2.fc45.src.rpm",
@@ -6934,8 +6934,8 @@
           "mesa-libgbm\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
           "mesa-vulkan-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
           "mpg123-libs\t0\t1.33.6\t3.fc45\tx86_64\tmpg123-1.33.6-3.fc45.src.rpm",
-          "oo7-daemon\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
-          "oo7-portal\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
+          "oo7-daemon\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
+          "oo7-portal\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
           "openapv-libs\t0\t1.1.3.0\t1.fc45\tx86_64\topenapv-1.1.3.0-1.fc45.src.rpm",
           "opencore-amr\t0\t0.1.6\t11.fc45\tx86_64\topencore-amr-0.1.6-11.fc45.src.rpm",
           "openh264\t0\t2.6.0\t3.fc45\tx86_64\topenh264-2.6.0-3.fc45.src.rpm",
@@ -6944,7 +6944,7 @@
           "orc\t0\t0.4.41\t4.fc45\tx86_64\torc-0.4.41-4.fc45.src.rpm",
           "osinfo-db\t0\t20251212\t2.fc45\tnoarch\tosinfo-db-20251212-2.fc45.src.rpm",
           "osinfo-db-tools\t0\t1.12.0\t10.fc45\tx86_64\tosinfo-db-tools-1.12.0-10.fc45.src.rpm",
-          "pam_oo7\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
+          "pam_oo7\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
           "pango\t0\t1.58.2\t1.fc45\tx86_64\tpango-1.58.2-1.fc45.src.rpm",
           "pipewire\t0\t1.6.12\t1.fc45\tx86_64\tpipewire-1.6.12-1.fc45.src.rpm",
           "pipewire-alsa\t0\t1.6.12\t1.fc45\tx86_64\tpipewire-1.6.12-1.fc45.src.rpm",
@@ -9231,9 +9231,9 @@
             "sha256": "81e1d7cb71d001c9e96acb50687622bb801a86b4d0618896618dfc291d97a4d6"
           },
           {
-            "file": "librsvg2-2.63.2-2.fc45.x86_64.rpm",
-            "rpm": "librsvg2\t0\t2.63.2\t2.fc45\tx86_64\tlibrsvg2-2.63.2-2.fc45.src.rpm",
-            "sha256": "e8d1f3e73a17514fef606dcd40d9e0a13314cb44666a0fae076ffe779db1af78"
+            "file": "librsvg2-2.63.4-1.fc45.x86_64.rpm",
+            "rpm": "librsvg2\t0\t2.63.4\t1.fc45\tx86_64\tlibrsvg2-2.63.4-1.fc45.src.rpm",
+            "sha256": "2f44d982bd495493cf58929ba9b2312ffe28e92a4aa9eb912911265f9ef2d8ac"
           },
           {
             "file": "libsbc-2.2-1.fc45.x86_64.rpm",
@@ -9431,14 +9431,14 @@
             "sha256": "43aae9af855e6bb2617199fb3627d868604699e14d398fd1ce29f8072ac1dc6d"
           },
           {
-            "file": "oo7-daemon-0.7.3-2.fc45.x86_64.rpm",
-            "rpm": "oo7-daemon\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
-            "sha256": "a89328cd65bbe9ee15406b316bbe39d0f0db237b70e730003c7d184aba6a763a"
+            "file": "oo7-daemon-0.7.3-3.fc45.x86_64.rpm",
+            "rpm": "oo7-daemon\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
+            "sha256": "f6c8f53989d26116eff20f3d498123dcb0c8f502de00d47ef280b5a79df41287"
           },
           {
-            "file": "oo7-portal-0.7.3-2.fc45.x86_64.rpm",
-            "rpm": "oo7-portal\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
-            "sha256": "adf35120b77536844935ac5b231f871cc733729b86be4f4b7f8b8f51f30e8e90"
+            "file": "oo7-portal-0.7.3-3.fc45.x86_64.rpm",
+            "rpm": "oo7-portal\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
+            "sha256": "e7cd6cad3c40b333d31ee865ac72ac7285dcce1be449a1e5932c6cbef0e1a1a4"
           },
           {
             "file": "openapv-libs-1.1.3.0-1.fc45.x86_64.rpm",
@@ -9481,9 +9481,9 @@
             "sha256": "a429a4c621b899642524194fc2d86b4e1bd459ec4911bb21077139909620706f"
           },
           {
-            "file": "pam_oo7-0.7.3-2.fc45.x86_64.rpm",
-            "rpm": "pam_oo7\t0\t0.7.3\t2.fc45\tx86_64\too7-0.7.3-2.fc45.src.rpm",
-            "sha256": "875ceb67effd65c2714ee8620d3eb6ffe076783611e45df8a5d54f959c5e007b"
+            "file": "pam_oo7-0.7.3-3.fc45.x86_64.rpm",
+            "rpm": "pam_oo7\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
+            "sha256": "d269244c35d7b5d8b3e00a3c3ba67225f1592c334dfb3d06dadac4176d1bed26"
           },
           {
             "file": "pango-1.58.2-1.fc45.x86_64.rpm",
@@ -9820,8 +9820,8 @@
           "gnome-bluetooth\t1\t47.2\t3.fc45\tx86_64\tgnome-bluetooth-47.2-3.fc45.src.rpm",
           "gnome-bluetooth-libs\t1\t47.2\t3.fc45\tx86_64\tgnome-bluetooth-47.2-3.fc45.src.rpm",
           "gnome-color-manager\t0\t3.36.2\t10.fc45\tx86_64\tgnome-color-manager-3.36.2-10.fc45.src.rpm",
-          "gnome-control-center\t0\t51.1\t1.fc45.mertensia2\tx86_64\tgnome-control-center-51.1-1.fc45.mertensia2.src.rpm",
-          "gnome-control-center-filesystem\t0\t51.1\t1.fc45.mertensia2\tnoarch\tgnome-control-center-51.1-1.fc45.mertensia2.src.rpm",
+          "gnome-control-center\t0\t51.2.1\t1.fc45.mertensia2\tx86_64\tgnome-control-center-51.2.1-1.fc45.mertensia2.src.rpm",
+          "gnome-control-center-filesystem\t0\t51.2.1\t1.fc45.mertensia2\tnoarch\tgnome-control-center-51.2.1-1.fc45.mertensia2.src.rpm",
           "gnome-desktop3\t0\t51.0\t1.fc45\tx86_64\tgnome-desktop3-51.0-1.fc45.src.rpm",
           "gnome-desktop4\t0\t51.0\t1.fc45\tx86_64\tgnome-desktop3-51.0-1.fc45.src.rpm",
           "gnome-online-accounts\t0\t3.58.1\t4.fc45\tx86_64\tgnome-online-accounts-3.58.1-4.fc45.src.rpm",
@@ -9944,7 +9944,7 @@
           "rygel\t0\t46.1\t1.fc45\tx86_64\trygel-46.1-1.fc45.src.rpm",
           "setxkbmap\t0\t1.3.5\t7.fc45\tx86_64\tsetxkbmap-1.3.5-7.fc45.src.rpm",
           "soundtouch\t0\t2.4.0\t4.fc45\tx86_64\tsoundtouch-2.4.0-4.fc45.src.rpm",
-          "sso-mib-libs\t0\t0.9.0\t4.fc45\tx86_64\tsso-mib-0.9.0-4.fc45.src.rpm",
+          "sso-mib-libs\t0\t0.11.0\t1.fc45\tx86_64\tsso-mib-0.11.0-1.fc45.src.rpm",
           "startup-notification\t0\t0.12\t45.fc45\tx86_64\tstartup-notification-0.12-45.fc45.src.rpm",
           "switcheroo-control\t0\t3.0\t9.fc45\tx86_64\tswitcheroo-control-3.0-9.fc45.src.rpm",
           "taglib\t0\t2.3.2\t3.fc45\tx86_64\ttaglib-2.3.2-3.fc45.src.rpm",
@@ -10775,9 +10775,9 @@
             "sha256": "6e56c78538370f024f248ff75e4dd53b6c56bac3f30e594185746a51f48b77b2"
           },
           {
-            "file": "sso-mib-libs-0.9.0-4.fc45.x86_64.rpm",
-            "rpm": "sso-mib-libs\t0\t0.9.0\t4.fc45\tx86_64\tsso-mib-0.9.0-4.fc45.src.rpm",
-            "sha256": "9f870d1d222bdf19a4d0b00e761e585d5164ba75f1847e058bded8332a96d454"
+            "file": "sso-mib-libs-0.11.0-1.fc45.x86_64.rpm",
+            "rpm": "sso-mib-libs\t0\t0.11.0\t1.fc45\tx86_64\tsso-mib-0.11.0-1.fc45.src.rpm",
+            "sha256": "26b030b1e82a1b3fceec36d6c9dfb21b93ae3d0908d32c1797c86b67ae0816e5"
           },
           {
             "file": "startup-notification-0.12-45.fc45.x86_64.rpm",
