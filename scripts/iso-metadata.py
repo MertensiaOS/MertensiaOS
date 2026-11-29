@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Normalize timestamps written into the installer ISO's EFI files."""
+"""Normalize timestamps written into the installer ISO."""
 
 from datetime import datetime, timezone
 import os
@@ -73,6 +73,14 @@ def normalize_fat(path: Path, epoch: int) -> None:
     path.write_bytes(image)
 
 
+def normalize_tree_times(tree: Path, epoch: int) -> None:
+    # Xorriso uses the source mtime for file and directory timestamps in the ISO.
+    # Normalize the entire input tree, including the root directory and symlinks.
+    for path in tree.rglob("*"):
+        os.utime(path, (epoch, epoch), follow_symlinks=False)
+    os.utime(tree, (epoch, epoch))
+
+
 def main():
     import osbuild.api
 
@@ -83,6 +91,7 @@ def main():
     discinfo = tree / ".discinfo"
     _, content = discinfo.read_text().split("\n", 1)
     discinfo.write_text(f"{epoch}.0\n{content}")
+    normalize_tree_times(tree, epoch)
 
 
 if __name__ == "__main__":
