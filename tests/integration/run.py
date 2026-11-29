@@ -717,6 +717,9 @@ def run_suite(args, work, firmware, results):
             upgraded = results.step("Verify updated root and recovery unlock", lambda: guest.command("root-checks", recovery_key=recovery))
             if args.production_upgrade_from and upgraded["digest"] != args.upgrade_image.split("@")[1]:
                 raise HarnessError("Booted digest differs from the signed release candidate")
+            if args.production_upgrade_from:
+                results.step("Verify Brave Origin on the exact signed candidate",
+                             lambda: guest.command("brave-checks"))
             if upgraded["digest"] == original["digest"]:
                 results.step("Verify upgrade changed deployment", lambda: (_ for _ in ()).throw(HarnessError("upgrade did not change the deployment digest")))
             else:

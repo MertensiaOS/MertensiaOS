@@ -70,52 +70,36 @@ installation suite.
 ## Automated publication
 
 Merging a changed lock generates a candidate automatically. To build a candidate
-manually, dispatch **Publish signed release** from `main` and leave
-`promote_digest` empty. You can override the version with an unused OCI tag.
-The default version includes the OS version, UTC date, workflow run number
-and attempt.
+manually, dispatch **Publish signed release** from `main`. You can override the
+version with an unused OCI tag. The default version includes the OS version, UTC
+date, workflow run number and attempt.
 
-1. The workflow verifies the upgrade baseline, builds a single locked payload and
-   rechunks it with the pinned Chunkah container. It requires successful CI on the
-   exact source commit and runs the existing installation, signed upgrade, and
-   Greenboot gates on separate integration fixtures.
-2. It pushes and signs the immutable candidate. The release VM boots the exact
-   signed `latest` digest, stages and reboots into the candidate, and rolls back to
-   the prior digest. If the repository has never published `latest`, the gate uses
-   the existing signed `testing` digest. Signature failures and registry errors fail
-   the gate.
-3. It builds the production installer from the verified digest using the same RPM
-   lock and includes `release.json` with source commit, lock revision, installed
-   inventory, upgrade baseline and final OCI digest. The signed `SHA256SUMS` covers
-   the ISO and this metadata.
-4. The workflow advances `testing` only after these steps pass. An older run cannot
-   replace a newer candidate, and a change to the stable baseline invalidates
-   earlier candidates. Unsuccessful attempts can leave a signed, versioned tag
-   for diagnosis.
+1. The workflow builds a locked payload, rechunks it with the pinned Chunkah
+   container, and requires successful CI for the exact source commit. It runs the
+   installation, signed upgrade and Greenboot suites on disposable integration
+   fixtures.
+2. It pushes and signs an immutable candidate. A separate VM boots the exact
+   signed `latest` digest, upgrades to the candidate and verifies that digest
+   before running the Brave acceptance probe. It then rolls back and verifies
+   the previous digest. If no `latest` exists, the gate uses signed `testing`.
+   Signature failures and registry errors fail the gate.
+3. If requested, the workflow builds the distributable production ISO from the
+   same digest and lock. The signed `SHA256SUMS` covers the ISO and `release.json`,
+   which records the source commit, lock revision, inventory, baseline and final
+   OCI digest.
+4. After the gates and any requested ISO build succeed, the workflow advances
+   `testing` and then copies that same signed digest to `latest`. It checks the
+   ordering, current testing digest and stable baseline before moving the tags.
+   Failed attempts can leave a signed version tag for diagnosis.
 
-### Promote to stable
+### Publish an installer
 
-Configure the GitHub `stable` environment for `main` with required maintainer
-reviewers and disable self-review. The promotion job fails if reviewers are
-missing. Before approving, record the tested digest, Brave RPM version and the
-results of [hands-on Brave acceptance](brave.md#acceptance-checks).
-
-To try the candidate, update a disposable installed machine to the verified
-`testing` digest. For an installer targeting `testing`, check out the candidate's
-source commit and build the ISO with `MERTENSIA_TARGET_IMAGE=ghcr.io/mertensiaos/mertensiaos:testing`.
-The workflow's uploaded production ISO targets `latest` for stable distribution.
-If `latest` has never been published, wait for the first stable promotion before
-distributing that ISO. The production installer checks that its update target
-exists before modifying the disk.
-
-Dispatch **Publish signed release** from `main` with the current passing
-`testing` SHA-256 in `promote_digest`. After the environment review, the job copies
-that exact signed digest to `latest`. It checks that `testing` still points to the
-approved candidate and that the upgrade baseline is still current. Promotion does
-not rebuild the payload or ISO.
-
-Workflow artifacts are retained for 30 days. Save approved installer artifacts and
-their signed metadata for long-term distribution.
+Installed systems receive bootc updates directly from the registry. Routine
+releases still build disposable installer media for VM tests. To also produce a
+distributable installer, dispatch **Publish signed release** from `main` with
+`build_iso` enabled. The installer targets `latest`, and the workflow saves the
+ISO, metadata and signed checksums as artifacts for 30 days. Save these files
+together for long-term distribution.
 
 ## Verification
 

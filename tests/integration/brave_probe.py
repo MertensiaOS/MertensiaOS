@@ -2,6 +2,7 @@
 """Disposable guest-only Brave Origin checks; CDP uses private pipes, never TCP."""
 
 import fcntl
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+from threading import Thread
 import time
 
 
@@ -178,6 +180,43 @@ def check_handlers():
                 raise RuntimeError(f"System browser default overrides user choice for {mime}")
 
 
+def check_web_navigation(browser):
+    class PageHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            pages = {"/": b'<h1>Brave test</h1><a href="/next">Next</a>', "/next": b"<h1>Next page</h1>"}
+            if self.path not in pages:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(pages[self.path])
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), PageHandler) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}"
+            session = browser.page(url + "/")
+            if browser.evaluate(session, "document.querySelector('h1')?.textContent") != "Brave test":
+                raise RuntimeError("Brave did not render the HTTP test page")
+            browser.evaluate(session, "localStorage.setItem('probe', 'saved'); document.querySelector('a').click()")
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                try:
+                    if browser.evaluate(session, """location.pathname === '/next' &&
+                        document.querySelector('h1')?.textContent === 'Next page' &&
+                        localStorage.getItem('probe') === 'saved'"""):
+                        return
+                except RuntimeError:
+                    pass  # The link replaces the current execution context.
+                time.sleep(0.1)
+            raise RuntimeError("Brave did not follow the HTTP link and preserve site storage")
+        finally:
+            server.shutdown()
+            worker.join()
+
+
 def probe():
     if os.geteuid() == 0:
         raise RuntimeError("Brave probe must run as an unprivileged guest user")
@@ -206,10 +245,9 @@ def probe():
             })()""")
             if "site per process" not in mode.lower().replace('-', ' '):
                 raise RuntimeError(f"Brave site isolation is inactive: {mode}")
-            web_page = browser.page("data:text/html,%3Ch1%3EBrave%20test%3C%2Fh1%3E")
-            if browser.evaluate(web_page, "document.querySelector('h1')?.textContent") != "Brave test":
-                raise RuntimeError("Brave did not render the test page")
+            check_web_navigation(browser)
             return {"policies": policies, "sandbox": sandbox, "site_isolation": mode, "page_rendered": True,
+                    "http_navigation": True, "site_storage": True,
                     "default_handlers": True, "user_default_override": True,
                     "graphical_session_tested": False, "safe_browsing_network_tested": False}
         finally:

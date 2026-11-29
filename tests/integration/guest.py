@@ -569,6 +569,12 @@ def persist_agent():
     # are both carried forward as local additions.
     persistent_name = "mertensia-integration-persisted.service"
     (Path("/etc/systemd/system") / persistent_name).write_text(unit)
+    probe_name = "mertensia-integration-brave.service"
+    probe_source = "/usr/share/mertensia-integration/brave_probe.py"
+    probe_path = TEST_STATE / "brave_probe.py"
+    shutil.copyfile(Path(probe_source), probe_path)
+    probe_unit = (Path("/usr/lib/systemd/system") / probe_name).read_text()
+    (Path("/etc/systemd/system") / probe_name).write_text(probe_unit.replace(probe_source, str(probe_path)))
     run(["systemctl", "disable", name])
     run(["systemctl", "enable", persistent_name])
     run(["systemctl", "disable", "--now", "bootc-fetch-apply-updates.timer"])

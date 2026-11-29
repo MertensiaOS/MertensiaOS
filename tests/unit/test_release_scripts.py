@@ -690,9 +690,15 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn('-f branch=main -f event=push -f "head_sha=$GITHUB_SHA"', checks["run"])
         production_gate = next(step for step in steps if "--production-upgrade-from" in step.get("run", ""))
         testing = next(step for step in steps if "release-channel.py testing" in step.get("run", ""))
-        order = [steps.index(step) for step in (build, rechunk, checks, login, fixture, gate, publish, production_gate, testing)]
+        latest = next(step for step in steps if "release-channel.py latest" in step.get("run", ""))
+        installer = [step for step in steps if step.get("if") == "inputs.build_iso"]
+        self.assertEqual(len(installer), 3)
+        self.assertEqual(testing["env"]["RELEASE_DIGEST"], latest["env"]["RELEASE_DIGEST"])
+        self.assertEqual(set(workflow["jobs"]), {"release"})
+        order = [steps.index(step) for step in
+                 (build, rechunk, checks, login, fixture, gate, publish, production_gate, *installer, testing, latest)]
         self.assertEqual(order, sorted(order))
-        for step in (rechunk, checks, gate, production_gate, testing):
+        for step in (rechunk, checks, gate, production_gate, testing, latest):
             self.assertNotIn("continue-on-error", step)
             self.assertNotIn("if", step)
         for step in steps:

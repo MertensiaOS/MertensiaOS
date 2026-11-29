@@ -9,10 +9,10 @@ on:
         description: 'Optional immutable version override (leave blank to generate)'
         required: false
         type: string
-      promote_digest:
-        description: 'Promote this passing testing sha256 digest to latest after Brave acceptance'
-        required: false
-        type: string
+      build_iso:
+        description: 'Also build and sign a distributable installer ISO'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && !inputs.promote_digest
+    if: github.ref == 'refs/heads/main'
     permissions:
       actions: read
       contents: read
@@ -155,6 +155,7 @@ jobs:
             --production-upgrade-from "ghcr.io/mertensiaos/mertensiaos@$BASELINE" \
             --work-dir "$RUNNER_TEMP/mertensia-channel-test" --junit "$RUNNER_TEMP/mertensia-channel-test/junit.xml"
       - name: Build installer and metadata from verified candidate
+        if: inputs.build_iso
         env:
           RELEASE_IMAGE: ${{ steps.publish.outputs.image }}
           RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
@@ -164,10 +165,12 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" output/installer
           (cd output/installer && sha256sum mertensiaos-installer.iso release.json > SHA256SUMS)
       - name: Sign installer checksums
+        if: inputs.build_iso
         run: |
           cosign sign-blob --yes --bundle output/installer/SHA256SUMS.sigstore.json output/installer/SHA256SUMS
           bash scripts/verify-release.sh --checksums output/installer/SHA256SUMS
       - name: Save installer and signed checksums
+        if: inputs.build_iso
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mertensiaos-${{ steps.version.outputs.version }}
@@ -183,6 +186,11 @@ jobs:
           RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
           REGISTRY_AUTH_FILE: /root/.docker/config.json
         run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py testing "$RELEASE_DIGEST"
+      - name: Promote the same passing digest to latest
+        env:
+          RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
+          REGISTRY_AUTH_FILE: /root/.docker/config.json
+        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py latest "$RELEASE_DIGEST"
       - name: Collect test diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -199,37 +207,3 @@ jobs:
       - name: Remove registry credentials
         if: always()
         run: sudo rm -f /root/.docker/config.json
-  promote:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.promote_digest
-    runs-on: ubuntu-24.04
-    environment: stable
-    permissions:
-      actions: read
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y skopeo
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
-        with:
-          cosign-release: v3.1.4
-      - name: Require protected stable environment
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/environments/stable" \
-            | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
-      - name: Promote the approved testing digest
-        env:
-          CANDIDATE: ${{ inputs.promote_digest }}
-          GHCR_TOKEN: ${{ github.token }}
-          GHCR_USER: ${{ github.actor }}
-          REGISTRY_AUTH_FILE: ${{ runner.temp }}/promotion-auth.json
-        run: |
-          printf '%s' "$GHCR_TOKEN" | skopeo login ghcr.io --username "$GHCR_USER" --password-stdin
-          python3 scripts/release-channel.py latest "$CANDIDATE"
-      - name: Remove registry credentials
-        if: always()
-        run: rm -f "$RUNNER_TEMP/promotion-auth.json"
