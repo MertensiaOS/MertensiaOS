@@ -1,7 +1,7 @@
-name: Verify reproducibility with locked OverlayFS options
+name: Verify reproducibility of ISO components
 on:
   push:
-    branches: [verify/stabilize-overlay]
+    branches: [verify/iso-components]
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
         with:
           ref: 4822a9eecc1aa0a99ebcbfe8498a4f45ab117fb2
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y podman skopeo
+        run: sudo apt-get update && sudo apt-get install -y podman skopeo xorriso
       - name: Build and record payload
         run: |
           mkdir -p "$RUNNER_TEMP/repro" "$RUNNER_TEMP/repro-tmp"
@@ -42,6 +42,21 @@ jobs:
           sudo skopeo inspect --raw containers-storage:localhost/mertensiaos:verify-installer > "$RUNNER_TEMP/repro/installer.json"
           sha256sum "$RUNNER_TEMP/repro/installer.json"
           cp output/installer/*.osbuild-manifest.json "$RUNNER_TEMP/repro/"
+      - name: Fingerprint ISO components
+        run: |
+          iso=output/installer/mertensiaos-installer.iso
+          tree="$RUNNER_TEMP/iso-tree"
+          sudo xorriso -osirrox on -indev "$iso" -extract / "$tree"
+          sudo bash -euo pipefail -c '
+            cd "$1"
+            sha256sum LiveOS/squashfs.img images/efiboot.img .discinfo
+            for group in boot EFI images; do
+              if [[ -d "$group" ]]; then
+                find "$group" -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | sed "s/  -$/  $group/"
+              fi
+            done
+            find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | sed "s/  -$/  all-files/"
+          ' _ "$tree" | tee "$RUNNER_TEMP/repro/iso-components.sha256"
       - name: Retain fingerprints and manifests
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -58,7 +73,7 @@ jobs:
       - name: Require identical manifests and ISO checksum
         run: |
           status=0
-          for file in payload.json installer.json iso.sha256; do
+          for file in payload.json installer.json iso.sha256 iso-components.sha256; do
             if cmp -s "reproducibility-a/$file" "reproducibility-b/$file"; then
               echo "Matched $file"
             else
