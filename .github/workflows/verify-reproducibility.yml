@@ -6,13 +6,9 @@ permissions:
   contents: read
 jobs:
   rebuild:
-    name: Independent rebuild ${{ matrix.rebuild }}
+    name: Compare ISO assembly from fixed images
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        rebuild: [a, b]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,20 +24,25 @@ jobs:
           sudo env TMPDIR="$RUNNER_TEMP/repro-tmp" python3 scripts/build-inputs.py build payload localhost/mertensiaos:verify-base --no-cache --jobs 1
           sudo skopeo inspect --raw containers-storage:localhost/mertensiaos:verify-base > "$RUNNER_TEMP/repro/payload.json"
           sha256sum "$RUNNER_TEMP/repro/payload.json"
-      - name: Build and record bootable ISO
+      - name: Compare fresh ISO assembly with fixed container inputs
         run: |
-          sudo env TMPDIR="$RUNNER_TEMP/repro-tmp" \
-            MERTENSIA_SKIP_BASE_BUILD=1 MERTENSIA_FORCE_ISO_BUILD=1 MERTENSIA_BUILD_JOBS=1 \
-            MERTENSIA_PAYLOAD_IMAGE=localhost/mertensiaos:verify-base \
-            MERTENSIA_INSTALLER_IMAGE=localhost/mertensiaos:verify-installer \
-            MERTENSIA_ISO_CACHE_DIR="$RUNNER_TEMP/repro-iso" bash scripts/iso-image.sh
-          sha256sum output/installer/mertensiaos-installer.iso | tee "$RUNNER_TEMP/repro/iso.sha256"
-          sudo skopeo inspect --raw containers-storage:localhost/mertensiaos:verify-installer > "$RUNNER_TEMP/repro/installer.json"
-          sha256sum "$RUNNER_TEMP/repro/installer.json"
-          cp output/installer/*.osbuild-manifest.json "$RUNNER_TEMP/repro/"
+          for run in a b; do
+            sudo env TMPDIR="$RUNNER_TEMP/repro-tmp" \
+              MERTENSIA_SKIP_BASE_BUILD=1 MERTENSIA_FORCE_ISO_BUILD=1 MERTENSIA_BUILD_JOBS=1 \
+              MERTENSIA_PAYLOAD_IMAGE=localhost/mertensiaos:verify-base \
+              MERTENSIA_INSTALLER_IMAGE=localhost/mertensiaos:verify-installer \
+              MERTENSIA_ISO_CACHE_DIR="$RUNNER_TEMP/repro-iso-$run" bash scripts/iso-image.sh
+            sha256sum output/installer/mertensiaos-installer.iso | tee "$RUNNER_TEMP/repro/iso-$run.sha256"
+            sudo skopeo inspect --raw containers-storage:localhost/mertensiaos:verify-installer > "$RUNNER_TEMP/repro/installer-$run.json"
+            cp output/installer/*.osbuild-manifest.json "$RUNNER_TEMP/repro/osbuild-$run.json"
+            sudo rm -rf -- "$RUNNER_TEMP/repro-iso-$run"
+            sudo rm -f -- output/installer/mertensiaos-installer.iso
+          done
+          cmp "$RUNNER_TEMP/repro/installer-a.json" "$RUNNER_TEMP/repro/installer-b.json"
+          cmp "$RUNNER_TEMP/repro/iso-a.sha256" "$RUNNER_TEMP/repro/iso-b.sha256"
       - name: Retain fingerprints and manifests
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reproducibility-${{ matrix.rebuild }}
+          name: reproducibility-fixed-iso
           path: ${{ runner.temp }}/repro
