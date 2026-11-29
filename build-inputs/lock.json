@@ -1310,7 +1310,7 @@
       "scripts/build-accountsservice.sh": "3371ca35859018bec680c13ef2c244d5f4cdb8cabcf952d4d0d9273930e77ca9",
       "scripts/build-gnome-control-center.sh": "5f2b312f51e1e59b20d2a51bac624543894dfacb73418694eba312772bb98f2f",
       "scripts/build-skopeo.sh": "799fcf133d801122301f8546f1e25fce58290ebd83fe9455a9fe341527000fe1",
-      "scripts/locked-rpms.py": "2a5e18a4de91a1aa906ce0d4c123fa21a563fea812c77c2e3b966e6f3ce6dff7"
+      "scripts/locked-rpms.py": "dc28a4f842022cb3cdee103d96764e0cee5caf82d4d0049164d970dd87abd29e"
     },
     "transactions": {
       "accountsservice-builddep": {
