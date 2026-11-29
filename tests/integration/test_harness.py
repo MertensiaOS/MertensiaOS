@@ -23,6 +23,45 @@ class HarnessTests(unittest.TestCase):
     def args(self, *arguments):
         return harness.parser().parse_args(arguments)
 
+    def test_persisted_agent_has_its_own_local_enablement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fixture_unit = Path(__file__).with_name("mertensia-integration.service")
+            vendor_units = root / "usr/lib/systemd/system"
+            local_units = root / "etc/systemd/system"
+            vendor_units.mkdir(parents=True)
+            local_units.mkdir(parents=True)
+            (vendor_units / fixture_unit.name).write_bytes(fixture_unit.read_bytes())
+            browser_unit = fixture_unit.with_name("mertensia-integration-brave.service")
+            (vendor_units / browser_unit.name).write_bytes(browser_unit.read_bytes())
+
+            def systemctl(args, **kwargs):
+                if "--now" not in args:
+                    subprocess.run(["systemctl", "--root", str(root), *args[1:]],
+                                   check=True, capture_output=True)
+
+            systemctl(["systemctl", "enable", fixture_unit.name])
+            state = root / "var/lib/mertensia-integration"
+            state.parent.mkdir(parents=True)
+            role_file = root / "role"
+            role_file.write_text("payload\n")
+            paths = {"/usr/lib/systemd/system": vendor_units, "/etc/systemd/system": local_units}
+            paths["/usr/share/mertensia-integration/brave_probe.py"] = fixture_unit.with_name("brave_probe.py")
+            with mock.patch.object(guest, "Path", side_effect=lambda value: paths.get(value, Path(value))), \
+                 mock.patch.object(guest, "TEST_STATE", state), \
+                 mock.patch.object(guest, "ROLE", role_file), \
+                 mock.patch.object(guest, "run", side_effect=systemctl):
+                guest.persist_agent()
+
+            wants = local_units / "multi-user.target.wants"
+            unit = local_units / "mertensia-integration-persisted.service"
+            self.assertFalse((wants / fixture_unit.name).is_symlink())
+            self.assertIn(str(state / "agent.py"), unit.read_text())
+            self.assertEqual((wants / unit.name).readlink(), Path("/etc/systemd/system") / unit.name)
+            browser_path = state / "brave_probe.py"
+            self.assertTrue(browser_path.is_file())
+            self.assertIn(str(browser_path), (local_units / browser_unit.name).read_text())
+
     def test_automatic_update_requires_a_tag_in_the_trusted_fixture_repository(self):
         image = "ghcr.io/example/mertensia-integration"
         for arguments in (

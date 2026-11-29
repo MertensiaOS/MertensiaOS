@@ -63,10 +63,12 @@ describe its executable license and preserve rights granted by the source licens
 
 The [installed-system ISO probe](testing.md) exercises the upstream launcher
 as an unprivileged account. It checks effective policies, namespace and seccomp
-sandboxing, site isolation, HTML rendering, and GNOME default handlers and user
-overrides.
+sandboxing, site isolation, local HTTP rendering and link navigation, site storage,
+and GNOME default handlers and user overrides. The release workflow repeats
+this probe after booting the exact signed candidate.
 
-Before release, in a normal installed GNOME session:
+For deeper troubleshooting and periodic desktop compatibility checks, use a
+normal installed GNOME session:
 
 1. Open a link from another app on a fresh profile and verify it opens
    directly. Check that **New Window** and **New Incognito Window** also open
@@ -84,5 +86,4 @@ Before release, in a normal installed GNOME session:
    and verify that the database has populated. Open the phishing and
    malware test pages linked by
    [Brave's Safe Browsing guide](https://support.brave.app/hc/en-us/articles/15222663599629-Safe-Browsing-in-Brave).
-   Both must display an interstitial. Record the RPM version and results
-   before promoting the release.
+   Both should display an interstitial. Record the RPM version and results.

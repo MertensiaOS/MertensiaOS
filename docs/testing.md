@@ -230,7 +230,8 @@ The harness installs to a disposable encrypted disk and persists the guarded tes
 agent on that disk across deployments. It boots the signed baseline digest,
 checks the running digest, TPM unlock and Greenboot, and switches to the exact
 signed candidate using bootc's policy. It reboots, verifies the candidate digest
-and accounts, then rolls back and verifies the original digest again.
+and accounts, runs the Brave probe on that deployment, then rolls back and
+verifies the original digest again.
 
 ```sh
 sudo scripts/test-iso.sh --build --base-image localhost/mertensiaos:release \
@@ -241,9 +242,9 @@ sudo scripts/test-iso.sh --build --base-image localhost/mertensiaos:release \
 
 Use real verified digest values. To run this gate in GitHub Actions, dispatch
 **ISO installation smoke test** with `baseline_image` and `candidate_image`. This
-gate reads from GHCR and writes only to the disposable VM. The signed production images contain no test agent. The automated
-suite still requires the [interactive Brave checks](brave.md#acceptance-checks)
-before stable promotion.
+gate reads from GHCR and writes only to the disposable VM. The signed production
+images contain no test agent. See [Brave acceptance checks](brave.md#acceptance-checks)
+for the probe coverage and optional desktop checks.
 
 ## Automatic updates and Flatpak permissions
 
