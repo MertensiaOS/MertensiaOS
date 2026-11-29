@@ -1,7 +1,7 @@
-name: Verify reproducibility after transaction cleanup
+name: Verify reproducibility with locked OverlayFS options
 on:
   push:
-    branches: [verify/stabilize-payload-layers]
+    branches: [verify/stabilize-overlay]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 68135613919a3e58cbeef8c37a847c33dad3012b
+          ref: 4822a9eecc1aa0a99ebcbfe8498a4f45ab117fb2
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y podman skopeo
       - name: Build and record payload
@@ -24,6 +24,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/repro" "$RUNNER_TEMP/repro-tmp"
           git rev-parse HEAD
           podman --version
+          uname -r
+          sudo podman info --format '{{json .Store.GraphStatus}}'
+          sudo podman --storage-opt overlay.mountopt=nodev,redirect_dir=off,metacopy=off info --format '{{json .Store.GraphStatus}}'
           df -h .
           sudo env TMPDIR="$RUNNER_TEMP/repro-tmp" python3 scripts/build-inputs.py build payload localhost/mertensiaos:verify-base --no-cache --jobs 1
           sudo skopeo inspect --raw containers-storage:localhost/mertensiaos:verify-base > "$RUNNER_TEMP/repro/payload.json"
