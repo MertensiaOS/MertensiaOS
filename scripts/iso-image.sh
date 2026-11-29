@@ -14,6 +14,7 @@ BASE_IMAGE="${MERTENSIA_PAYLOAD_IMAGE:-localhost/mertensiaos:base}"
 INSTALLER_IMAGE="${MERTENSIA_INSTALLER_IMAGE:-localhost/mertensiaos:installer}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILDER_IMAGE="${MERTENSIA_BUILDER_IMAGE:-$(python3 "$ROOT_DIR/scripts/build-inputs.py" get image_builder)}"
+BUILD_EPOCH="$(python3 "$ROOT_DIR/scripts/build-inputs.py" get build_epoch)"
 if [[ "${MERTENSIA_BUILD_MODE:-development}" == production ]]; then
   [[ "$BUILDER_IMAGE" == "$(python3 "$ROOT_DIR/scripts/build-inputs.py" get image_builder)" ]]
 fi
@@ -38,7 +39,9 @@ builder_id="$(podman image inspect --format '{{.Id}}' "$BUILDER_IMAGE")"
 inputs=(
   "$payload_id" "$installer_id" "$builder_id"
   "$BASE_IMAGE" "$PAYLOAD_REF" "$INSTALLER_IMAGE"
-  "$(sha256sum "$ROOT_DIR/scripts/iso-image.sh" "$ROOT_DIR/scripts/iso-cache.py")"
+  "$(sha256sum "$ROOT_DIR/scripts/iso-image.sh" "$ROOT_DIR/scripts/iso-cache.py" "$ROOT_DIR/scripts/iso-osbuild.py")"
+  "$(sha256sum "$ROOT_DIR/scripts/iso-metadata.py" "$ROOT_DIR/scripts/iso-metadata.meta.json")"
+  "$BUILD_EPOCH"
 )
 if [[ "${MERTENSIA_FORCE_ISO_BUILD:-0}" != 1 ]] && \
    python3 "$ROOT_DIR/scripts/iso-cache.py" check "$ISO" "${inputs[@]}"; then
@@ -52,12 +55,18 @@ assembly_start=$SECONDS
 podman run --rm \
   --privileged \
   --security-opt label=type:unconfined_t \
+  -e "MERTENSIA_OSBUILD_EPOCH=$BUILD_EPOCH" \
+  -e MERTENSIA_OSBUILD_MANIFEST=/output/mertensiaos-installer.osbuild-manifest.json \
+  -v "$ROOT_DIR/scripts/iso-osbuild.py:/usr/local/bin/osbuild:ro" \
+  -v "$ROOT_DIR/scripts/iso-metadata.py:/usr/lib/osbuild/stages/org.mertensia.iso-metadata:ro" \
+  -v "$ROOT_DIR/scripts/iso-metadata.meta.json:/usr/lib/osbuild/stages/org.mertensia.iso-metadata.meta.json:ro" \
   -v /var/lib/containers/storage:/var/lib/containers/storage \
   -v "$OUTPUT_DIR:/output" \
   -v "$CACHE_DIR/store:/var/cache/image-builder/store" \
   -v "$CACHE_DIR/rpmmd:/var/cache/image-builder/rpmmd" \
   "$BUILDER_IMAGE" \
     build \
+      --seed 1 \
       --cache /var/cache/image-builder/store \
       --rpmmd-cache /var/cache/image-builder/rpmmd \
       --with-buildlog --with-manifest \

@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 CONFIG = Path("/usr/lib/mertensia-installer/install.conf")
+PAYLOAD_LAYOUT = CONFIG.parent / "payload"
 STATE_ROOT = Path("/run/mertensia-install-state")
 MOUNTPOINT = STATE_ROOT / "target"
 MAPPER_NAME = "mertensia-root"

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from mertensia.installer import backend, commands, deployment, devices
+from mertensia.installer import backend, commands, constants, deployment, devices
 
 
 GIB = 1024**3
@@ -25,6 +25,17 @@ class InstallerDeploymentTests(unittest.TestCase):
                 deployment.source_image_size("source")
         with mock.patch.object(commands, "run", return_value=SimpleNamespace(stdout=str(5 * GIB))):
             self.assertEqual(deployment.source_image_size("source"), 5 * GIB)
+
+    def test_embedded_oci_layout_uses_recorded_unpacked_size(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(
+            constants, "PAYLOAD_LAYOUT", Path(directory)
+        ), mock.patch.object(commands, "run") as run:
+            expected = "oci:" + directory
+            config = {"SOURCE_IMAGE": "source", "SOURCE_IMAGE_SIZE": str(5 * GIB)}
+            self.assertEqual(deployment.installation_source(config), (expected, 5 * GIB))
+            run.assert_called_once_with(["skopeo", "inspect", "--raw", expected], capture=True)
+            with self.assertRaisesRegex(commands.InstallError, "embedded installation image size"):
+                deployment.installation_source({"SOURCE_IMAGE": "source"})
 
     def test_capacity_includes_deployment_and_scratch_on_the_same_disk(self):
         deployment.check_target_space(5 * GIB, 11 * GIB)

@@ -23,6 +23,7 @@ TRANSACTIONS = {
 RECIPE = ("Containerfile", "Containerfile.installer", "scripts/locked-rpms.py",
           "scripts/build-accountsservice.sh", "scripts/build-gnome-control-center.sh", "scripts/build-skopeo.sh")
 RPM_QUERY = "%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n"
+BUILD_EPOCH = "946684800"  # 2000-01-01 UTC, representable by ISO boot filesystems.
 
 
 def canonical(value):
@@ -79,7 +80,11 @@ def verify_snapshot(lock, directory):
 
 def acquire(lock, directory):
     image = lock["bundle"]
-    run("podman", "pull", image)
+    cached = subprocess.run(("podman", "image", "exists", image), cwd=ROOT)
+    if cached.returncode == 1:
+        run("podman", "pull", image)
+    else:
+        cached.check_returncode()
     container = output("podman", "create", "--entrypoint", "/unused", image)
     try:
         run("podman", "cp", f"{container}:/rpms/.", str(directory))
@@ -118,7 +123,8 @@ def build(kind, image, parent, snapshot, lock, *, refresh=False, args=()):
     if refresh:
         options += ["--no-cache", "--build-arg", "RPM_INPUT_MODE=refresh"]
     else:
-        options += ["--network=none"]
+        options += ["--network=none", f"--timestamp={BUILD_EPOCH}",
+                    "--http-proxy=false", "--build-arg", f"SOURCE_DATE_EPOCH={BUILD_EPOCH}"]
     mode = "rw" if refresh else "ro"
     # Mount directly at Fedora's /mnt symlink target. Older crun cannot mount
     # through the dangling symlink, and Buildah can leave mount points in /run.
@@ -141,13 +147,19 @@ def normal_build(args):
     if lock["inputs"]["recipe"] != recipe():
         raise ValueError("RPM build recipe changed; refresh build-inputs/lock.json")
     options = ["--jobs", args.jobs, "--pull=missing"]
+    if args.no_cache:
+        options.append("--no-cache")
     if args.kind == "installer":
         if args.mode == "production":
             observed = output("podman", "image", "inspect", "--format",
                               '{{index .Config.Labels "org.mertensiaos.input-lock"}}', args.parent)
             if observed != input_id(lock):
                 raise ValueError("Production payload and installer must use the same build-input lock")
-        options += ["--build-arg", f"SOURCE_IMAGE={args.source or args.parent}",
+        source = args.source or args.parent
+        size = output("podman", "image", "inspect", "--format", "{{.Size}}", source)
+        if not size.isdecimal() or int(size) <= 0:
+            raise ValueError("Could not determine the installer payload size")
+        options += ["--build-arg", f"SOURCE_IMAGE={source}", "--build-arg", f"SOURCE_IMAGE_SIZE={size}",
                     "--build-arg", f"TARGET_IMAGE={args.target or args.parent}", "--build-arg", f"BUILD_MODE={args.mode}"]
     with tempfile.TemporaryDirectory(prefix="mertensia-rpms-") as work:
         directory = Path(work) / "rpms"
@@ -270,6 +282,7 @@ def main():
     build_parser.add_argument("--mode", choices=("development", "production"), default="development")
     build_parser.add_argument("--snapshot", type=Path)
     build_parser.add_argument("--jobs", default="2")
+    build_parser.add_argument("--no-cache", action="store_true", help="rebuild every container layer")
     build_parser.add_argument("--label", action="append", default=[])
     for action in ("refresh", "retain"):
         command = commands.add_parser(action)
@@ -280,7 +293,7 @@ def main():
     commands.add_parser("revision")
     commands.add_parser("check-retention")
     get = commands.add_parser("get")
-    get.add_argument("name", choices=("base", "fedora", "chunkah", "image_builder"))
+    get.add_argument("name", choices=("base", "fedora", "chunkah", "image_builder", "build_epoch"))
     args = cli.parse_args()
     try:
         if args.action == "build":
@@ -295,6 +308,8 @@ def main():
             print(input_id(read_lock()))
         elif args.action == "check-retention":
             run("skopeo", "inspect", "--raw", "--no-creds", f"docker://{read_lock()['bundle']}")
+        elif args.name == "build_epoch":
+            print(BUILD_EPOCH)
         else:
             print(read_lock()["inputs"][args.name])
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:

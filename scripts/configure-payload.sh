@@ -110,7 +110,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
   kernel="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)" && \
       test -n "$kernel" && \
       mkdir -p "$(realpath /root)" && \
-      DRACUT_NO_XATTR=1 dracut --force --no-hostonly --zstd --add "crypt systemd systemd-cryptsetup tpm2-tss plymouth" \
+      DRACUT_NO_XATTR=1 dracut --force --reproducible --no-hostonly --zstd --add "crypt systemd systemd-cryptsetup tpm2-tss plymouth" \
         "/usr/lib/modules/${kernel}/initramfs.img" "$kernel" && \
       test -s "/usr/lib/modules/${kernel}/initramfs.img" && \
       /usr/libexec/mertensia-check-plymouth-initrd "/usr/lib/modules/${kernel}/initramfs.img"

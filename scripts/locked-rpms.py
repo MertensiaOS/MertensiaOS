@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -94,8 +95,27 @@ def main():
         # Our three locally rebuilt RPM sets are explicit inputs from sibling stages.
         local = [arg for arg in args if arg.startswith("/") and arg.endswith(".rpm") and action == "install"]
         if packages or local:
-            subprocess.run(["dnf", "-y", "--disablerepo=*", "--setopt=localpkg_gpgcheck=False",
-                            "install", *[str(directory / item["file"]) for item in packages], *local], check=True)
+            # DNF debug logs contain wall-clock timestamps even with SOURCE_DATE_EPOCH.
+            # DNF records its command line in history, so use a stable path.
+            logs = Path("/run/mertensia-dnf-logs")
+            logs.mkdir()
+            try:
+                subprocess.run(["dnf", "-y", "--disablerepo=*", "--setopt=localpkg_gpgcheck=False",
+                                f"--setopt=logdir={logs}", "install", *map(str, paths), *local], check=True)
+            finally:
+                shutil.rmtree(logs)
+            # These generated caches contain filesystem metadata.
+            Path("/var/cache/ldconfig/aux-cache").unlink(missing_ok=True)
+            Path("/var/cache/ibus/bus/registry").unlink(missing_ok=True)
+            # SQLite checkpoints the transaction history when leaving WAL mode.
+            # The WAL and shared-memory files contain randomly generated salts.
+            history = Path("/usr/lib/sysimage/libdnf5/transaction_history.sqlite")
+            if history.is_file():
+                connection = sqlite3.connect(history)
+                try:
+                    connection.execute("PRAGMA journal_mode=DELETE").fetchone()
+                finally:
+                    connection.close()
 
     after = inventory()
     # Only record the delta, so independent upstream changes do not churn every transaction.

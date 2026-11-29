@@ -125,8 +125,8 @@ sudo env MERTENSIA_BUILD_MODE=production \
 Replace the digest placeholder with the actual release digest. Production mode
 verifies the signature against the pinned GitHub workflow identity before
 importing the exact digest into the local store under a tag derived from that digest.
-Image Builder uses the local tag so it can change the layer representation
-when it copies the payload into the ISO. The build accepts only an official
+Image Builder uses the local tag to copy the verified payload into a read-only
+OCI layout in the ISO. The installer reads that layout directly. The build accepts only an official
 registry digest as input and does not rebuild the verified payload. Production installs
 also check target reachability before erasure and use bootc's enforced signature
 policy and fetch check. Networking is therefore required for production
@@ -148,7 +148,7 @@ identity and verifies its signature with the Fedora release key from the pinned 
 or the checked-in Brave key. The build fails on missing artifacts, invalid
 signatures, changes to the RPM recipe, or a mismatched transaction or payload
 inventory. Production installers verify that the signed payload declares the same
-lock revision. Byte-for-byte OCI and ISO reproducibility is follow-up work.
+lock revision.
 
 To resolve new inputs explicitly and publish a proposal, run **Check upstream build
 inputs** on `main` in GitHub Actions. Maintainers can also refresh changes to the RPM
@@ -165,6 +165,47 @@ The retained `lock-*` tags in `mertensiaos-integration` keep the exact upstream 
 bytes available to older commits. Configure retention for disposable `run-*` tags
 separately and keep `lock-*` tags referenced in Git. For local replay, pass
 `--snapshot /path/to/retained-rpms` to the build wrapper. The same checks apply.
+
+## Comparing independent builds
+
+Locked container builds use a fixed timestamp of 2000-01-01 UTC for OCI
+metadata. Podman versions that support rewriting layer timestamps also apply
+it to new layers. The same `SOURCE_DATE_EPOCH` is available to RPM,
+DNF and dracut inside the build. The RPM build hostname is fixed, and the
+build checkpoints DNF's transaction history and drops generated caches before
+committing the layers. The Skopeo build trims compiler paths. The ISO build
+fixes Image Builder's manifest seed, sets the same source epoch on the
+osbuild pipelines and embeds the payload as an OCI layout. It also
+normalizes the timestamps inside the EFI filesystem and `.discinfo`.
+
+Use the same checkout, Podman version and build arguments for both runs. The
+following check rebuilds every payload layer twice and compares the local
+OCI manifests. Run the builds sequentially. Check available space for both
+Podman's image store and the workspace, since both builds leave layers in
+the store. Put temporary RPM copies under `.build/` to avoid filling a
+memory-backed `/tmp`. To compare release payloads, use the same `--label` arguments
+in both builds and run `scripts/rechunk-image.sh` on each before inspecting
+its manifest. Release order and the upgrade baseline are image labels.
+
+```sh
+set -eu
+mkdir -p .build
+comparison="$(mktemp -d "$PWD/.build/repro.XXXXXX")"
+for run in a b; do
+  image="localhost/mertensiaos:repro-$run"
+  sudo env TMPDIR="$comparison" python3 scripts/build-inputs.py build payload "$image" --no-cache --jobs 1
+  sudo skopeo inspect --raw "containers-storage:$image" > "$comparison/$run.json"
+done
+sha256sum "$comparison/a.json" "$comparison/b.json"
+cmp "$comparison/a.json" "$comparison/b.json"
+```
+
+For the installer image, use `build installer` in the same loop and add
+`--parent` with a single fixed payload reference for both runs. To test ISO
+assembly independently, keep the same payload and installer image contents,
+set `MERTENSIA_FORCE_ISO_BUILD=1` for both runs, and use a different empty
+`MERTENSIA_ISO_CACHE_DIR` for each. Record the ISO SHA-256 after each run,
+since the output path is reused.
 
 ## Fresh-checkout validation
 

@@ -34,7 +34,10 @@ path.write_text(spec)
 PY
 
 python3 /build/locked-rpms.py "$mode" gnome-control-center-builddep builddep "$build_root/SPECS/gnome-control-center.spec"
-rpmbuild --define "_topdir $build_root" -bb "$build_root/SPECS/gnome-control-center.spec"
+rpmbuild --define "_topdir $build_root" \
+        --define "use_source_date_epoch_as_buildtime 1" \
+        --define "_buildhost mertensia-build" \
+        --define "build_mtime_policy clamp_to_source_date_epoch" -bb "$build_root/SPECS/gnome-control-center.spec"
 cp "$build_root"/RPMS/*/gnome-control-center-[0-9]*.rpm /out/
 # Some Fedora releases split directory ownership into a matching subpackage.
 for package in "$build_root"/RPMS/*/gnome-control-center-filesystem-[0-9]*.rpm; do
@@ -42,3 +45,4 @@ for package in "$build_root"/RPMS/*/gnome-control-center-filesystem-[0-9]*.rpm; 
         cp "$package" /out/
     fi
 done
+rm -rf "$build_root"
