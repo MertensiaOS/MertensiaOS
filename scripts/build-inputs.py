@@ -119,10 +119,16 @@ def pull_base(reference):
 
 def build(kind, image, parent, snapshot, lock, *, refresh=False, args=()):
     release = input_id(lock) if not refresh else "refresh"
+    podman = ["podman"]
     options = ["--security-opt", "label=disable", "--build-arg", f"INPUT_LOCK_REVISION={release}"]
     if refresh:
         options += ["--no-cache", "--build-arg", "RPM_INPUT_MODE=refresh"]
     else:
+        # OverlayFS defaults vary with the host kernel. Redirects and metadata
+        # copy-up can switch the diff algorithm and change the resulting layer.
+        driver = output("podman", "info", "--format", "{{.Store.GraphDriverName}}")
+        if driver == "overlay":
+            podman += ["--storage-opt", "overlay.mountopt=nodev,redirect_dir=off,metacopy=off"]
         options += ["--network=none", f"--timestamp={BUILD_EPOCH}",
                     "--http-proxy=false", "--build-arg", f"SOURCE_DATE_EPOCH={BUILD_EPOCH}"]
     mode = "rw" if refresh else "ro"
@@ -136,7 +142,7 @@ def build(kind, image, parent, snapshot, lock, *, refresh=False, args=()):
     else:
         options += ["--build-arg", f"BASE_IMAGE={parent}"]
         containerfile = "Containerfile.installer"
-    run("podman", "build", *options, *args, "-f", containerfile, "-t", image, ".")
+    run(*podman, "build", *options, *args, "-f", containerfile, "-t", image, ".")
 
 
 def normal_build(args):

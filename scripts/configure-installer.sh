@@ -48,7 +48,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
       chmod 0755 /usr/bin/mertensia-installer /usr/libexec/mertensia-installer-helper && \
       dnf clean all && \
       rm -rf /run/dnf /var/lib/dnf/repos && \
-      rm -f /var/cache/ldconfig/aux-cache && \
+      python3 /run/mertensia-build/locked-rpms.py clean-state && \
       find /var/log -type f -delete
 )
 

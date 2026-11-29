@@ -1,5 +1,6 @@
-"""EFI timestamp normalization preserves the filesystem contents."""
+"""ISO timestamp normalization preserves the filesystem contents."""
 
+import os
 from pathlib import Path
 import runpy
 import struct
@@ -8,7 +9,9 @@ import unittest
 
 
 STAGE = Path(__file__).resolve().parents[2] / "scripts/iso-metadata.py"
-normalize_fat = runpy.run_path(str(STAGE))["normalize_fat"]
+stage = runpy.run_path(str(STAGE))
+normalize_fat = stage["normalize_fat"]
+normalize_tree_times = stage["normalize_tree_times"]
 
 
 def fat_fixture(timestamp: int) -> bytes:
@@ -30,6 +33,28 @@ def fat_fixture(timestamp: int) -> bytes:
 
 
 class IsoMetadataTests(unittest.TestCase):
+    def test_iso_tree_timestamps_include_directories_and_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory) / "iso"
+            boot = tree / "boot"
+            boot.mkdir(parents=True)
+            loader = boot / "loader"
+            loader.write_bytes(b"loader")
+            outside = Path(directory) / "outside"
+            outside.touch()
+            link = tree / "link"
+            link.symlink_to(outside)
+            os.utime(outside, (1, 1))
+            os.utime(loader, (2, 2))
+
+            epoch = 946684800
+            normalize_tree_times(tree, epoch)
+
+            for path in (tree, boot, loader, link):
+                self.assertEqual(path.lstat().st_mtime, epoch)
+            self.assertEqual(outside.stat().st_mtime, 1)
+            self.assertEqual(loader.read_bytes(), b"loader")
+
     def test_fat_directory_timestamps_are_normalized_without_touching_file_data(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = [Path(directory) / name for name in ("a.img", "b.img")]

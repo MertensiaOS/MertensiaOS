@@ -94,9 +94,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
 (
   dnf clean all && \
       rm -rf /run/dnf /run/tuned /run/selinux-policy /var/lib/dnf/repos && \
-      rm -f /var/cache/ldconfig/aux-cache \
-            /var/cache/ibus/bus/registry \
-            /var/cache/swcatalog/cache/*.xb && \
+      python3 /run/mertensia-build/locked-rpms.py clean-state && \
       find /var/log -type f -delete
 )
 

@@ -40,6 +40,25 @@ def check_signatures(paths, key):
                            stdout=subprocess.DEVNULL)
 
 
+def clean_transaction_state():
+    # Package scriptlets generate caches containing filesystem metadata.
+    Path("/var/cache/ldconfig/aux-cache").unlink(missing_ok=True)
+    Path("/var/cache/ibus/bus/registry").unlink(missing_ok=True)
+    for cache in Path("/var/cache/swcatalog/cache").glob("*.xb"):
+        cache.unlink()
+
+    # Leaving WAL mode checkpoints the transaction history and removes the
+    # WAL and shared-memory files, which contain randomly generated salts.
+    history = Path("/usr/lib/sysimage/libdnf5/transaction_history.sqlite")
+    if history.is_file():
+        connection = sqlite3.connect(history)
+        try:
+            if connection.execute("PRAGMA journal_mode=DELETE").fetchone() != ("delete",):
+                raise SystemExit(f"Could not checkpoint DNF transaction history: {history}")
+        finally:
+            connection.close()
+
+
 def main():
     mode, name, action, *args = sys.argv[1:]
     if mode not in {"locked", "refresh"}:
@@ -104,18 +123,7 @@ def main():
                                 f"--setopt=logdir={logs}", "install", *map(str, paths), *local], check=True)
             finally:
                 shutil.rmtree(logs)
-            # These generated caches contain filesystem metadata.
-            Path("/var/cache/ldconfig/aux-cache").unlink(missing_ok=True)
-            Path("/var/cache/ibus/bus/registry").unlink(missing_ok=True)
-            # SQLite checkpoints the transaction history when leaving WAL mode.
-            # The WAL and shared-memory files contain randomly generated salts.
-            history = Path("/usr/lib/sysimage/libdnf5/transaction_history.sqlite")
-            if history.is_file():
-                connection = sqlite3.connect(history)
-                try:
-                    connection.execute("PRAGMA journal_mode=DELETE").fetchone()
-                finally:
-                    connection.close()
+            clean_transaction_state()
 
     after = inventory()
     # Only record the delta, so independent upstream changes do not churn every transaction.
@@ -128,4 +136,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["clean-state"]:
+        clean_transaction_state()
+    else:
+        main()
