@@ -1,7 +1,7 @@
-name: Verify reproducibility of ISO components
+name: Verify reproducibility with normalized ISO timestamps
 on:
   push:
-    branches: [verify/iso-components]
+    branches: [verify/iso-timestamps]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 4822a9eecc1aa0a99ebcbfe8498a4f45ab117fb2
+          ref: 6197becf35aec91323b0c3954ff5709081e2f214
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y podman skopeo xorriso
       - name: Build and record payload
@@ -57,6 +57,18 @@ jobs:
             done
             find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum | sha256sum | sed "s/  -$/  all-files/"
           ' _ "$tree" | tee "$RUNNER_TEMP/repro/iso-components.sha256"
+          sudo xorriso -indev "$iso" -find / -type f -exec report_lba -- > "$RUNNER_TEMP/repro/iso-layout.txt"
+          python3 - "$iso" > "$RUNNER_TEMP/repro/iso-metadata-sectors.sha256" <<'PYTHON'
+          import hashlib
+          import sys
+          with open(sys.argv[1], "rb") as image:
+              head_size = 1024 * 1024
+              tail_size = 128 * 1024
+              for start, count in ((0, head_size), (-tail_size, tail_size)):
+                  position = image.seek(start, 2 if start < 0 else 0)
+                  for offset in range(position, position + count, 2048):
+                      print(hashlib.sha256(image.read(2048)).hexdigest(), offset)
+          PYTHON
       - name: Retain fingerprints and manifests
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
