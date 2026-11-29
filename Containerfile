@@ -1,8 +1,10 @@
 ARG FEDORA_BASE
+ARG SOURCE_DATE_EPOCH=946684800
 ARG RPM_INPUT_MODE=locked
 
 FROM ${FEDORA_BASE} AS accountsservice-build
 ARG RPM_INPUT_MODE
+ARG SOURCE_DATE_EPOCH
 COPY scripts/locked-rpms.py /build/locked-rpms.py
 
 RUN python3 /build/locked-rpms.py "$RPM_INPUT_MODE" accountsservice-tools install dnf5-plugins rpm-build gcc pam-devel
@@ -20,6 +22,7 @@ RUN mkdir -p /pam-out && gcc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared \
 
 FROM ${FEDORA_BASE} AS gnome-control-center-build
 ARG RPM_INPUT_MODE
+ARG SOURCE_DATE_EPOCH
 COPY scripts/locked-rpms.py /build/locked-rpms.py
 
 RUN python3 /build/locked-rpms.py "$RPM_INPUT_MODE" gnome-control-center-tools install dnf5-plugins rpm-build
@@ -30,6 +33,7 @@ RUN bash /build/build-gnome-control-center.sh "$RPM_INPUT_MODE"
 
 FROM ${FEDORA_BASE} AS skopeo-build
 ARG RPM_INPUT_MODE
+ARG SOURCE_DATE_EPOCH
 COPY scripts/locked-rpms.py /build/locked-rpms.py
 
 RUN python3 /build/locked-rpms.py "$RPM_INPUT_MODE" skopeo-tools install dnf5-plugins rpm-build
@@ -56,6 +60,7 @@ COPY scripts/locked-rpms.py scripts/configure-payload.sh scripts/install-image-f
 
 FROM ${FEDORA_BASE}
 ARG RPM_INPUT_MODE
+ARG SOURCE_DATE_EPOCH
 ARG INPUT_LOCK_REVISION
 LABEL org.mertensiaos.input-lock="${INPUT_LOCK_REVISION}"
 

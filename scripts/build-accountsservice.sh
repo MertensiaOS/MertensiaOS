@@ -29,6 +29,10 @@ path.write_text(spec)
 PY
 
 python3 /build/locked-rpms.py "$mode" accountsservice-builddep builddep "$build_root/SPECS/accountsservice.spec"
-rpmbuild --define "_topdir $build_root" -bb "$build_root/SPECS/accountsservice.spec"
+rpmbuild --define "_topdir $build_root" \
+        --define "use_source_date_epoch_as_buildtime 1" \
+        --define "_buildhost mertensia-build" \
+        --define "build_mtime_policy clamp_to_source_date_epoch" -bb "$build_root/SPECS/accountsservice.spec"
 cp "$build_root"/RPMS/*/accountsservice-[0-9]*.rpm \
    "$build_root"/RPMS/*/accountsservice-libs-[0-9]*.rpm /out/
+rm -rf "$build_root"

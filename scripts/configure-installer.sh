@@ -39,6 +39,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
         /usr/lib/mertensia-installer \
         /usr/lib/bootc-image-builder && \
       sed -e "s|@SOURCE_IMAGE@|${SOURCE_IMAGE}|g" \
+          -e "s|@SOURCE_IMAGE_SIZE@|${SOURCE_IMAGE_SIZE:-}|g" \
           -e "s|@TARGET_IMAGE@|${TARGET_IMAGE}|g" \
           -e "s|@BUILD_MODE@|${BUILD_MODE}|g" \
           /tmp/install.conf.in > /usr/lib/mertensia-installer/install.conf && \
@@ -54,7 +55,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
 (
   kernel="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)" && \
       test -n "$kernel" && \
-      DRACUT_NO_XATTR=1 dracut --force --no-hostonly --zstd \
+      DRACUT_NO_XATTR=1 dracut --force --reproducible --no-hostonly --zstd \
         --add "dmsquash-live dmsquash-live-autooverlay crypt systemd systemd-cryptsetup tpm2-tss plymouth" \
         "/usr/lib/modules/${kernel}/initramfs.img" "$kernel" && \
       test -s "/usr/lib/modules/${kernel}/initramfs.img" && \

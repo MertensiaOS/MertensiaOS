@@ -80,6 +80,19 @@ def source_image_size(source: str) -> int:
     return size
 
 
+def installation_source(config: dict[str, str]) -> tuple[str, int]:
+    if not constants.PAYLOAD_LAYOUT.exists():
+        source = config["SOURCE_IMAGE"]
+        return "containers-storage:" + source, source_image_size(source)
+
+    source = "oci:" + str(constants.PAYLOAD_LAYOUT)
+    value = config.get("SOURCE_IMAGE_SIZE", "")
+    if not value.isascii() or not value.isdecimal() or int(value) <= 0:
+        raise commands.InstallError("Could not determine the embedded installation image size.")
+    commands.run(["skopeo", "inspect", "--raw", source], capture=True)
+    return source, int(value)
+
+
 def check_target_space(image_size: int, available: int) -> None:
     # Allow room for both the deployment and exported image layers, plus
     # filesystem metadata. They now share the encrypted target volume.

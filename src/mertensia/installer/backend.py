@@ -29,7 +29,7 @@ def install(requested_disk: str, expected_disk: Any) -> None:
     disk = devices.resolve_selected_disk(requested_disk)
     devices.assert_confirmed_disk(disk, expected_disk)
     config = deployment.load_config()
-    image_size = deployment.source_image_size(config["SOURCE_IMAGE"])
+    source, image_size = deployment.installation_source(config)
     # Reject clearly undersized disks before erasure. Recheck actual free
     # space after formatting to account for LUKS and filesystem overhead.
     deployment.check_target_space(image_size, disk["size"] - 3 * 1024**3)
@@ -102,7 +102,6 @@ def install(requested_disk: str, expected_disk: Any) -> None:
             luks_uuid = commands.run(["cryptsetup", "luksUUID", root_part], capture=True).stdout.strip()
             if luks_uuid != state["luks_uuid"]:
                 raise commands.InstallError("The formatted LUKS UUID does not match the retained recovery state.")
-            source = "containers-storage:" + config["SOURCE_IMAGE"]
             bootc_args = [
                 "bootc", "install", "to-filesystem",
                 "--source-imgref", source,

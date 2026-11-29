@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+"""Pass Image Builder's ISO manifest to osbuild with a fixed source epoch."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+
+def prepare_manifest(manifest, epoch, metadata_recipe):
+    if manifest.get("version") != "2":
+        raise SystemExit("Expected an osbuild v2 ISO manifest")
+    for pipeline in manifest["pipelines"]:
+        pipeline["source-epoch"] = epoch
+
+    payload_stages = [
+        stage for pipeline in manifest["pipelines"] if pipeline["name"] == "os-tree"
+        for stage in pipeline["stages"] if stage["type"] == "org.osbuild.skopeo"
+    ]
+    if len(payload_stages) != 1:
+        raise SystemExit("Expected one offline payload copy stage in the ISO manifest")
+    options = payload_stages[0]["options"]
+    if options["destination"]["type"] != "containers-storage":
+        raise SystemExit("Unexpected destination for the ISO payload copy stage")
+    options["destination"] = {"type": "oci", "path": "/usr/lib/mertensia-installer/payload"}
+
+    efi_pipelines = [
+        pipeline for pipeline in manifest["pipelines"]
+        if any(stage["type"] == "org.osbuild.mkfs.fat" for stage in pipeline["stages"])
+        and any(stage["type"] == "org.osbuild.discinfo" for stage in pipeline["stages"])
+    ]
+    if len(efi_pipelines) != 1:
+        raise SystemExit("Expected one EFI image and disc metadata pipeline in the ISO manifest")
+    efi_pipelines[0]["stages"].append({
+        "type": "org.mertensia.iso-metadata", "options": {"recipe": metadata_recipe},
+    })
+
+
+def main():
+    osbuild = "/usr/bin/osbuild"
+    args = [osbuild, *sys.argv[1:]]
+    if "-" not in args[1:]:
+        os.execv(osbuild, args)
+
+    manifest = json.load(sys.stdin)
+    with Path("/usr/lib/osbuild/stages/org.mertensia.iso-metadata").open("rb") as stream:
+        recipe = hashlib.file_digest(stream, "sha256").hexdigest()
+    prepare_manifest(manifest, int(os.environ["MERTENSIA_OSBUILD_EPOCH"]), recipe)
+    data = (json.dumps(manifest, indent=2) + "\n").encode()
+    Path(os.environ["MERTENSIA_OSBUILD_MANIFEST"]).write_bytes(data)
+    with tempfile.TemporaryFile() as stream:
+        stream.write(data)
+        stream.seek(0)
+        os.dup2(stream.fileno(), sys.stdin.fileno())
+        os.execv(osbuild, args)
+
+
+if __name__ == "__main__":
+    main()
