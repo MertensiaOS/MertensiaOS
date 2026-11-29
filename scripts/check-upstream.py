@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -17,9 +18,11 @@ LOCK = ROOT / "build-inputs/lock.json"
 BODHI = "https://bodhi.fedoraproject.org/updates/"
 
 
-def get_json(url):
-    with urlopen(Request(url, headers={"Accept": "application/json", "User-Agent": "MertensiaOS-build-inputs"}),
-                 timeout=90) as response:
+def get_json(url, *, token=None):
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": "MertensiaOS-build-inputs"})
+    if token:
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    with urlopen(request, timeout=90) as response:
         return json.load(response)
 
 
@@ -30,7 +33,8 @@ def registry_pin(image):
 
 def check_tools():
     config = json.loads(CONFIG.read_text())
-    release = get_json("https://api.github.com/repos/coreos/chunkah/releases/latest")
+    release = get_json("https://api.github.com/repos/coreos/chunkah/releases/latest",
+                       token=os.environ.get("GITHUB_TOKEN"))
     tag = release["tag_name"]
     if release["draft"] or release["prerelease"] or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("Chunkah did not return a stable version")

@@ -26,7 +26,7 @@ jobs:
           cosign-release: v3.1.4
           install-dir: /usr/local/bin
           use-sudo: 'true'
-      - name: Resolve verified published inventory and check upstream tools
+      - name: Resolve verified published inventory
         id: baseline
         run: |
           baseline=$(python3 scripts/release-channel.py baseline)
@@ -38,7 +38,10 @@ jobs:
             -qa --qf $'%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n' \
             | awk -F '\t' '$1 != "gpg-pubkey"' | sort > "$RUNNER_TEMP/published-rpms"
           python3 scripts/build-inputs.py check-retention >/dev/null
-          /usr/bin/python3 scripts/check-upstream.py tools
+      - name: Check upstream tools
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: /usr/bin/python3 scripts/check-upstream.py tools
       - name: Resolve and verify complete proposed inputs
         run: sudo python3 scripts/build-inputs.py refresh "$RUNNER_TEMP/build-rpms" "$RUNNER_TEMP/inputs.json"
       - name: Compare locked and published inventories with stable advisories

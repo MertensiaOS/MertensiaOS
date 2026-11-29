@@ -1,4 +1,5 @@
 import importlib.util
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -76,6 +77,24 @@ class LockTests(unittest.TestCase):
 
 
 class UpstreamTests(unittest.TestCase):
+    def test_authenticates_chunkah_lookup_without_sending_token_to_bodhi(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = Path(work) / "config.json"
+            config.write_text("{}")
+            github_reply = BytesIO(b'{"tag_name":"v1.2.3","draft":false,"prerelease":false}')
+            bodhi_reply = BytesIO(b'{"page":1,"pages":1,"updates":[]}')
+            with patch.dict(os.environ, {"GITHUB_TOKEN": "test-token"}), \
+                 patch.object(upstream, "CONFIG", config), \
+                 patch.object(upstream, "registry_pin", return_value="sha256:" + "a" * 64), \
+                 patch.object(upstream, "urlopen", side_effect=[github_reply, bodhi_reply]) as urlopen:
+                upstream.check_tools()
+                upstream.bodhi_updates(45, ["kernel"])
+        github, bodhi = [call.args[0] for call in urlopen.call_args_list]
+        self.assertEqual(github.full_url, "https://api.github.com/repos/coreos/chunkah/releases/latest")
+        self.assertEqual(github.unredirected_hdrs["Authorization"], "Bearer test-token")
+        self.assertTrue(bodhi.full_url.startswith(upstream.BODHI))
+        self.assertIsNone(bodhi.get_header("Authorization"))
+
     def test_installed_source_build_matches_advisory_including_inherited_and_rebuilt_packages(self):
         published = upstream.inventory(["kernel-core\t0\t1\t1.fc45\tx86_64\tkernel-1-1.fc45.src.rpm",
                                         "skopeo\t1\t1\t1.fc45.mertensia1\tx86_64\tskopeo-1-1.fc45.mertensia1.src.rpm"])
