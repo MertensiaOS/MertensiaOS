@@ -62,9 +62,12 @@ superseded PR. Older branches remain available under the repository's branch
 deletion rule.
 
 The refresh verifies that both `ci.yml` and `iso-smoke.yml` start for the exact
-PR head. Require the source and payload checks in the `main` ruleset. ISO smoke
-runs on lock changes, and the release workflow independently requires the
-installation suite.
+PR head, then uses the refresh app to request squash auto-merge. Enable
+auto-merge and squash merging in the repository settings. Require the source
+and payload checks in the `main` ruleset and keep the refresh app subject to
+that ruleset. GitHub waits for the checks and reviews required by `main`. ISO
+smoke runs on lock changes and gates the PR merge if its check is required.
+The release workflow independently requires the installation suite.
 [GitHub workflow-event authentication](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
 
 ## Automated publication

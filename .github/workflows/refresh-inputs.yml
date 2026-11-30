@@ -111,3 +111,20 @@ jobs:
               sleep 10
             done
           done
+      - name: Request auto-merge for the verified dependency refresh
+        if: steps.proposal.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ steps.refresh-token.outputs.token }}
+          APP_SLUG: ${{ steps.refresh-token.outputs.app-slug }}
+          PR_NUMBER: ${{ steps.proposal.outputs.number }}
+          HEAD_BRANCH: ${{ steps.proposal.outputs.branch }}
+          HEAD_SHA: ${{ steps.proposal.outputs.head }}
+        run: |
+          proposal=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            --jq '[.user.login, .base.ref, .head.repo.full_name, .head.ref, .head.sha] | @tsv')
+          expected=$(printf '%s\tmain\t%s\t%s\t%s' "$APP_SLUG[bot]" "$GITHUB_REPOSITORY" "$HEAD_BRANCH" "$HEAD_SHA")
+          if [[ "$proposal" != "$expected" ]]; then
+            echo "::error::PR #$PR_NUMBER no longer matches the verified app-created refresh proposal."
+            exit 1
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
