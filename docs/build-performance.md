@@ -18,19 +18,19 @@ The package installation and AccountsService source-RPM stages were cached in
 these measurements, which predate the GNOME Settings source-RPM build stage.
 These are development rebuild timings, not fresh-machine download and
 package-install benchmarks. The original approximately 13-minute
-build was user reported and was not captured with stage timings. Results vary
+build was reported by a user and was not captured with stage timings. Results vary
 with upstream base changes, repository downloads, storage and CPU load.
 
 ## Causes and changes
 
 Small uncached file layers on the complete OS took approximately 4.0–4.6 seconds
 each on this storage configuration. Even staging individual files on an empty
-filesystem cost approximately one second per layer. The new layout collects
+filesystem took approximately one second per layer. The new layout collects
 source directories with a few COPY instructions, then installs the declared
 files and configures the OS in one layer. The file mappings live in
 `scripts/payload-files.json` and `scripts/installer-files.json`.
 
-The same configuration command blocks run through mounted build scripts. Each
+The same configuration command blocks now run through mounted build scripts. Each
 block has its own failure boundary, matching the previous separate RUN commands.
 The build scripts and input directories are not installed into the finished OS.
 Python application modules are added after configuration and initramfs generation,
@@ -50,7 +50,7 @@ remain unchanged.
 
 ## Validation and reproducing measurements
 
-At the time of this measurement, all 267 unit and host integration tests passed.
+At the time of these measurements, all 267 unit and host integration tests passed.
 Source syntax and build inputs, payload validation, initramfs contents, and
 BIOS and UEFI ISO boot entries were checked. A comparison with the original
 Containerfiles confirmed that all 64 payload and 12 installer source-file

@@ -32,8 +32,9 @@ upstream defaults. For protected media, use Brave's
 ## Updates and rollback
 
 Brave Origin security fixes reach installed systems through signed bootc releases.
-They take effect after a restart. The upstream checker resolves Brave Origin from its signed stable RPM repository
-every four hours, including when the Fedora base digest is unchanged. Release
+They take effect after a restart. Every four hours, the upstream checker resolves
+Brave Origin from its signed stable RPM repository, including when the Fedora
+base digest is unchanged. Release
 builds install the verified RPM recorded in the reviewed build-input lock. See
 [automatic updates](updates.md) and [releases](releases.md).
 
@@ -53,10 +54,10 @@ source is available from the matching `v<version>` tags in
 [brave-browser](https://github.com/brave/brave-browser/tags) and
 [brave-core](https://github.com/brave/brave-core/tags). The release notes
 identify the corresponding [Chromium source](https://chromium.googlesource.com/chromium/src/+refs).
-The RPM carries its license at `/opt/brave.com/brave-origin/LICENSE` and bundled
+The RPM carries its license at `/opt/brave.com/brave-origin/LICENSE`, and bundled
 notices are available at `brave://credits`. A Brave employee
 [recommended Origin as a distro default for Omarchy](https://x.com/iAnonymous3000/status/2094111455490855052).
-Brave’s [browser terms](https://brave.com/terms-of-use/#brave-browser-license)
+Brave's [browser terms](https://brave.com/terms-of-use/#brave-browser-license)
 describe its executable license and preserve rights granted by the source licenses.
 
 ## Acceptance checks

@@ -20,8 +20,8 @@ Prompts use Figtree through Pango, including in the initramfs. The graphical
 console shown with Escape uses Noto Sans Mono, with regular and bold weights.
 The initramfs includes its fontconfig alias rule as well as the fonts: without
 the rule, Pango's generic `monospace` request can select proportional Noto Sans.
-Native labels are white; the unmasked question-entry text is black and cannot be themed through
-`two-step`. The entry therefore has a warm canvas interior, dark-surface frame,
+Native labels are white. The unmasked question-entry text is black and cannot be
+themed through `two-step`. The entry therefore has a warm canvas interior, dark-surface frame,
 and ink password bullets. The key icon derives from the shared symbolic master.
 Native keyboard and Caps Lock assets remain Fedora's. Caps Lock state requires
 an actual keyboard backend; the X11 preview does not establish its hardware state.
@@ -102,8 +102,8 @@ sudo bash scripts/test-iso.sh --build --graphical-boot \
 
 The graphical flag builds overlays using the production ISO arguments and
 installed boot defaults. It retains all existing installation, TPM, Secure Boot,
-GDM, account, and recovery checks. A private Unix QMP socket captures native boot
-and the transition away from the splash; a fresh TPM forces the real recovery
+GDM, account, and recovery checks. A private Unix QMP socket captures the native boot
+and transition away from the splash; a fresh TPM forces the real recovery
 prompt. Only after recognizing the bloom and entry does the harness type the
 saved, case-sensitive recovery key through QMP. The key is never recorded in
 the QMP requests' logs or report. Screenshots are PPM files named

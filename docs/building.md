@@ -1,10 +1,12 @@
 # Building MertensiaOS
 
-Build on Linux x86_64 using Python 3.11 or newer and rootful Podman. The container build uses a digest-pinned Fedora base and a retained RPM bundle. The ISO builder needs privileged
-container execution, loop devices and access to `/var/lib/containers/storage`.
-Install host tools with `sudo dnf install podman python3`. Build artifacts belong under
-`output/`; they are ignored by Git. Reserve ample space for image layers and
-the ISO; 30 GiB free is a practical starting point.
+Build on Linux x86_64 using Python 3.11 or newer and rootful Podman. The container
+build uses a digest-pinned Fedora base and a retained RPM bundle. The ISO builder
+needs privileged container execution, loop devices and access to
+`/var/lib/containers/storage`. Install host tools with
+`sudo dnf install podman python3`. Build artifacts belong under `output/` and are
+ignored by Git. Reserve ample space for image layers and the ISO. A practical
+starting point is 30 GiB free.
 
 The payload `Containerfile` configures GNOME, PAM/systemd-homed, first-boot setup,
 initramfs encryption support and the release signature policy. The live image
@@ -38,9 +40,9 @@ sudo bash scripts/iso-image.sh        # containers plus generic installer ISO
 sudo bash scripts/vm-image.sh         # direct 12 GiB testing disk, not an ISO test
 ```
 
-The direct VM disk has user `testing`, password `mertensia`, and wheel membership.
-It exists only for development. A normal installer target must be at least
-24 GiB and receives TPM-backed LUKS root encryption.
+The direct VM disk has a `testing` user with password `mertensia` and wheel
+membership. It exists only for development. A normal installer target requires
+at least 24 GiB and receives TPM-backed LUKS root encryption.
 
 The payload rebuilds Fedora's AccountsService source RPM in a separate build
 stage with `system/patches/accountsservice-homed-enumeration.patch`. Upstream 26.27.3
@@ -85,9 +87,9 @@ beside the ISO. Its store and repository metadata survive container removal.
 The store can be removed when disk space is needed; the next build recreates it.
 
 When the payload, installer and builder image IDs, image references and ISO build
-recipe are unchanged, the script reuses the existing ISO after verifying its full
-SHA-256 checksum against `mertensiaos-installer.iso-cache.json`. Changed or corrupt
-inputs rebuild automatically. Production still verifies the signed payload before
+recipe are unchanged, the script verifies the existing ISO's full SHA-256 checksum
+against `mertensiaos-installer.iso-cache.json` and reuses it. Changed or corrupt
+inputs trigger a rebuild. Production still verifies the signed payload before
 this check. To measure assembly without deleting container caches, run:
 
 ```sh
@@ -95,14 +97,16 @@ sudo env MERTENSIA_FORCE_ISO_BUILD=1 bash scripts/iso-image.sh
 ```
 
 Python application modules are copied after initramfs generation in both images,
-so application-only edits reuse the boot assets. The installer uses the same lock as the payload. Both builds verify the bundle's
-RPM checksums and upstream signatures and disable network access for build steps.
+so application-only edits reuse the boot assets. The installer uses the same lock
+as the payload. Both builds verify the bundle's RPM checksums and upstream
+signatures and disable network access for build steps.
 
 Configuration inputs are collected in small `FROM scratch` stages and installed
 together using the mappings in `scripts/payload-files.json` and
-`scripts/installer-files.json`. Configuration commands run through `scripts/configure-payload.sh`
-and `scripts/configure-installer.sh`, mounted only during construction. This avoids
-committing and scanning the entire OS for each small file on storage drivers
+`scripts/installer-files.json`. Configuration commands run through
+`scripts/configure-payload.sh` and `scripts/configure-installer.sh`, which are
+mounted only during construction. This avoids committing and scanning the
+entire OS for each small file on storage drivers
 without native overlay diffs. Keep these stages separate from the application
 modules to preserve the cache during UI development.
 
@@ -143,11 +147,10 @@ The payload inventory includes packages inherited from Fedora bootc.
 
 If Quay cannot serve the base, the build tries the same manifest digest at
 `registry.fedoraproject.org/fedora-bootc`. The package bundle is also pulled by
-digest. The build checks every RPM's SHA-256 and
-identity and verifies its signature with the Fedora release key from the pinned base
-or the checked-in Brave key. The build fails on missing artifacts, invalid
-signatures, changes to the RPM recipe, or a mismatched transaction or payload
-inventory. Production installers verify that the signed payload declares the same
+digest. The build checks every RPM's SHA-256 and identity. It verifies each
+signature with the Fedora release key from the pinned base or the checked-in
+Brave key. The build fails on missing artifacts, invalid signatures, changes to
+the RPM recipe, or a mismatched transaction or payload inventory. Production installers verify that the signed payload declares the same
 lock revision.
 
 To resolve new inputs explicitly and publish a proposal, run **Check upstream build

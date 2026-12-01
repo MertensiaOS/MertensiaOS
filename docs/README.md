@@ -1,31 +1,38 @@
 # MertensiaOS documentation
 
-Start with the [project README](../README.md) for the development status, hardware
-requirements and a quick build. Use [support](../SUPPORT.md) for questions and
-bug reports, [contributing](../CONTRIBUTING.md) to work on changes, and the
-[security policy](../SECURITY.md) to report vulnerabilities privately.
+New to MertensiaOS? Start with [installation](installation.md) to check whether
+your computer can run it, prepare a USB drive and set up your first account.
+MertensiaOS is still in development. The installer uses a whole disk, so back up
+anything you want to keep before starting.
 
-## Using and recovering the OS
+## Use your desktop
 
-- [Updates](updates.md): OS staging, Flatpak permissions and restart notifications.
-- [Recovery](recovery.md): interrupted installation, root unlock, TPM resealing and home backups.
-- [Boot health](boot-health.md): Greenboot checks, rollback and recovery notifications.
-- [Brave Origin](brave.md): browser configuration, updates, diagnostics and acceptance checks.
+- [Use the desktop](desktop.md) to install apps, choose a browser and personalize
+  GNOME.
+- [Manage accounts](accounts.md) to add someone to the computer, change your
+  password or back up your files.
+- [Update your system and apps](updates.md) to check for downloads, review new
+  app permissions and choose when to restart.
+
+## Get help
+
+Start with [recovery and backups](recovery.md) if the installer stops, the computer
+asks for a recovery key or an update fails. For questions, ask in
+[Discord](https://discord.gg/BXJByrmMr). See [support](../SUPPORT.md) for bug
+reports. Use the [security policy](../SECURITY.md) to report a vulnerability
+privately.
 
 ## Building and maintaining the project
 
-- [Building](building.md): development and production images, prerequisites and overrides.
-- [Architecture](architecture.md): source layout, installed files and application boundaries.
-- [Testing](testing.md): unit, container, VM and interactive acceptance checks.
-- [Releases](releases.md): signing, verification, publication, upgrade and rollback.
-- [Branding and previews](../branding/README.md): visual assets and safe UI previews.
-- [Plymouth](plymouth.md): boot splash, unlock prompts and graphical boot checks.
-- [Licensing and third-party components](../THIRD_PARTY.md): source-license exceptions and packaged assets.
+- [Contributing](../CONTRIBUTING.md), [building](building.md),
+  [architecture](architecture.md) and [testing](testing.md).
+- [Releases](releases.md), [update internals](update-reference.md),
+  [boot health](boot-health.md) and [Brave Origin packaging](brave.md).
+- [Branding and previews](../branding/README.md), the [boot splash](plymouth.md)
+  and [third-party licenses](../THIRD_PARTY.md).
 
 ## Build measurements
 
 [ISO build performance](build-performance.md) and [Chunkah layers](chunkah.md)
-record dated development measurements and their validation scope. They are
-historical results, not a current release certification. For a release's actual
-coverage, inspect the matching workflow's reports and acceptance record as
-explained in [testing](testing.md).
+record development measurements. See [testing](testing.md) for how to check
+which tests ran for a release.
