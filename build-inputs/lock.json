@@ -1,10 +1,10 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:25c7db6b75615e7e968e600763d7649e3a7d5df938ccd08a6b810bdff4bc2855",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:5cfeeebca0ee42c8d6d7d5156c0d732ce5787fbb4e46dd366efb7c0b43dc7590",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:464ee32fab3d4d8d68c1fe407e590ff3243373b9ab47b8ad745d3d827b4ca03c",
+    "base": "quay.io/fedora/fedora-bootc@sha256:2c9dbde890f0b48343c68e56b67faac69b959cfcb0a719f2f9d008deb201daa3",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
-    "image_builder": "ghcr.io/osbuild/image-builder@sha256:9001c32779a0778c86e3bc01ed0a21b98575d79f2fc8fb0132a033993568bcd9",
+    "image_builder": "ghcr.io/osbuild/image-builder@sha256:315ac2f38e72d1ffcbb3a9c286bb41974c2f6da36252b72476fdc97e82903ca7",
     "payload_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
       "ModemManager-glib\t0\t1.24.2\t5.fc45\tx86_64\tModemManager-1.24.2-5.fc45.src.rpm",
@@ -751,7 +751,7 @@
       "libcdio-paranoia\t0\t10.2+2.0.2\t8.fc45\tx86_64\tlibcdio-paranoia-10.2+2.0.2-8.fc45.src.rpm",
       "libcloudproviders\t0\t0.4.1\t1.fc45\tx86_64\tlibcloudproviders-0.4.1-1.fc45.src.rpm",
       "libcom_err\t0\t1.47.4\t2.fc45\tx86_64\te2fsprogs-1.47.4-2.fc45.src.rpm",
-      "libcue\t0\t2.4.2\t2.fc45\tx86_64\tlibcue-2.4.2-2.fc45.src.rpm",
+      "libcue\t0\t2.4.4\t1.fc45\tx86_64\tlibcue-2.4.4-1.fc45.src.rpm",
       "libcurl\t0\t8.21.0\t9.fc45\tx86_64\tcurl-8.21.0-9.fc45.src.rpm",
       "libdaemon\t0\t0.14\t34.fc45\tx86_64\tlibdaemon-0.14-34.fc45.src.rpm",
       "libdatrie\t0\t0.2.14\t3.fc45\tx86_64\tlibdatrie-0.2.14-3.fc45.src.rpm",
@@ -909,7 +909,7 @@
       "libtheora\t1\t1.1.1\t42.fc45\tx86_64\tlibtheora-1.1.1-42.fc45.src.rpm",
       "libtiff\t0\t4.7.2\t3.fc45\tx86_64\tlibtiff-4.7.2-3.fc45.src.rpm",
       "libtinysparql\t0\t3.12.0\t2.fc45\tx86_64\ttinysparql-3.12.0-2.fc45.src.rpm",
-      "libtirpc\t0\t1.3.8\t0.fc45\tx86_64\tlibtirpc-1.3.8-0.fc45.src.rpm",
+      "libtirpc\t0\t1.3.8\t0.rc1.fc45\tx86_64\tlibtirpc-1.3.8-0.rc1.fc45.src.rpm",
       "libtool-ltdl\t0\t2.5.4\t11.fc45\tx86_64\tlibtool-2.5.4-11.fc45.src.rpm",
       "libtraceevent\t0\t1.8.4\t6.fc45\tx86_64\tlibtraceevent-1.8.4-6.fc45.src.rpm",
       "libtsm\t0\t4.8.0\t1.fc45\tx86_64\tlibtsm-4.8.0-1.fc45.src.rpm",
@@ -1160,8 +1160,8 @@
       "readline\t0\t8.3\t6.fc45\tx86_64\treadline-8.3-6.fc45.src.rpm",
       "realtek-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "redhat-menus\t0\t12.0.2\t42.fc45\tnoarch\tredhat-menus-12.0.2-42.fc45.src.rpm",
-      "redhat-systemd-presets\t0\t102\t3.fc45\tnoarch\tredhat-systemd-presets-102-3.fc45.src.rpm",
-      "redhat-systemd-presets-common\t0\t102\t3.fc45\tnoarch\tredhat-systemd-presets-102-3.fc45.src.rpm",
+      "redhat-systemd-presets\t0\t102\t4.fc45\tnoarch\tredhat-systemd-presets-102-4.fc45.src.rpm",
+      "redhat-systemd-presets-common\t0\t102\t4.fc45\tnoarch\tredhat-systemd-presets-102-4.fc45.src.rpm",
       "rest\t0\t0.10.2\t13.fc45\tx86_64\trest-0.10.2-13.fc45.src.rpm",
       "rpcbind\t0\t1.3.1\t0.fc45\tx86_64\trpcbind-1.3.1-0.fc45.src.rpm",
       "rpm\t0\t6.1.0\t1.fc45\tx86_64\trpm-6.1.0-1.fc45.src.rpm",
@@ -1230,8 +1230,8 @@
       "tpm2-tools\t0\t5.8\t1.fc45\tx86_64\ttpm2-tools-5.8-1.fc45.src.rpm",
       "tpm2-tss\t0\t4.2.3\t1.fc45\tx86_64\ttpm2-tss-4.2.3-1.fc45.src.rpm",
       "tpm2-tss-fapi\t0\t4.2.3\t1.fc45\tx86_64\ttpm2-tss-4.2.3-1.fc45.src.rpm",
-      "tuned\t0\t2.28.0\t1.fc45\tnoarch\ttuned-2.28.0-1.fc45.src.rpm",
-      "tuned-ppd\t0\t2.28.0\t1.fc45\tnoarch\ttuned-2.28.0-1.fc45.src.rpm",
+      "tuned\t0\t2.29.0\t1.fc45\tnoarch\ttuned-2.29.0-1.fc45.src.rpm",
+      "tuned-ppd\t0\t2.29.0\t1.fc45\tnoarch\ttuned-2.29.0-1.fc45.src.rpm",
       "twolame-libs\t0\t0.4.0\t10.fc45\tx86_64\ttwolame-0.4.0-10.fc45.src.rpm",
       "tzdata\t0\t2026f\t1.fc45\tnoarch\ttzdata-2026f-1.fc45.src.rpm",
       "uchardet\t0\t0.0.8\t11.fc45\tx86_64\tuchardet-0.0.8-11.fc45.src.rpm",
@@ -2947,7 +2947,7 @@
           "libcloudproviders\t0\t0.4.1\t1.fc45\tx86_64\tlibcloudproviders-0.4.1-1.fc45.src.rpm",
           "libcloudproviders-devel\t0\t0.4.1\t1.fc45\tx86_64\tlibcloudproviders-0.4.1-1.fc45.src.rpm",
           "libcom_err-devel\t0\t1.47.4\t2.fc45\tx86_64\te2fsprogs-1.47.4-2.fc45.src.rpm",
-          "libcue\t0\t2.4.2\t2.fc45\tx86_64\tlibcue-2.4.2-2.fc45.src.rpm",
+          "libcue\t0\t2.4.4\t1.fc45\tx86_64\tlibcue-2.4.4-1.fc45.src.rpm",
           "libdatrie\t0\t0.2.14\t3.fc45\tx86_64\tlibdatrie-0.2.14-3.fc45.src.rpm",
           "libdatrie-devel\t0\t0.2.14\t3.fc45\tx86_64\tlibdatrie-0.2.14-3.fc45.src.rpm",
           "libdav1d\t0\t1.5.5\t1.fc45\tx86_64\tdav1d-1.5.5-1.fc45.src.rpm",
@@ -4328,9 +4328,9 @@
             "sha256": "0d45c7631d04925126721af191b9e2a9c7179b9099c611fb494a9390f1d3755d"
           },
           {
-            "file": "libcue-2.4.2-2.fc45.x86_64.rpm",
-            "rpm": "libcue\t0\t2.4.2\t2.fc45\tx86_64\tlibcue-2.4.2-2.fc45.src.rpm",
-            "sha256": "370d1e27bb0d32df0e0f3881e4432b54fb75f2718dc694a40f8a984a4aab660f"
+            "file": "libcue-2.4.4-1.fc45.x86_64.rpm",
+            "rpm": "libcue\t0\t2.4.4\t1.fc45\tx86_64\tlibcue-2.4.4-1.fc45.src.rpm",
+            "sha256": "6ac98c79f7e33805305b24137407aef2e7f7406c5785efa1ce643d1f074e9d28"
           },
           {
             "file": "libdatrie-0.2.14-3.fc45.x86_64.rpm",
@@ -6862,7 +6862,7 @@
           "libcanberra-gtk3\t0\t0.30\t52.fc45\tx86_64\tlibcanberra-0.30-52.fc45.src.rpm",
           "libcap-ng-python3\t0\t0.9.6\t1.fc45\tx86_64\tlibcap-ng-0.9.6-1.fc45.src.rpm",
           "libcloudproviders\t0\t0.4.1\t1.fc45\tx86_64\tlibcloudproviders-0.4.1-1.fc45.src.rpm",
-          "libcue\t0\t2.4.2\t2.fc45\tx86_64\tlibcue-2.4.2-2.fc45.src.rpm",
+          "libcue\t0\t2.4.4\t1.fc45\tx86_64\tlibcue-2.4.4-1.fc45.src.rpm",
           "libdatrie\t0\t0.2.14\t3.fc45\tx86_64\tlibdatrie-0.2.14-3.fc45.src.rpm",
           "libdav1d\t0\t1.5.5\t1.fc45\tx86_64\tdav1d-1.5.5-1.fc45.src.rpm",
           "libdisplay-info\t0\t0.3.0\t2.fc45\tx86_64\tlibdisplay-info-0.3.0-2.fc45.src.rpm",
@@ -9071,9 +9071,9 @@
             "sha256": "1e3d8d78712fd2cb82e0ac42e68805ad5acae72acff8448de1b4a45d1414e138"
           },
           {
-            "file": "libcue-2.4.2-2.fc45.x86_64.rpm",
-            "rpm": "libcue\t0\t2.4.2\t2.fc45\tx86_64\tlibcue-2.4.2-2.fc45.src.rpm",
-            "sha256": "370d1e27bb0d32df0e0f3881e4432b54fb75f2718dc694a40f8a984a4aab660f"
+            "file": "libcue-2.4.4-1.fc45.x86_64.rpm",
+            "rpm": "libcue\t0\t2.4.4\t1.fc45\tx86_64\tlibcue-2.4.4-1.fc45.src.rpm",
+            "sha256": "6ac98c79f7e33805305b24137407aef2e7f7406c5785efa1ce643d1f074e9d28"
           },
           {
             "file": "libdatrie-0.2.14-3.fc45.x86_64.rpm",
@@ -9949,8 +9949,8 @@
           "switcheroo-control\t0\t3.0\t9.fc45\tx86_64\tswitcheroo-control-3.0-9.fc45.src.rpm",
           "taglib\t0\t2.3.2\t3.fc45\tx86_64\ttaglib-2.3.2-3.fc45.src.rpm",
           "tecla\t0\t51.0\t1.fc45\tx86_64\ttecla-51.0-1.fc45.src.rpm",
-          "tuned\t0\t2.28.0\t1.fc45\tnoarch\ttuned-2.28.0-1.fc45.src.rpm",
-          "tuned-ppd\t0\t2.28.0\t1.fc45\tnoarch\ttuned-2.28.0-1.fc45.src.rpm",
+          "tuned\t0\t2.29.0\t1.fc45\tnoarch\ttuned-2.29.0-1.fc45.src.rpm",
+          "tuned-ppd\t0\t2.29.0\t1.fc45\tnoarch\ttuned-2.29.0-1.fc45.src.rpm",
           "uriparser\t0\t1.0.3\t1.fc45\tx86_64\turiparser-1.0.3-1.fc45.src.rpm",
           "virt-what\t0\t1.27\t6.fc45\tx86_64\tvirt-what-1.27-6.fc45.src.rpm",
           "wavpack\t0\t5.9.0\t3.fc45\tx86_64\twavpack-5.9.0-3.fc45.src.rpm",
@@ -10800,14 +10800,14 @@
             "sha256": "2218f2bcac60f80d5ab76e69ab06859fa2ccbbde363f284cf16c72c56be8f122"
           },
           {
-            "file": "tuned-2.28.0-1.fc45.noarch.rpm",
-            "rpm": "tuned\t0\t2.28.0\t1.fc45\tnoarch\ttuned-2.28.0-1.fc45.src.rpm",
-            "sha256": "24ec2e14ade0ae1bccdc0ac6eede7e357c001f4a9fbfd22eb373cdb21800adf9"
+            "file": "tuned-2.29.0-1.fc45.noarch.rpm",
+            "rpm": "tuned\t0\t2.29.0\t1.fc45\tnoarch\ttuned-2.29.0-1.fc45.src.rpm",
+            "sha256": "1c490ae5ff6dbc612aad5ef4c73eb3d288431a1cd5156f0739b36b84d1e5e639"
           },
           {
-            "file": "tuned-ppd-2.28.0-1.fc45.noarch.rpm",
-            "rpm": "tuned-ppd\t0\t2.28.0\t1.fc45\tnoarch\ttuned-2.28.0-1.fc45.src.rpm",
-            "sha256": "4d360f92b5972bc7760312119d49f74a378e4b8c29d3269a64d1cc575ae39b20"
+            "file": "tuned-ppd-2.29.0-1.fc45.noarch.rpm",
+            "rpm": "tuned-ppd\t0\t2.29.0\t1.fc45\tnoarch\ttuned-2.29.0-1.fc45.src.rpm",
+            "sha256": "f2663a01db9ebd650b77697c39db0e8e275e57bbe022878adb463bca16cc8b3b"
           },
           {
             "file": "uriparser-1.0.3-1.fc45.x86_64.rpm",
