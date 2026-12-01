@@ -1,21 +1,35 @@
 # Recovery and backups
 
-## Two encryption boundaries
+## Which recovery steps do I need?
 
-The installer creates a LUKS root volume with TPM unlock bound to Secure Boot
-PCR 7, plus a high-entropy root recovery key. The first-boot account uses a
-separate systemd-homed encrypted home unlocked with the user's password.
-The root recovery key does not unlock user homes. Save the root recovery key
-outside the computer and keep home passwords and backups separately.
+- **The installer stopped.** [Stay in the live session and recover the key](#interrupted-installation).
+- **The computer asks for a key before sign-in.** [Unlock the system with your saved key](#tpm-or-secure-boot-changes).
+- **The computer started using an older system version.** [Review the recovery notification](#after-an-update-fails).
+- **You forgot your sign-in password.** [Use a backup to recover your files](#homes-and-account-passwords).
+
+## The recovery key and your password
+
+The recovery key you saved at installation unlocks the system disk. Keep a copy
+somewhere you can reach without this computer. Your sign-in password unlocks
+your personal files. Keep a separate backup of those files in case you lose
+access to your account.
 
 ## Interrupted installation
 
-After an installer error, stay in the current live boot if you need the retained
-keys. Root-only state is kept under `/run/mertensia-install-state` and lasts only
-until reboot. The error report tells you whether an installed deployment can
-be finalized or whether only key recovery is possible.
+On the **Installation stopped** screen, read **What to do next**. If the
+installer says it still has your recovery key, keep the computer running. Use
+the recovery command shown under **Error details** to save the key before
+restarting. The report tells you whether you can finish installation or only
+recover the key.
 
-Use the same target's stable `/dev/disk/by-id/...` path shown in the installer:
+If you need help, select **Copy error details** and save them somewhere outside
+the live session. See [support](../SUPPORT.md) before sharing the report.
+
+### Installer recovery commands
+
+The installer keeps temporary keys in the root-only directory
+`/run/mertensia-install-state` until reboot. The commands below use the target's
+stable `/dev/disk/by-id/...` path shown in the installer.
 
 ```sh
 pkexec /usr/libexec/mertensia-installer-helper resume --disk /dev/disk/by-id/REPLACE_WITH_TARGET
@@ -23,7 +37,7 @@ pkexec /usr/libexec/mertensia-installer-helper resume --disk /dev/disk/by-id/REP
 
 `resume` never repartitions. It checks the disk identity and LUKS UUID, verifies
 unlock methods and shows the retained recovery key. Save it outside the live
-system, then type `confirm-recovery` and Enter to finalize.
+system, then type `confirm-recovery` and press Enter to finalize.
 
 If deployment creation did not finish, recover the key first:
 
@@ -31,14 +45,15 @@ If deployment creation did not finish, recover the key first:
 pkexec /usr/libexec/mertensia-installer-helper recover --disk /dev/disk/by-id/REPLACE_WITH_TARGET
 ```
 
-Save the displayed key, then type `confirm-recovery` and Enter. This completes
-key recovery and releases retained state; it does not claim a partial deployment
-is bootable. A fresh installation will erase the selected disk again. Rebooting
-before saving retained keys loses the live session's temporary key files.
+Save the displayed key, then type `confirm-recovery` and press Enter. This
+completes key recovery and releases the retained state. A partial deployment may
+not be bootable. A fresh installation will erase the selected disk again. If
+you reboot before saving retained keys, the live session's temporary key files
+are lost.
 
 Never delete retained state or change its permissions to bypass a recovery error.
 The helper refuses another installation while a recoverable attempt is pending
-and prevents concurrent helpers from operating on the shared target/mapping.
+and prevents concurrent helpers from operating on the shared target or mapping.
 
 If formatting failed before an encrypted header was created, the error can
 instead offer `discard-prepared`. This command independently verifies the disk,
@@ -68,25 +83,27 @@ Restart and verify automatic unlock before putting the saved key away.
 
 ## Homes and account passwords
 
-There is currently no separate home recovery key enrolled by the account app.
-Forgetting the home password can make the home inaccessible even to root.
-Back up important files while the home is unlocked, store backups independently,
-and test restoration. A root filesystem backup alone does not provide the
-password needed to unlock a systemd-homed home.
+Your home folder has its own encryption. Even an administrator needs your
+password to unlock it. If you forget the password, use a separate backup of
+your files. Another administrator can help you [create an account](accounts.md#add-a-user)
+to restore them into.
+
+While you can still sign in, copy important files to a separate drive or backup
+service and test that you can open them from there.
 
 First-boot account creation is retryable before its completion marker commits.
-Once it commits, the setup identity loses authorization and the app moves to
-login. If automatic login handoff fails, follow the completion screen's restart
-instruction; do not try to create the same first account again.
+Once the marker commits, the setup identity loses authorization and the app
+moves to login. If the handoff fails, restart as instructed on the completion
+screen. Your first account is already set up.
 
-After automatic OS recovery, signed OS downloads pause to avoid repeatedly
-installing the failing update. An administrator can inspect
-`mertensia-update status` and the update-service journal, then acknowledge the
-recovery with `sudo mertensia-update resume`. This does not download an update or
-restart. See [automatic updates](updates.md) for disabling the scheduler before
-a manual rollback and for restarting it.
+## After an update fails
 
-For automatic boot-health recovery, notifications and diagnostics, see
-[boot health](boot-health.md). For release and update rollback, see
-[releases](releases.md). Account maintenance
-features beyond creation and a dedicated home-recovery UI remain future work.
+If an update cannot start, MertensiaOS can return to the previous system version.
+Your encrypted home and personal files stay in place. When you sign in, open the
+recovery notification to review what happened. Automatic system downloads stay
+paused until an administrator [resumes updates](updates.md#after-recovery-or-manual-rollback).
+
+If the computer still won't start, use [support](../SUPPORT.md) and describe
+what you saw on the screen. For service diagnostics and manual intervention,
+see [boot health](boot-health.md#inspect-and-configure) and the
+[update reference](update-reference.md#after-recovery-or-manual-rollback).

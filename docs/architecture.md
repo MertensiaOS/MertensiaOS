@@ -2,7 +2,7 @@
 
 MertensiaOS builds an installed bootc desktop payload, then derives a disposable
 live installer from it. Application source, image configuration and developer
-tooling have separate homes:
+tooling live in separate directories:
 
 ```text
 src/mertensia/       Importable Python application packages
@@ -94,8 +94,7 @@ membership and installed-system status, then starts the existing staging service
 controls its timer, or acknowledges recovery under the update lock. It cannot
 select image references, bypass staging guards, run arbitrary units or reboot.
 The desktop notifier handles restart notices and opens OS Updates on activation.
-See [automatic updates](updates.md) for interfaces
-and policy.
+See the [update reference](update-reference.md) for interfaces and policy.
 
 `mertensia.boot_health` implements the offline desktop checks used by Greenboot
 and the per-user GNOME recovery notifier. Greenboot owns retries and bootc
@@ -131,7 +130,7 @@ do not modify the import path themselves.
 
 GNOME Settings delegates local user management to Mertensia System's Accounts
 view. The System page has external Accounts and OS Updates launchers; its
-Application Updates row still opens GNOME Software. Users search results and
+Application Updates row still opens GNOME Software. Search results for Users and
 direct panel links open Accounts. The native GNOME Users page is not
 registered. GNOME Online Accounts remains a separate cloud-service settings
 panel. AccountsService remains installed for user enumeration, profiles and GDM.
@@ -147,7 +146,7 @@ The client lists home1 records and login1 sessions, uses AccountsService's
 homed-aware profile/avatar methods, and changes its own password through the
 dedicated `mertensia-password` PAM service. The unprivileged client verifies the
 current password through home1 before starting PAM. `pam_mertensia_password`
-collects and caches both old/new PAM tokens; requisite `pam_systemd_home` updates
+collects and caches both old and new PAM tokens; requisite `pam_systemd_home` updates
 the encrypted home, then optional `pam_oo7` requests login-keyring re-encryption.
 There is no shadow-account fallback, and a homed failure stops before oo7.
 The token module has no authentication authority: homed validates the credentials.
@@ -165,7 +164,7 @@ saved-secret preservation and old/new password behavior after daemon restarts.
 Administrative account creation, role changes, sign-in disabling and removal
 use the existing pkexec helper. It validates the original caller, setup state,
 target and operation under the lifecycle lock. It protects the last enabled
-administrator, prevents disabling/removing the caller, and refuses removal of
+administrator, prevents disabling or removing the caller, and refuses removal of
 an in-use home. Role changes preserve unrelated group memberships. Signed
 offline homed updates reconcile with the encrypted home on the next login;
 group changes require a fresh session. The app does not enable automatic login
@@ -185,7 +184,7 @@ manager share account validation; regional metadata stays in GTK-free
 The installer helper's `backend.py` orchestrates installation and its CLI.
 `devices.py` handles hardware discovery, selected-disk identity and busy-device
 checks; `deployment.py` handles image configuration and installed-system setup;
-`recovery.py` owns private retained state, locking, resume/discard and encryption
+`recovery.py` owns private retained state, locking, resume and discard operations, and encryption
 key confirmation. `commands.py` owns subprocess errors and JSON events;
 `constants.py` holds installer paths and policy constants.
 
@@ -196,8 +195,12 @@ proceeding, and rechecks the attachment sequence immediately before erasure.
 A missing sequence or changed identity stops installation; even disks without
 serial numbers cannot silently replace the confirmed disk at the same path.
 
+The installed system uses a LUKS root volume with TPM unlock bound to Secure
+Boot PCR 7 and a separate root recovery key. systemd-homed manages encrypted
+user homes, which unlock with their account passwords.
+
 Installer helpers emit newline-delimited JSON events. Installation retains its
-temporary LUKS key until the UI sends `confirm-recovery` on stdin and unlock/key
+temporary LUKS key until the UI sends `confirm-recovery` on stdin and unlock and key
 removal checks succeed. The account helper accepts one JSON request on stdin and
 returns a JSON result; caller identity and persisted lifecycle state determine
 which operation is permitted. Secrets must stay out of argv and diagnostics.

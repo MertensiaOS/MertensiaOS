@@ -9,11 +9,11 @@ The local trial on 30 October 2026 measured the benefit below.
 
 Two existing payloads were compared: `localhost/mertensiaos:chromium`
 (`183c257ff795`) and the later `localhost/mertensiaos:plymouth`
-(`b7bc140b295f`). Both inherit Fedora base `1964978e682d`. This is a real
+(`b7bc140b295f`). Both inherit the Fedora base `1964978e682d`. This is a real
 project-change comparison, not a Fedora package-update benchmark.
 
-All sizes below are sums of gzip-compressed layer descriptor sizes. Update size
-counts later-image layers whose digests are absent from the earlier image. This
+All sizes below are sums of gzip-compressed layer descriptor sizes. The update size
+counts layers in the later image whose digests are absent from the earlier image. This
 estimates a layer-cached pull; it is not a measured network transfer and excludes
 manifests, signatures and protocol overhead.
 
@@ -39,7 +39,7 @@ payload validation. Other package changes may produce different savings.
   modes, ownership, symlink targets and extended attributes matched outside
   `/sysroot`. Timestamps and SELinux labels were excluded from comparison.
 - Repeating the transformation produced the same image ID and all 128 identical
-  layer digests. OCI config was preserved except the two deliberately removed
+  layer digests. OCI config was preserved except for the two deliberately removed
   OSTree labels.
 - Source syntax checks passed.
 
@@ -66,7 +66,7 @@ space for a temporary compressed OCI layout and the imported image.
 bash scripts/rechunk-image.sh localhost/mertensiaos:plymouth localhost/mertensiaos:chunkah-trial
 ```
 
-For a rootful source image, run the script with sudo. It pins the source image ID,
+For a rootful source image, run the script with `sudo`. It pins the source image ID,
 preserves OCI metadata, uses a digest-pinned Chunkah v0.7.1 container, and imports
 the result under the supplied output tag before running payload validation.
 Non-RPM timestamps use a fixed epoch of zero for stable layer reuse.

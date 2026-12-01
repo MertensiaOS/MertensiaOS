@@ -55,7 +55,7 @@ a boot entry. Recovery is not a watchdog or a guarantee against every
 pre-userspace failure.
 
 Rollback preserves `/var` and encrypted homes. Keep separate data backups. The
-root recovery key and TPM recovery procedures remain described in
+root recovery key and TPM recovery procedures are described in
 [recovery](recovery.md).
 
 ## Recovery notifications
@@ -72,9 +72,9 @@ At login, each ordinary GNOME user receives:
 The recovery notification also explains that automatic OS updates pause. Click
 it to open Mertensia System's OS Updates view, review the failure, and use
 **Resume Updates…** as an administrator. The CLI equivalent is
-`sudo mertensia-update resume`. The notifier also watches
-for events recorded after login. It remembers the last
-delivered event in `$XDG_STATE_HOME/mertensia/boot-health-notification.json`
+`sudo mertensia-update resume`. The notifier also watches for events recorded
+after login. It remembers the last delivered event in
+`$XDG_STATE_HOME/mertensia/boot-health-notification.json`
 (normally `~/.local/state/mertensia/boot-health-notification.json`). Each user
 sees an event once. An unavailable notification service leaves the event pending
 for retry. The setup account is excluded; normal boots, healthy updates and

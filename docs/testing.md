@@ -35,9 +35,9 @@ VM suite below. CI requires both native tests and this oo7 acceptance check.
 ## Interpreting test results
 
 A test result applies to the source revision, image digest, environment and
-options used for that run. Record those details alongside commands, pass/fail
-results and any skipped coverage. A skipped test is not a pass; a manual check
-is established only when its result is recorded for the tested image.
+options used for that run. Record those details alongside the commands, results
+and any skipped coverage. A skipped test is not a pass. Record the result of
+each manual check for the image tested.
 
 The unit runner rejects skipped required tests. The ISO harness separately
 reports capabilities that need optional fixtures or interactive sessions as
@@ -141,10 +141,11 @@ Agent prerequisite failures appear in the virtio handshake and serial log;
 timeouts identify the boot stage and the diagnostic files to inspect. The normal
 production ISO keeps its regular graphical boot configuration.
 
-The installed-system run also requires the unprivileged headless Brave Origin probe:
-effective policies, native namespace/seccomp sandboxing, active site isolation
-and HTML rendering. It opens no debugging TCP port. Graphical desktop integration,
-two-account browser data persistence and live Safe Browsing checks remain
+The installed-system run also requires the unprivileged headless Brave Origin
+probe. It checks effective policies, native namespace/seccomp sandboxing, active
+site isolation and HTML rendering. It opens no debugging TCP port. Graphical
+desktop integration, two-account browser data persistence and live Safe Browsing
+checks remain
 [explicit interactive acceptance checks](brave.md#acceptance-checks).
 
 The core run asserts:
@@ -190,7 +191,7 @@ below. Their coverage is explicitly marked skipped in machine-readable reports.
 Supply `--upgrade-image` with a distinct signed integration payload to exercise a
 real `bootc switch --enforce-container-sigpolicy`, reboot into the changed digest,
 check root/home authentication, roll back, reboot and verify the original digest
-and accounts. Before the successful update it temporarily supplies an unrelated
+and accounts. Before the successful update, it temporarily supplies an unrelated
 public verification key for that exact test repository and proves signature
 verification rejects the image without staging a deployment; original trust is
 restored even if the check fails. Without that option, the report marks
@@ -218,10 +219,11 @@ so its deployment digest changes. The test registry must provide its signature
 attachments. This harness does not push or sign images, alter registry access,
 or insert private signing keys into guests.
 
-The release workflow prepares a signed update fixture in the separate public
-`ghcr.io/mertensiaos/mertensiaos-integration` repository using GitHub Actions OIDC and requires this complete
-update/rollback sequence before publishing the clean production payload. Routine
-offline ISO runs can omit it; that omission remains visible as skipped coverage.
+The release workflow uses GitHub Actions OIDC to prepare a signed update fixture
+in the separate public `ghcr.io/mertensiaos/mertensiaos-integration` repository.
+It requires the complete update and rollback sequence before publishing the
+clean production payload. Routine offline ISO runs can omit this sequence and
+report it as skipped.
 
 ## Exact release candidate upgrade gate
 
@@ -313,10 +315,11 @@ deployment's origin at that signed tag, invokes the unmodified production update
 service, and restores the origin even on failure. The harness temporarily
 remounts the guest's `/sysroot` writable for the two origin writes. It checks
 signature policy, the staged digest, desktop status and unchanged boot identity.
-The suite then boots the update and verifies accounts and rollback. Recovery fixtures also
-verify staging pauses after both GRUB fallback and Greenboot rollback, and that
-administrator acknowledgement does not itself change deployments. Offline runs
-without the tagged fixture explicitly report automatic staging as skipped.
+The suite then boots the update and verifies accounts and rollback. Recovery
+fixtures also verify that staging pauses after both GRUB fallback and Greenboot
+rollback, and that administrator acknowledgement does not itself change
+deployments. Offline runs without the tagged fixture report automatic staging
+as skipped.
 For the official release fixture, the integration overlay trusts the same
 workflow identity as the production payload. Locally signed fixtures can
 supply their own public key with `--upgrade-public-key`.
@@ -422,8 +425,8 @@ use a visible display and the normal production ISO for these checks.
    suspend/resume and encrypted-home recovery separately on supported hardware.
 6. Trigger an automatic rollback with disposable integration fixtures, then log
    into GNOME. Confirm the recovery notification appears with the intended text.
-   Log out/in and reboot: that user must not receive the same event again. A
-   second user must receive it once. Confirm normal boots, healthy updates and
+   Log out, log in again and reboot. Confirm that the notification appears once
+   per event for each user, including a second user. Confirm normal boots, healthy updates and
    the setup session stay quiet. Temporarily stop the session notification
    service and verify delivery retries when it becomes available. The automated
    suite tests event publication and per-user delivery logic, not GNOME visuals.

@@ -72,9 +72,10 @@ acceptance checks are documented in [Plymouth](docs/plymouth.md).
 
 ## Install, update and recover
 
-Install from the ISO, save the root recovery key outside the live system, then
-restart and create your first administrator account. The account password
-unlocks its encrypted home; the root recovery key does not unlock that home.
+Follow the [installation guide](docs/installation.md) to install from the ISO,
+save the root recovery key outside the live system, then restart and create your
+first administrator account. The account password unlocks its encrypted home.
+The root recovery key unlocks the system volume.
 
 Open **Mertensia System → Accounts**, or Settings → System → Accounts, to manage
 users and create additional encrypted accounts. Settings → System → OS Updates
@@ -91,7 +92,8 @@ Password changes also request an oo7 login-keyring update. If a saved-password
 keyring stays locked, it may still need the previous password; Accounts explains
 when the keyring service is unavailable.
 
-See [recovery](docs/recovery.md) for interrupted installation, root unlock,
+See [accounts](docs/accounts.md) for account setup and maintenance. See
+[recovery](docs/recovery.md) for interrupted installation, root unlock,
 TPM resealing and home backups. See [releases and updates](docs/releases.md)
 for signing credentials, signature verification, upgrades and rollback.
 

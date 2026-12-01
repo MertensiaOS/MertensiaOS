@@ -34,16 +34,17 @@ instrumented test images. Apply a retention policy to its unique `run-*` tags.
 ## Upstream changes
 
 **Check upstream build inputs** runs every four hours and supports manual dispatch
-from `main`. Its report compares the AMD64 Fedora bootc digest, the stable Fedora
-and Brave RPM inputs, Chunkah and Image Builder with the [build-input lock](building.md#build-input-lock).
+from `main`. Its report compares the AMD64 Fedora bootc digest, stable Fedora
+and Brave RPM inputs, Chunkah and Image Builder with the
+[build-input lock](building.md#build-input-lock).
 It checks stable Bodhi advisories against the RPM inventory of signed `latest` and
 the proposed payload. This includes packages inherited from Fedora bootc. The
 report distinguishes fixes present in the proposed payload from advisories that
 have yet to reach it. A failed upstream or registry request fails the workflow.
 
-Review the run summary or download `upstream-input-report` for the complete package
-and advisory diff. A changed resolution opens or updates one dependency refresh
-PR. PRs that include a Fedora security fix receive the `security` label. An
+Review the run summary or download `upstream-input-report` for the complete
+package and advisory diff. If the inputs resolve differently, the workflow
+opens or updates one dependency refresh PR. PRs that include a Fedora security fix receive the `security` label. An
 unchanged resolution closes any outstanding refresh PR without changing its
 branch or the release channels. Dependabot proposes GitHub Actions updates separately.
 
@@ -117,9 +118,9 @@ The publisher also checks the digest using the Skopeo verifier shipped in the
 OS before moving the channel. Production ISO builds verify the signature and
 then import the same immutable digest into local container storage.
 
-For a downloaded ISO, use the verifier from a trusted project checkout. From
-the directory containing the installer, metadata, checksums and signature bundle, pass the checksum file to the
-script, then verify the ISO bytes:
+For a downloaded ISO, use the verifier from a trusted project checkout. From the
+directory containing the installer, metadata, checksums and signature bundle,
+pass the checksum file to the script, then verify the ISO bytes:
 
 ```sh
 bash /path/to/trusted/checkout/scripts/verify-release.sh --checksums SHA256SUMS
@@ -147,10 +148,11 @@ sudo systemctl reboot
 
 `upgrade` stages the image for the next boot. bootc verifies registry pulls
 against `/etc/containers/mertensia-bootc-policy.json`. The installed update
-reference follows the selected signed channel. A digest target remains pinned until explicitly
-switched. The bootc timer stages signed updates daily on unmetered connections;
-users choose when to restart. See [automatic updates](updates.md) for controls,
-GNOME Software permission review and recovery acknowledgement.
+reference follows the selected signed channel. A digest target remains pinned
+until it is explicitly switched. The bootc timer stages signed updates daily on
+unmetered connections. Users choose when to restart. See
+[automatic updates](updates.md) for controls, GNOME Software permission review
+and recovery acknowledgement.
 
 Greenboot evaluates local desktop readiness after an update and can initiate
 automatic retry reboots and rollback. This does not schedule update downloads.
