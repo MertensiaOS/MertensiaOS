@@ -1,10 +1,10 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:5cfeeebca0ee42c8d6d7d5156c0d732ce5787fbb4e46dd366efb7c0b43dc7590",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:295ff8e993bed11692a748bfdd9d123f5125665ed034dc82369a04db18adbad5",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:2c9dbde890f0b48343c68e56b67faac69b959cfcb0a719f2f9d008deb201daa3",
+    "base": "quay.io/fedora/fedora-bootc@sha256:3b7bcb6d738d1795a4879478d0ee605b01f91163ee67dcf59d60f3ae3e80049d",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
-    "image_builder": "ghcr.io/osbuild/image-builder@sha256:315ac2f38e72d1ffcbb3a9c286bb41974c2f6da36252b72476fdc97e82903ca7",
+    "image_builder": "ghcr.io/osbuild/image-builder@sha256:b9bfd962ec602a311e0d7d252e5062c1e812a224ff348222f8a6aca2830484dd",
     "payload_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
       "ModemManager-glib\t0\t1.24.2\t5.fc45\tx86_64\tModemManager-1.24.2-5.fc45.src.rpm",
@@ -44,8 +44,8 @@
       "avahi-libs\t0\t0.9~rc2\t9.fc45\tx86_64\tavahi-0.9~rc2-9.fc45.src.rpm",
       "bash\t0\t5.3.15\t2.fc45\tx86_64\tbash-5.3.15-2.fc45.src.rpm",
       "bash-completion\t1\t2.18\t1.fc45\tnoarch\tbash-completion-2.18-1.fc45.src.rpm",
-      "bind-libs\t32\t9.18.51^git20261102.973d8646\t1.fc45\tx86_64\tbind-9.18.51^git20261102.973d8646-1.fc45.src.rpm",
-      "bind-utils\t32\t9.18.51^git20261102.973d8646\t1.fc45\tx86_64\tbind-9.18.51^git20261102.973d8646-1.fc45.src.rpm",
+      "bind-libs\t32\t9.18.51^git20261102.973d8646\t43.fc45\tx86_64\tbind-9.18.51^git20261102.973d8646-43.fc45.src.rpm",
+      "bind-utils\t32\t9.18.51^git20261102.973d8646\t43.fc45\tx86_64\tbind-9.18.51^git20261102.973d8646-43.fc45.src.rpm",
       "bluez\t0\t5.88\t1.fc45\tx86_64\tbluez-5.88-1.fc45.src.rpm",
       "bluez-libs\t0\t5.88\t1.fc45\tx86_64\tbluez-5.88-1.fc45.src.rpm",
       "bluez-obexd\t0\t5.88\t1.fc45\tx86_64\tbluez-5.88-1.fc45.src.rpm",
@@ -58,7 +58,7 @@
       "bootc\t0\t1.17.1\t1.fc45\tx86_64\tbootc-1.17.1-1.fc45.src.rpm",
       "bootupd\t0\t0.3.2\t1.fc45\tx86_64\trust-bootupd-0.3.2-1.fc45.src.rpm",
       "brave-keyring\t0\t1.19\t1\tnoarch\tbrave-keyring-1.19-1.src.rpm",
-      "brave-origin\t0\t1.100.59\t1\tx86_64\tbrave-origin-1.100.59-1.src.rpm",
+      "brave-origin\t0\t1.100.62\t1\tx86_64\tbrave-origin-1.100.62-1.src.rpm",
       "brcmfmac-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "btrfs-progs\t0\t7.1\t1.fc45\tx86_64\tbtrfs-progs-7.1-1.fc45.src.rpm",
       "bubblewrap\t0\t0.13.1\t1.fc45\tx86_64\tbubblewrap-0.13.1-1.fc45.src.rpm",
@@ -796,7 +796,7 @@
       "libglvnd-glx\t1\t1.7.0\t10.fc45\tx86_64\tlibglvnd-1.7.0-10.fc45.src.rpm",
       "libgomp\t0\t16.2.1\t3.fc45\tx86_64\tgcc-16.2.1-3.fc45.src.rpm",
       "libgpg-error\t0\t1.61\t2.fc45\tx86_64\tlibgpg-error-1.61-2.fc45.src.rpm",
-      "libgsf\t0\t1.14.60\t1.fc45\tx86_64\tlibgsf-1.14.60-1.fc45.src.rpm",
+      "libgsf\t0\t1.14.61\t2.fc45\tx86_64\tlibgsf-1.14.61-2.fc45.src.rpm",
       "libgtop2\t0\t2.41.4\t1.fc45\tx86_64\tlibgtop2-2.41.4-1.fc45.src.rpm",
       "libgudev\t0\t238\t10.fc45\tx86_64\tlibgudev-238-10.fc45.src.rpm",
       "libgusb\t0\t0.4.9\t6.fc45\tx86_64\tlibgusb-0.4.9-6.fc45.src.rpm",
@@ -979,12 +979,12 @@
       "man-db\t0\t2.13.1\t4.fc45\tx86_64\tman-db-2.13.1-4.fc45.src.rpm",
       "mdadm\t0\t4.6\t3.fc45\tx86_64\tmdadm-4.6-3.fc45.src.rpm",
       "memstrack\t0\t0.2.5\t9.fc45\tx86_64\tmemstrack-0.2.5-9.fc45.src.rpm",
-      "mesa-dri-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-      "mesa-filesystem\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-      "mesa-libEGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-      "mesa-libGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-      "mesa-libgbm\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-      "mesa-vulkan-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
+      "mesa-dri-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+      "mesa-filesystem\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+      "mesa-libEGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+      "mesa-libGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+      "mesa-libgbm\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+      "mesa-vulkan-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
       "microcode_ctl\t2\t2.1\t76.fc45\tx86_64\tmicrocode_ctl-2.1-76.fc45.src.rpm",
       "mkpasswd\t0\t5.6.6\t2.fc45\tx86_64\twhois-5.6.6-2.fc45.src.rpm",
       "mobile-broadband-provider-info\t0\t20240407\t7.fc45\tnoarch\tmobile-broadband-provider-info-20240407-7.fc45.src.rpm",
@@ -1225,7 +1225,7 @@
       "tinysparql\t0\t3.12.0\t2.fc45\tx86_64\ttinysparql-3.12.0-2.fc45.src.rpm",
       "tinyxml2\t0\t11.0.0\t6.fc45\tx86_64\ttinyxml2-11.0.0-6.fc45.src.rpm",
       "tiwilink-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
-      "toolbox\t0\t0.3\t7.fc45\tx86_64\ttoolbox-0.3-7.fc45.src.rpm",
+      "toolbox\t0\t0.4\t1.fc45\tx86_64\ttoolbox-0.4-1.fc45.src.rpm",
       "totem-pl-parser\t0\t3.26.7\t4.fc45\tx86_64\ttotem-pl-parser-3.26.7-4.fc45.src.rpm",
       "tpm2-tools\t0\t5.8\t1.fc45\tx86_64\ttpm2-tools-5.8-1.fc45.src.rpm",
       "tpm2-tss\t0\t4.2.3\t1.fc45\tx86_64\ttpm2-tss-4.2.3-1.fc45.src.rpm",
@@ -2619,7 +2619,7 @@
       "brave": {
         "added": [
           "brave-keyring\t0\t1.19\t1\tnoarch\tbrave-keyring-1.19-1.src.rpm",
-          "brave-origin\t0\t1.100.59\t1\tx86_64\tbrave-origin-1.100.59-1.src.rpm",
+          "brave-origin\t0\t1.100.62\t1\tx86_64\tbrave-origin-1.100.62-1.src.rpm",
           "desktop-file-utils\t0\t0.28\t8.fc45\tx86_64\tdesktop-file-utils-0.28-8.fc45.src.rpm",
           "dns-root-data\t0\t2026260100\t5.fc45\tnoarch\tdns-root-data-2026260100-5.fc45.src.rpm",
           "emacs-filesystem\t1\t30.2\t3.fc45\tx86_64\temacs-filesystem-30.2-3.fc45.src.rpm",
@@ -2643,9 +2643,9 @@
             "sha256": "f416dcf7f3c0c6c26c2c3c915e733ba2a93ae0cf21686b1bfc18fcae8907256b"
           },
           {
-            "file": "brave-origin-1.100.59-1.x86_64.rpm",
-            "rpm": "brave-origin\t0\t1.100.59\t1\tx86_64\tbrave-origin-1.100.59-1.src.rpm",
-            "sha256": "69b3f72a1e0fcec739aff4862f67152db49c6b0bd99a9b75088e794328999bb0"
+            "file": "brave-origin-1.100.62-1.x86_64.rpm",
+            "rpm": "brave-origin\t0\t1.100.62\t1\tx86_64\tbrave-origin-1.100.62-1.src.rpm",
+            "sha256": "48f26bd9fcd9230ba60371a8cea39f1e42a537705b6a59bde536280a020061de"
           },
           {
             "file": "desktop-file-utils-0.28-8.fc45.x86_64.rpm",
@@ -2967,7 +2967,7 @@
           "libglvnd-gles\t1\t1.7.0\t10.fc45\tx86_64\tlibglvnd-1.7.0-10.fc45.src.rpm",
           "libglvnd-glx\t1\t1.7.0\t10.fc45\tx86_64\tlibglvnd-1.7.0-10.fc45.src.rpm",
           "libglvnd-opengl\t1\t1.7.0\t10.fc45\tx86_64\tlibglvnd-1.7.0-10.fc45.src.rpm",
-          "libgsf\t0\t1.14.60\t1.fc45\tx86_64\tlibgsf-1.14.60-1.fc45.src.rpm",
+          "libgsf\t0\t1.14.61\t2.fc45\tx86_64\tlibgsf-1.14.61-2.fc45.src.rpm",
           "libgtop2\t0\t2.41.4\t1.fc45\tx86_64\tlibgtop2-2.41.4-1.fc45.src.rpm",
           "libgtop2-devel\t0\t2.41.4\t1.fc45\tx86_64\tlibgtop2-2.41.4-1.fc45.src.rpm",
           "libgudev-devel\t0\t238\t10.fc45\tx86_64\tlibgudev-238-10.fc45.src.rpm",
@@ -3071,12 +3071,12 @@
           "make\t1\t4.4.1\t13.fc45\tx86_64\tmake-4.4.1-13.fc45.src.rpm",
           "malcontent-devel\t0\t0.14.0\t8.fc45\tx86_64\tmalcontent-0.14.0-8.fc45.src.rpm",
           "malcontent-libs\t0\t0.14.0\t8.fc45\tx86_64\tmalcontent-0.14.0-8.fc45.src.rpm",
-          "mesa-dri-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-filesystem\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-libEGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-libGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-libgbm\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-vulkan-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
+          "mesa-dri-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-filesystem\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-libEGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-libGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-libgbm\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-vulkan-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
           "meson\t0\t1.12.1\t3.fc45\tnoarch\tmeson-1.12.1-3.fc45.src.rpm",
           "mobile-broadband-provider-info\t0\t20240407\t7.fc45\tnoarch\tmobile-broadband-provider-info-20240407-7.fc45.src.rpm",
           "mpg123-libs\t0\t1.33.6\t3.fc45\tx86_64\tmpg123-1.33.6-3.fc45.src.rpm",
@@ -4428,9 +4428,9 @@
             "sha256": "99fbd1f1a250ef137687e3c20f8bf49c2ac772a36cefea17bfbf63bb2657a9ce"
           },
           {
-            "file": "libgsf-1.14.60-1.fc45.x86_64.rpm",
-            "rpm": "libgsf\t0\t1.14.60\t1.fc45\tx86_64\tlibgsf-1.14.60-1.fc45.src.rpm",
-            "sha256": "5c8ed3b215b9fdf6d210c69c705e0658f8098e00d784d2fcd428af08a2cdaaa4"
+            "file": "libgsf-1.14.61-2.fc45.x86_64.rpm",
+            "rpm": "libgsf\t0\t1.14.61\t2.fc45\tx86_64\tlibgsf-1.14.61-2.fc45.src.rpm",
+            "sha256": "2fd46dc0b75617d671637d570d4f4d3a1eee987854baab61042161a912863c5e"
           },
           {
             "file": "libgtop2-2.41.4-1.fc45.x86_64.rpm",
@@ -4948,34 +4948,34 @@
             "sha256": "f23bcc1997810526e4c0ccb42b72b67e6a895b2669d37428e78138e399c1c48b"
           },
           {
-            "file": "mesa-dri-drivers-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-dri-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "65e2787b78689ec2b2d88542d2355106f50795afdacb3bc975749889acf6238f"
+            "file": "mesa-dri-drivers-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-dri-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "71de3c5523265a2317875333ed6350733f98e70ae41c86b815d415af36018c35"
           },
           {
-            "file": "mesa-filesystem-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-filesystem\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "b8426c978be557473a3b1da150381b7f4d981a8f321863a16140dc5375a35a5e"
+            "file": "mesa-filesystem-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-filesystem\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "d2792aa1ec29307025e2907d544dc2b8ee0c693b58e606880f78f224d72a440b"
           },
           {
-            "file": "mesa-libEGL-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-libEGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "a03a69a954fa86e7caeac20530c94a76eb743f3380d4171e7b6c31a5bc55ee2a"
+            "file": "mesa-libEGL-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-libEGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "316fbc00adb0c273e4fdb561879bb3fae76aece2a9f80fd13b1ebf90845a12bf"
           },
           {
-            "file": "mesa-libGL-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-libGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "ca2ae8fdf36db645f08d2ba096e0f730ebdff53b0d6b113128f153ebc089c9f5"
+            "file": "mesa-libGL-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-libGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "f7cb4a1515ff1b92d4027c05fe81cff3d886913244c0f47702353b08b432e19b"
           },
           {
-            "file": "mesa-libgbm-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-libgbm\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "4df3cd9776644e2958a18bb725bd0e042e5825c9676be236a3ec9604c12231d0"
+            "file": "mesa-libgbm-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-libgbm\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "cec32d8140bb538d719fb720a641de81c3d6593f30ef933960fc81c734238adb"
           },
           {
-            "file": "mesa-vulkan-drivers-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-vulkan-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "e644e5d7a4b6a80d38756e27add2b0416232fc794f9b25fafa94749eaac1442a"
+            "file": "mesa-vulkan-drivers-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-vulkan-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "355c89da5bab154de52bfab0245c9f529a9b10c3dc08f42d8e64e89f43d128f7"
           },
           {
             "file": "meson-1.12.1-3.fc45.noarch.rpm",
@@ -6874,7 +6874,7 @@
           "libglvnd-egl\t1\t1.7.0\t10.fc45\tx86_64\tlibglvnd-1.7.0-10.fc45.src.rpm",
           "libglvnd-gles\t1\t1.7.0\t10.fc45\tx86_64\tlibglvnd-1.7.0-10.fc45.src.rpm",
           "libglvnd-glx\t1\t1.7.0\t10.fc45\tx86_64\tlibglvnd-1.7.0-10.fc45.src.rpm",
-          "libgsf\t0\t1.14.60\t1.fc45\tx86_64\tlibgsf-1.14.60-1.fc45.src.rpm",
+          "libgsf\t0\t1.14.61\t2.fc45\tx86_64\tlibgsf-1.14.61-2.fc45.src.rpm",
           "libgusb\t0\t0.4.9\t6.fc45\tx86_64\tlibgusb-0.4.9-6.fc45.src.rpm",
           "libgxps\t0\t0.3.2\t13.fc45\tx86_64\tlibgxps-0.3.2-13.fc45.src.rpm",
           "libheif\t0\t1.23.7\t1.fc45\tx86_64\tlibheif-1.23.7-1.fc45.src.rpm",
@@ -6927,12 +6927,12 @@
           "localsearch\t0\t3.12.0\t2.fc45\tx86_64\tlocalsearch-3.12.0-2.fc45.src.rpm",
           "lpcnetfreedv\t0\t0.5\t11.fc45\tx86_64\tlpcnetfreedv-0.5-11.fc45.src.rpm",
           "lttng-ust\t0\t2.15.1\t4.fc45\tx86_64\tlttng-ust-2.15.1-4.fc45.src.rpm",
-          "mesa-dri-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-filesystem\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-libEGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-libGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-libgbm\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-          "mesa-vulkan-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
+          "mesa-dri-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-filesystem\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-libEGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-libGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-libgbm\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+          "mesa-vulkan-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
           "mpg123-libs\t0\t1.33.6\t3.fc45\tx86_64\tmpg123-1.33.6-3.fc45.src.rpm",
           "oo7-daemon\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
           "oo7-portal\t0\t0.7.3\t3.fc45\tx86_64\too7-0.7.3-3.fc45.src.rpm",
@@ -9131,9 +9131,9 @@
             "sha256": "352aa61d8b1f88cc4a61f2cfec06e4454c3bd7129b112785eeef6da019cf30c9"
           },
           {
-            "file": "libgsf-1.14.60-1.fc45.x86_64.rpm",
-            "rpm": "libgsf\t0\t1.14.60\t1.fc45\tx86_64\tlibgsf-1.14.60-1.fc45.src.rpm",
-            "sha256": "5c8ed3b215b9fdf6d210c69c705e0658f8098e00d784d2fcd428af08a2cdaaa4"
+            "file": "libgsf-1.14.61-2.fc45.x86_64.rpm",
+            "rpm": "libgsf\t0\t1.14.61\t2.fc45\tx86_64\tlibgsf-1.14.61-2.fc45.src.rpm",
+            "sha256": "2fd46dc0b75617d671637d570d4f4d3a1eee987854baab61042161a912863c5e"
           },
           {
             "file": "libgusb-0.4.9-6.fc45.x86_64.rpm",
@@ -9396,34 +9396,34 @@
             "sha256": "6233cb427164d26e037873148882e7cd3cd49385ac57415d2c990d1b10be022f"
           },
           {
-            "file": "mesa-dri-drivers-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-dri-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "65e2787b78689ec2b2d88542d2355106f50795afdacb3bc975749889acf6238f"
+            "file": "mesa-dri-drivers-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-dri-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "71de3c5523265a2317875333ed6350733f98e70ae41c86b815d415af36018c35"
           },
           {
-            "file": "mesa-filesystem-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-filesystem\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "b8426c978be557473a3b1da150381b7f4d981a8f321863a16140dc5375a35a5e"
+            "file": "mesa-filesystem-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-filesystem\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "d2792aa1ec29307025e2907d544dc2b8ee0c693b58e606880f78f224d72a440b"
           },
           {
-            "file": "mesa-libEGL-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-libEGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "a03a69a954fa86e7caeac20530c94a76eb743f3380d4171e7b6c31a5bc55ee2a"
+            "file": "mesa-libEGL-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-libEGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "316fbc00adb0c273e4fdb561879bb3fae76aece2a9f80fd13b1ebf90845a12bf"
           },
           {
-            "file": "mesa-libGL-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-libGL\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "ca2ae8fdf36db645f08d2ba096e0f730ebdff53b0d6b113128f153ebc089c9f5"
+            "file": "mesa-libGL-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-libGL\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "f7cb4a1515ff1b92d4027c05fe81cff3d886913244c0f47702353b08b432e19b"
           },
           {
-            "file": "mesa-libgbm-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-libgbm\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "4df3cd9776644e2958a18bb725bd0e042e5825c9676be236a3ec9604c12231d0"
+            "file": "mesa-libgbm-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-libgbm\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "cec32d8140bb538d719fb720a641de81c3d6593f30ef933960fc81c734238adb"
           },
           {
-            "file": "mesa-vulkan-drivers-26.2.7-1.fc45.x86_64.rpm",
-            "rpm": "mesa-vulkan-drivers\t0\t26.2.7\t1.fc45\tx86_64\tmesa-26.2.7-1.fc45.src.rpm",
-            "sha256": "e644e5d7a4b6a80d38756e27add2b0416232fc794f9b25fafa94749eaac1442a"
+            "file": "mesa-vulkan-drivers-26.2.8-1.fc45.x86_64.rpm",
+            "rpm": "mesa-vulkan-drivers\t0\t26.2.8\t1.fc45\tx86_64\tmesa-26.2.8-1.fc45.src.rpm",
+            "sha256": "355c89da5bab154de52bfab0245c9f529a9b10c3dc08f42d8e64e89f43d128f7"
           },
           {
             "file": "mpg123-libs-1.33.6-3.fc45.x86_64.rpm",
