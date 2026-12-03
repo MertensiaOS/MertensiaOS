@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import re
 import shutil
 import tempfile
 from pathlib import Path
 
 from . import commands, constants
+
+SHIM_FILES = Path("/boot/efi/EFI/fedora")
 
 
 def load_config(path: Path = constants.CONFIG) -> dict[str, str]:
@@ -22,6 +26,8 @@ def load_config(path: Path = constants.CONFIG) -> dict[str, str]:
     if missing:
         raise commands.InstallError(f"Installer configuration is missing: {', '.join(sorted(missing))}")
     mode = result.get("BUILD_MODE", "development")
+    if result.get("BOOT_LAYOUT", "ostree") not in {"ostree", "sealed-composefs"}:
+        raise commands.InstallError("Unknown installer boot layout.")
     if mode not in {"development", "production"}:
         raise commands.InstallError("Installer BUILD_MODE must be development or production.")
     if mode == "production":
@@ -32,6 +38,46 @@ def load_config(path: Path = constants.CONFIG) -> dict[str, str]:
         if not re.fullmatch(source_references, result["SOURCE_IMAGE"]):
             raise commands.InstallError("Production SOURCE_IMAGE must reference a verified MertensiaOS payload.")
     return result
+
+
+def sealed_certificate(source: str) -> bytes:
+    config = commands.run(["skopeo", "inspect", "--config", source], capture=True).stdout
+    try:
+        labels = json.loads(config)["config"]["Labels"]
+        if labels["org.mertensiaos.boot-layout"] != "sealed-composefs":
+            raise ValueError("unexpected boot layout")
+        encoded = labels["org.mertensiaos.mok-certificate"]
+        if not isinstance(encoded, str) or len(encoded) > 8192:
+            raise ValueError("invalid certificate size")
+        certificate = base64.b64decode(encoded, validate=True)
+        if not certificate:
+            raise ValueError("empty certificate")
+    except (ValueError, KeyError, TypeError) as error:
+        raise commands.InstallError("The selected image lacks sealed composefs enrollment metadata.") from error
+    return certificate
+
+
+def check_sealed_source(source: str) -> bytes:
+    certificate = sealed_certificate(source)
+    if not all((SHIM_FILES / name).is_file() for name in ("shimx64.efi", "mmx64.efi")):
+        raise commands.InstallError("Fedora shim or MokManager is missing from the live image.")
+    return certificate
+
+
+def install_shim(efi_partition: str, certificate: bytes) -> None:
+    with tempfile.TemporaryDirectory(prefix="esp-", dir=constants.STATE_ROOT) as directory:
+        commands.run(["mount", efi_partition, directory])
+        try:
+            boot = Path(directory) / "EFI/BOOT"
+            loader = boot / "BOOTX64.EFI"
+            if not loader.is_file():
+                raise commands.InstallError("bootc did not install the systemd-boot EFI loader.")
+            shutil.copyfile(loader, boot / "grubx64.efi")
+            shutil.copyfile(SHIM_FILES / "mmx64.efi", boot / "mmx64.efi")
+            shutil.copyfile(SHIM_FILES / "shimx64.efi", loader)
+            (Path(directory) / "mertensia-mok.der").write_bytes(certificate)
+        finally:
+            commands.run(["umount", directory])
 
 
 def remove_root_fstab_entry(root: Path) -> None:

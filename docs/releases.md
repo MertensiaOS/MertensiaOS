@@ -41,6 +41,9 @@ It checks stable Bodhi advisories against the RPM inventory of signed `latest` a
 the proposed payload. This includes packages inherited from Fedora bootc. The
 report distinguishes fixes present in the proposed payload from advisories that
 have yet to reach it. A failed upstream or registry request fails the workflow.
+Unresolved security advisories appear at the top of the run summary and trigger
+a workflow warning even when the resolved inputs are unchanged. Once Fedora's
+enabled mirrors serve the fixed RPMs, dispatch the refresh to resolve them again.
 
 Review the run summary or download `upstream-input-report` for the complete
 package and advisory diff. If the inputs resolve differently, the workflow
@@ -82,11 +85,15 @@ date, workflow run number and attempt.
    container, and requires successful CI for the exact source commit. It runs the
    installation, signed upgrade and Greenboot suites on disposable integration
    fixtures.
-2. It pushes and signs an immutable candidate. A separate VM boots the exact
-   signed `latest` digest, upgrades to the candidate and verifies that digest
-   before running the Brave acceptance probe. It then rolls back and verifies
-   the previous digest. If no `latest` exists, the gate uses signed `testing`.
-   Signature failures and registry errors fail the gate.
+2. The acceptance job uses a disposable signing key for its fixtures and
+   pushes an immutable signed candidate to the integration repository under
+   a `candidate-*` tag. A separate VM boots the exact signed `latest`
+   digest, temporarily trusts that integration digest, and tests the upgrade
+   and rollback. If no `latest` exists, the gate uses signed `testing`.
+   Signature failures and registry errors fail the gate. After the gate passes,
+   the publisher verifies and copies the exact tested digest before signing it
+   for the production repository. The installed repository-matching policy
+   continues to work for existing clients.
 3. If requested, the workflow builds the distributable production ISO from the
    same digest and lock. The signed `SHA256SUMS` covers the ISO and `release.json`,
    which records the source commit, lock revision, inventory, baseline and final
@@ -94,7 +101,12 @@ date, workflow run number and attempt.
 4. After the gates and any requested ISO build succeed, the workflow advances
    `testing` and then copies that same signed digest to `latest`. It checks the
    ordering, current testing digest and stable baseline before moving the tags.
-   Failed attempts can leave a signed version tag for diagnosis.
+   A failed upgrade gate can leave a signed tag in the integration repository
+   for diagnosis. A failure after production signing can leave an official
+   version tag that has passed the upgrade gate. Only the publication job
+   receives the production workflow's OIDC credential, after acceptance has
+   succeeded. It verifies the candidate again with the public key and exact
+   digest passed from acceptance. Both jobs require registry write access.
 
 ### Publish an installer
 

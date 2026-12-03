@@ -156,12 +156,13 @@ def normal_build(args):
     if args.no_cache:
         options.append("--no-cache")
     if args.kind == "installer":
-        if args.mode == "production":
-            observed = output("podman", "image", "inspect", "--format",
-                              '{{index .Config.Labels "org.mertensiaos.input-lock"}}', args.parent)
-            if observed != input_id(lock):
-                raise ValueError("Production payload and installer must use the same build-input lock")
         source = args.source or args.parent
+        if args.mode == "production":
+            for image in dict.fromkeys((args.parent, source)):
+                observed = output("podman", "image", "inspect", "--format",
+                                  '{{index .Config.Labels "org.mertensiaos.input-lock"}}', image)
+                if observed != input_id(lock):
+                    raise ValueError("Production payload and installer must use the same build-input lock")
         size = output("podman", "image", "inspect", "--format", "{{.Size}}", source)
         if not size.isdecimal() or int(size) <= 0:
             raise ValueError("Could not determine the installer payload size")
@@ -176,6 +177,10 @@ def normal_build(args):
             acquire(lock, directory)
         verify_snapshot(lock, directory)
         (directory / "manifest.json").write_bytes(canonical(lock["inputs"]))
+        if args.kind == "installer" and args.boot_layout == "sealed-composefs":
+            (directory / "installer-boot-layout").write_text(args.boot_layout + "\n")
+            # Keep volume-dependent layers out of the ordinary installer cache.
+            options.append("--layers=false")
         options += [item for label in args.label for item in ("--label", label)]
         build(args.kind, args.image, args.parent, directory, lock, args=options)
     if args.kind == "payload" and get_inventory(args.image) != lock["inputs"]["payload_inventory"]:
@@ -286,6 +291,7 @@ def main():
     build_parser.add_argument("--source")
     build_parser.add_argument("--target")
     build_parser.add_argument("--mode", choices=("development", "production"), default="development")
+    build_parser.add_argument("--boot-layout", choices=("ostree", "sealed-composefs"), default="ostree")
     build_parser.add_argument("--snapshot", type=Path)
     build_parser.add_argument("--jobs", default="2")
     build_parser.add_argument("--no-cache", action="store_true", help="rebuild every container layer")

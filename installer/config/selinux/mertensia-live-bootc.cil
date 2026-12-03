@@ -1,0 +1,8 @@
+; Live-image compatibility policy for Fedora's missing install transition.
+; Mirrors anaconda_domtrans_install for the service domain only.
+(allow unconfined_service_t install_exec_t (file (getattr open map read execute ioctl)))
+(allow unconfined_service_t install_t (process (transition)))
+(typetransition unconfined_service_t install_exec_t process install_t)
+(allow install_t unconfined_service_t (fd (use)))
+(allow install_t unconfined_service_t (fifo_file (getattr read write append ioctl lock)))
+(allow install_t unconfined_service_t (process (sigchld)))

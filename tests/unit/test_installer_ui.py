@@ -21,18 +21,22 @@ class InstallerFailureTests(unittest.TestCase):
         window = SimpleNamespace(
             _selected_disk=mock.Mock(return_value=disk), confirm_disk=mock.Mock(),
             erase_entry=mock.Mock(), stack=mock.Mock(), _read_events=mock.Mock(),
+            recovery_key_only=mock.Mock(),
         )
         self.ui.InstallerWindow._show_confirmation(window)
         disk.update(model="Replacement", disk_sequence=2)
         window._selected_disk.return_value = {"stable_path": "/dev/other"}
-        with mock.patch.object(self.ui.subprocess, "Popen") as launch, mock.patch.object(
-            self.ui.threading, "Thread"
-        ):
-            self.ui.InstallerWindow._install(window)
-        argv = launch.call_args.args[0]
-        self.assertEqual(argv[argv.index("--disk") + 1], confirmed["stable_path"])
-        self.assertEqual(json.loads(argv[argv.index("--expected-disk") + 1]), confirmed)
-        self.assertIn("Original", window.install_disk)
+        for recovery_key_only in (False, True):
+            with self.subTest(recovery_key_only=recovery_key_only), mock.patch.object(
+                self.ui.subprocess, "Popen"
+            ) as launch, mock.patch.object(self.ui.threading, "Thread"):
+                window.recovery_key_only.get_active.return_value = recovery_key_only
+                self.ui.InstallerWindow._install(window)
+            argv = launch.call_args.args[0]
+            self.assertEqual(argv[argv.index("--disk") + 1], confirmed["stable_path"])
+            self.assertEqual(json.loads(argv[argv.index("--expected-disk") + 1]), confirmed)
+            self.assertEqual("--recovery-key-only" in argv, recovery_key_only)
+            self.assertIn("Original", window.install_disk)
 
     def test_memory_warning_allows_installation_but_below_minimum_blocks_it(self):
         for allowed, recommended in ((False, False), (True, False), (True, True)):

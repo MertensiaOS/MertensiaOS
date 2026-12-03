@@ -53,6 +53,12 @@ jobs:
             "$BASELINE" "$RUNNER_TEMP/upstream-report.md" "$RUNNER_TEMP/refresh-pr.md" >> "$GITHUB_OUTPUT"
           printf '\n[Full upstream report](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$RUNNER_TEMP/refresh-pr.md"
           head -c 60000 "$RUNNER_TEMP/upstream-report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Flag unresolved security advisories
+        if: steps.report.outputs.pending_security > 0
+        env:
+          COUNT: ${{ steps.report.outputs.pending_security }}
+        run: |
+          printf '::warning::The resolved image still lacks fixes for %s stable Fedora security advisories. See the run summary for details.\n' "$COUNT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: upstream-input-report

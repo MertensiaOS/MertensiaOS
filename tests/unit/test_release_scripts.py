@@ -93,6 +93,9 @@ elif command == "podman":
             os.environ["FAKE_DIGEST"] + "\n"
         )
 elif command == "skopeo":
+    if "copy" in args and os.environ.get("FAKE_COPY_FAIL") == "1":
+        print("cannot preserve digest", file=sys.stderr)
+        sys.exit(1)
     if args[0] == "inspect":
         outcome = os.environ.get("FAKE_INSPECT", "absent")
         if outcome == "exists":
@@ -186,7 +189,7 @@ class ReleaseScriptTests(unittest.TestCase):
 
     def publish(self, **environment):
         return self.run_script(
-            "publish-image.sh", "localhost/mertensia:release", "45.20261005.1",
+            "publish-image.sh", "localhost/mertensia:release", "45.20261005.1", DIGEST,
             **environment,
         )
 
@@ -277,7 +280,8 @@ class ReleaseScriptTests(unittest.TestCase):
                              for record in self.commands()))
 
     def assert_no_promotion(self):
-        self.assertEqual(self.calls("skopeo", "copy"), [])
+        channels = {f"docker://{REPOSITORY}:{name}" for name in ("latest", "testing")}
+        self.assertFalse(any(record["args"][-1] in channels for record in self.calls("skopeo", "copy")))
 
     def test_publishing_rejects_missing_oidc_and_wrong_workflow_before_push(self):
         for overrides in (
@@ -298,6 +302,30 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("already exists", result.stderr)
         self.assert_no_push_or_promotion()
 
+    def test_disposable_signing_key_cannot_authorize_production_publication(self):
+        private = self.work / "fixture.key"
+        public = self.work / "fixture.pub"
+        private.touch()
+        public.touch()
+        environment = {
+            "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "",
+            "ACTIONS_ID_TOKEN_REQUEST_URL": "",
+            "MERTENSIA_TEST_SIGNING_KEY": str(private),
+            "MERTENSIA_TEST_PUBLIC_KEY": str(public),
+        }
+        candidate = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release",
+                                    "candidate-42-1", **environment)
+        self.assertEqual(candidate.returncode, 0, candidate.stderr)
+        signing = self.calls("cosign", "sign")[0]["args"]
+        self.assertIn(str(private), signing)
+        self.assertIn("--tlog-upload=false", signing)
+        self.assertIn("-integration@", signing[-1])
+        verification = self.calls("cosign", "verify")[0]["args"]
+        self.assertIn(str(public), verification)
+        self.log.unlink()
+        self.assertEqual(self.publish(**environment).returncode, 2)
+        self.assertEqual(self.commands(), [])
+
     def test_registry_outage_and_authentication_failure_do_not_look_like_absence(self):
         for outcome in ("outage", "unauthorized"):
             with self.subTest(outcome=outcome):
@@ -315,22 +343,24 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_failed_cosign_verification_prevents_channel_promotion(self):
         result = self.publish(FAKE_COSIGN_VERIFY_FAIL="1")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(len(self.calls("podman", "push")), 1)
-        self.assertEqual(len(self.calls("cosign", "sign")), 1)
+        self.assertEqual(self.calls("cosign", "sign"), [])
+        self.assert_no_push_or_promotion()
         self.assert_no_promotion()
         self.assertFalse(any("policy" in record for record in self.commands()))
 
     def test_failed_policy_verification_prevents_channel_promotion(self):
         result = self.publish(FAKE_POLICY_VERIFY_FAIL="1")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.calls("cosign", "verify"), [])
+        self.assertEqual(len(self.calls("cosign", "verify")), 1)
+        self.assertIn("-integration@", self.calls("cosign", "verify")[0]["args"][-1])
         self.assertIn("/usr/bin/skopeo", self.calls("podman", "run")[1]["args"])
         self.assert_no_promotion()
 
     def test_signing_failure_prevents_verification_and_promotion(self):
         result = self.publish(FAKE_SIGN_FAIL="1")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.calls("cosign", "verify"), [])
+        self.assertEqual(len(self.calls("cosign", "verify")), 1)
+        self.assertIn("-integration@", self.calls("cosign", "verify")[0]["args"][-1])
         self.assert_no_promotion()
 
     def test_version_is_validated_signed_and_verified_without_advancing_channels(self):
@@ -342,11 +372,14 @@ class ReleaseScriptTests(unittest.TestCase):
         validation_script = validation["args"][validation["args"].index("-euc") + 1]
         self.assertIn("bootc container lint --fatal-warnings", validation_script)
         self.assertIn("testing integration_admin integration_user", validation_script)
-        push = self.calls("podman", "push")[0]
-        self.assertEqual(push["args"][-2], LOCAL_IMAGE_ID)
-        self.assertEqual(push["args"][-1], f"docker://{REPOSITORY}:45.20261005.1")
+        self.assertEqual(self.calls("podman", "push"), [])
+        copy = self.calls("skopeo", "copy")[0]
+        self.assertEqual(copy["args"][-2:], [f"docker://{REPOSITORY}-integration@{DIGEST}",
+                                             f"docker://{REPOSITORY}:45.20261005.1"])
+        self.assertIn("--preserve-digests", copy["args"])
+        self.assertIn("--remove-signatures", copy["args"])
         signing = self.calls("cosign", "sign")[0]
-        verification = self.calls("cosign", "verify")[0]
+        verification = self.calls("cosign", "verify")[1]
         self.assertEqual(signing["args"][-1], IMMUTABLE_IMAGE)
         self.assertEqual(verification["args"][-1], IMMUTABLE_IMAGE)
         self.assertIn("--new-bundle-format=false", signing["args"])
@@ -384,7 +417,8 @@ class ReleaseScriptTests(unittest.TestCase):
         ])
 
     def test_local_retag_after_validation_cannot_change_the_pushed_payload(self):
-        result = self.publish(FAKE_RETAG_AFTER_VALIDATION="1")
+        result = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release", "candidate-1-1",
+                                 FAKE_RETAG_AFTER_VALIDATION="1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.work / "local-tag").read_text(), RETAGGED_IMAGE_ID)
         inspection = self.calls("podman", "image")
@@ -414,10 +448,24 @@ class ReleaseScriptTests(unittest.TestCase):
                 self.assertEqual(self.commands(), [])
 
     def test_invalid_registry_digest_is_not_signed_or_promoted(self):
-        result = self.publish(FAKE_DIGEST="not-a-digest")
+        result = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release", "candidate-1-1",
+                                 FAKE_DIGEST="not-a-digest")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.calls("cosign", "sign"), [])
         self.assert_no_promotion()
+
+    def test_a_copy_that_cannot_preserve_the_candidate_digest_is_never_signed(self):
+        result = self.publish(FAKE_COPY_FAIL="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot preserve digest", result.stderr)
+        self.assertEqual(self.calls("cosign", "sign"), [])
+        self.assert_no_promotion()
+
+    def test_candidate_signatures_are_scoped_to_the_integration_repository(self):
+        result = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release", "candidate-1-1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls("cosign", "sign")[0]["args"][-1], f"{REPOSITORY}-integration@{DIGEST}")
+        self.assertEqual(self.calls("podman", "push")[0]["args"][-1], f"docker://{REPOSITORY}-integration:candidate-1-1")
 
     def test_actual_payload_validation_accepts_repository_trust_fixture(self):
         self.payload_fixture()
@@ -432,7 +480,7 @@ class ReleaseScriptTests(unittest.TestCase):
 
     def test_release_uses_locked_inputs_and_runs_on_lock_changes(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
-        steps = workflow["jobs"]["release"]["steps"]
+        steps = workflow["jobs"]["acceptance"]["steps"]
         build = next(step["run"] for step in steps if step.get("name") == "Build clean release payload")
         self.assertIn("scripts/build-inputs.py build payload", build)
         events = workflow.get("on", workflow.get(True, {}))
@@ -630,11 +678,11 @@ class ReleaseScriptTests(unittest.TestCase):
         workflow = yaml.load((ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader)
         self.assertEqual(workflow["on"]["workflow_dispatch"]["inputs"]["version"]["required"], "false")
         steps = workflow["jobs"]["release"]["steps"]
-        resolve = next(step for step in steps if step.get("id") == "version")
+        resolve = next(step for step in workflow["jobs"]["acceptance"]["steps"] if step.get("id") == "version")
         publish = next(step for step in steps if step.get("id") == "publish")
         upload = next(step for step in steps if step.get("name") == "Save installer and signed checksums")
-        self.assertEqual(publish["env"]["RELEASE_VERSION"], "${{ steps.version.outputs.version }}")
-        self.assertEqual(upload["with"]["name"], "mertensiaos-${{ steps.version.outputs.version }}")
+        self.assertEqual(publish["env"]["RELEASE_VERSION"], "${{ needs.acceptance.outputs.version }}")
+        self.assertEqual(upload["with"]["name"], "mertensiaos-${{ needs.acceptance.outputs.version }}")
 
         date = self.bin / "date"
         date.write_text('#!/bin/bash\n[[ "$*" == "-u +%Y%m%d" ]] && printf "20261123\\n"\n')
@@ -672,13 +720,18 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_release_gates_and_publishes_the_rechunked_payload(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
         job = workflow["jobs"]["release"]
-        steps = job["steps"]
+        acceptance = workflow["jobs"]["acceptance"]
+        self.assertEqual(job["needs"], "acceptance")
+        self.assertEqual(job["permissions"]["id-token"], "write")
+        self.assertNotIn("id-token", acceptance["permissions"])
+        steps = acceptance["steps"] + job["steps"]
         build = next(step for step in steps if "scripts/build-inputs.py build payload" in step.get("run", ""))
         rechunk = next(step for step in steps if "scripts/rechunk-image.sh" in step.get("run", ""))
         checks = next(step for step in steps if "/actions/workflows/ci.yml/runs" in step.get("run", ""))
         login = next(step for step in steps if "podman login" in step.get("run", ""))
         fixture = next(step for step in steps if step.get("id") == "fixture")
         gate = next(step for step in steps if "scripts/test-iso.sh" in step.get("run", ""))
+        candidate = next(step for step in steps if step.get("id") == "candidate")
         publish = next(step for step in steps if step.get("id") == "publish")
         self.assertIn("build payload localhost/mertensiaos:release-unpacked", build["run"])
         self.assertEqual(shlex.split(rechunk["run"])[-2:],
@@ -686,17 +739,21 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("BASE_IMAGE=localhost/mertensiaos:release", fixture["run"])
         self.assertIn("--base-image localhost/mertensiaos:release", gate["run"])
         self.assertIn("scripts/publish-image.sh localhost/mertensiaos:release ", publish["run"])
-        self.assertEqual(job["permissions"]["actions"], "read")
+        self.assertIn("scripts/publish-image.sh --candidate ", candidate["run"])
+        self.assertEqual(acceptance["outputs"]["digest"], "${{ steps.candidate.outputs.digest }}")
+        self.assertEqual(publish["env"]["TESTED_DIGEST"], "${{ needs.acceptance.outputs.digest }}")
+        self.assertEqual(acceptance["permissions"]["actions"], "read")
         self.assertIn('-f branch=main -f event=push -f "head_sha=$GITHUB_SHA"', checks["run"])
         production_gate = next(step for step in steps if "--production-upgrade-from" in step.get("run", ""))
+        self.assertEqual(production_gate["env"]["CANDIDATE"], "${{ steps.candidate.outputs.image }}")
         testing = next(step for step in steps if "release-channel.py testing" in step.get("run", ""))
         latest = next(step for step in steps if "release-channel.py latest" in step.get("run", ""))
         installer = [step for step in steps if step.get("if") == "inputs.build_iso"]
         self.assertEqual(len(installer), 3)
         self.assertEqual(testing["env"]["RELEASE_DIGEST"], latest["env"]["RELEASE_DIGEST"])
-        self.assertEqual(set(workflow["jobs"]), {"release"})
+        self.assertEqual(set(workflow["jobs"]), {"acceptance", "release"})
         order = [steps.index(step) for step in
-                 (build, rechunk, checks, login, fixture, gate, publish, production_gate, *installer, testing, latest)]
+                 (build, rechunk, checks, login, fixture, gate, candidate, production_gate, publish, *installer, testing, latest)]
         self.assertEqual(order, sorted(order))
         for step in (rechunk, checks, gate, production_gate, testing, latest):
             self.assertNotIn("continue-on-error", step)
@@ -708,19 +765,19 @@ class ReleaseScriptTests(unittest.TestCase):
 
     def test_release_signs_all_health_fixtures_and_requires_automatic_recovery(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
-        job = workflow["jobs"]["release"]
-        self.assertEqual(job["permissions"]["id-token"], "write")
+        job = workflow["jobs"]["acceptance"]
+        self.assertNotIn("id-token", job["permissions"])
         self.assertIn("github.ref == 'refs/heads/main'", job["if"])
         steps = job["steps"]
         fixture = next(step for step in steps if step.get("id") == "fixture")
         gate = next(step for step in steps if "--require-greenboot-recovery" in step.get("run", ""))
         self.assertIn("for mode in none always transient", fixture["run"])
         self.assertIn('INTEGRATION_HEALTH_MODE=$mode', fixture["run"])
-        self.assertIn('cosign sign --yes', fixture["run"])
+        self.assertIn('cosign sign --yes --key', fixture["run"])
+        self.assertIn('--upgrade-public-key', gate["run"])
         self.assertIn('--greenboot-failure-image "$FAILURE_IMAGE"', gate["run"])
         self.assertIn('--greenboot-transient-image "$TRANSIENT_IMAGE"', gate["run"])
         self.assertIn('--automatic-update-image "$AUTOMATIC_UPDATE_IMAGE"', gate["run"])
-        self.assertLess(steps.index(gate), next(index for index, step in enumerate(steps) if step.get("id") == "publish"))
         for step in (fixture, gate):
             checked = subprocess.run(["bash", "-n"], input=step["run"], capture_output=True, text=True)
             self.assertEqual(checked.returncode, 0, checked.stderr)

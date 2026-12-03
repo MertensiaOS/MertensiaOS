@@ -151,7 +151,11 @@ checks remain
 The core run asserts:
 
 1. The real live installer accepts x86_64 UEFI, enabled Secure Boot and TPM 2.0,
-   and sees the disposable test disk.
+   and sees the disposable test disk. The integration ISO uses the production
+   osbuild wrapper, which labels the live root filesystem before SquashFS
+   compression. The installer image includes a compatibility rule for the
+   Fedora `install_t` transition. The live probe and completed installation both
+   require SELinux enforcement, as do the installed-system checks.
 2. The actual installation completes its recovery confirmation, removes the
    temporary key and cleans up target mounts/mappings.
 3. The installed disk boots with persistent TPM state, root is encrypted,

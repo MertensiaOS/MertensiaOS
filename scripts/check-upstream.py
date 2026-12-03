@@ -136,9 +136,11 @@ def compare(args):
     sources = {source[0] for values in baseline.values() for _, source in values
                if not source[0].startswith("brave-")}
     fixed, pending = correlate(baseline, candidate, bodhi_updates(proposed["fedora"], sources))
+    pending_security = {alias: record for alias, record in pending.items() if record["type"] == "security"}
+    pending_other = {alias: record for alias, record in pending.items() if record["type"] != "security"}
     alerts = []
     for title, advisories in (("Fixes present in the resolved candidate", fixed),
-                              ("Stable advisories awaiting a candidate fix", pending)):
+                              ("Other stable advisories awaiting a candidate fix", pending_other)):
         alerts.append(f"### {title}")
         for alias, record in sorted(advisories.items()):
             packages = ", ".join(sorted(record["packages"]))
@@ -160,7 +162,16 @@ def compare(args):
                             ("Resolved", candidate)):
         version = ", ".join(f"{epoch}:{version}-{release}" for (epoch, version, release), _ in observed.get(brave_key, ()))
         versions.append(f"- {title}: {version or 'absent'}")
-    header = [f"Published baseline `{args.baseline}`.", *refs, "### Brave Origin x86_64", *versions, *alerts]
+    header = [f"Published baseline `{args.baseline}`."]
+    if pending_security:
+        header.extend([
+            "### Unresolved security advisories",
+            "The published image is affected and the resolved candidate is still missing these fixes.",
+        ])
+        for alias, record in sorted(pending_security.items()):
+            packages = ", ".join(sorted(record["packages"]))
+            header.append(f"- [{alias}]({BODHI}{alias}) — {packages}")
+    header.extend([*refs, "### Brave Origin x86_64", *versions, *alerts])
     full = header[:]
     summary = header[:]
     for title, old, new in sections:
@@ -174,6 +185,7 @@ def compare(args):
                           *[f"- [{alias}]({BODHI}{alias})" for alias in sorted(fixed)[:100]]])
     args.body.write_text(body + "\n")
     print("security=" + str(any(record["type"] == "security" for record in fixed.values())).lower())
+    print(f"pending_security={len(pending_security)}")
     print("changed=" + str(proposed != locked).lower())
 
 

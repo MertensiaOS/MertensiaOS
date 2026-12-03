@@ -115,3 +115,13 @@ Before a manual rollback, disable the timer and wait for any running staging
 service to finish. Then use `sudo bootc rollback` and restart. Re-enable the
 timer when ready to follow the channel again. See [boot health](boot-health.md)
 and [recovery](recovery.md) for diagnosis and encryption recovery.
+
+## Official release order
+
+The updater downloads official signed images with finalization locked. It reads
+the release order from the downloaded deployment and compares it with the highest
+order recorded on disk. For composefs it reads the local OCI config by digest and
+requires fs-verity. Older, unnumbered, and conflicting releases stay locked. An
+accepted deployment can be finalized without fetching the channel again. The
+highest order persists across rollbacks. Manual bootc commands remain available
+for explicit recovery.

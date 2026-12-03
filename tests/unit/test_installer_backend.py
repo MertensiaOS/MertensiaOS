@@ -27,10 +27,13 @@ class InstallerBackendTests(unittest.TestCase):
                 "size": 40 * 1024**3, "serial": "test", "disk_sequence": 1}
 
     @contextmanager
-    def retained_state(self, phase="installed"):
+    def retained_state(self, phase="installed", *, recovery_key_only=False, sealed=False):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             stack.enter_context(mock.patch.object(constants, "STATE_ROOT", Path(directory) / "state"))
-            work, state = recovery.new_state(self.disk(), "/dev/test3")
+            work, state = recovery.new_state(
+                self.disk(), "/dev/test2" if sealed else "/dev/test3",
+                recovery_key_only=recovery_key_only, mok_fingerprint="A" * 64 if sealed else None,
+            )
             state["phase"] = phase
             recovery.save_state(work, state)
             original_stat = recovery.os.stat
@@ -42,8 +45,18 @@ class InstallerBackendTests(unittest.TestCase):
 
             stack.enter_context(mock.patch.object(recovery.os, "stat", side_effect=device_stat))
             stack.enter_context(mock.patch.object(hardware, "assert_disk_identity"))
-            stack.enter_context(mock.patch.object(hardware, "partition_path", return_value="/dev/test3"))
+            stack.enter_context(mock.patch.object(hardware, "partition_path", side_effect=lambda disk, n: f"{disk}{n}"))
             yield work, state, stack
+
+    def test_sealed_recovery_reads_the_second_partition(self):
+        with self.retained_state("prepared", sealed=True) as (work, state, stack):
+            self.assertTrue(state["recovery_key_only"])
+            self.assertEqual(recovery.read_state("/dev/test", verify_volume=False), (work, state))
+            probe = stack.enter_context(mock.patch.object(recovery.subprocess, "run", return_value=SimpleNamespace(
+                returncode=0, stdout=state["luks_uuid"], stderr="",
+            )))
+            self.assertEqual(recovery.prepared_volume_status(state), "matching")
+            self.assertEqual(probe.call_args.args[0][-1], "/dev/test2")
 
     def test_disk_list_excludes_live_media_and_read_only_disks(self):
         devices = [
@@ -359,12 +372,12 @@ class InstallerBackendTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_install_checks_cleanup_before_completing(self):
-        for failure, mode in ((None, "development"), (None, "production"),
-                              ("busy-root", "development"), ("close", "development"),
-                              ("bootc", "development"), ("boot-mount", "development"),
-                              ("scratch-space", "development"),
-                              ("tpm", "development"), ("recovery", "development")):
-            with self.subTest(failure=failure, mode=mode), tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+        cases = [(None, "development", False), (None, "production", False), (None, "production", True),
+                 (None, "sealed", False)]
+        cases.extend((failure, "development", False) for failure in
+                     ("busy-root", "close", "bootc", "boot-mount", "scratch-space", "tpm", "recovery"))
+        for failure, mode, recovery_key_only in cases:
+            with self.subTest(failure=failure, mode=mode, recovery_key_only=recovery_key_only), tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
                 target = Path(directory) / "target"
                 state_root = Path(directory) / "state"
                 work = state_root / "disk-123"
@@ -372,6 +385,7 @@ class InstallerBackendTests(unittest.TestCase):
                 mapping_open = False
                 setup_key_present = True
                 commands = []
+                sealed = mode == "sealed"
 
                 def command(argv, **kwargs):
                     nonlocal mapping_open, setup_key_present
@@ -438,14 +452,18 @@ class InstallerBackendTests(unittest.TestCase):
                 for (module, name), value in {
                     (hardware, "requirements"): {"ok": True},
                     (hardware, "resolve_selected_disk"): self.disk(),
-                    (images, "load_config"): {"SOURCE_IMAGE": "test", "TARGET_IMAGE": "test", "BUILD_MODE": mode},
+                    (images, "load_config"): {"SOURCE_IMAGE": "test", "TARGET_IMAGE": "test",
+                                               "BUILD_MODE": "development" if sealed else mode,
+                                               "BOOT_LAYOUT": "sealed-composefs" if sealed else "ostree"},
+                    (images, "check_sealed_source"): b"test certificate",
                     (images, "source_image_size"): 5 * 1024**3,
                     (recovery, "wait_for_confirmation"): None,
                     (hardware, "assert_disk_idle"): None,
                     (hardware, "assert_workspace_idle"): None,
                 }.items():
                     stack.enter_context(mock.patch.object(module, name, return_value=value))
-                stack.enter_context(mock.patch.object(images, "configure_installed_system", side_effect=configure))
+                configure_system = stack.enter_context(mock.patch.object(images, "configure_installed_system", side_effect=configure))
+                install_shim = stack.enter_context(mock.patch.object(images, "install_shim"))
                 stack.enter_context(mock.patch.object(images.Path, "is_mount", return_value=True))
                 stack.enter_context(mock.patch.object(images.shutil, "disk_usage", return_value=SimpleNamespace(
                     free=0 if failure == "scratch-space" else 40 * 1024**3,
@@ -471,15 +489,31 @@ class InstallerBackendTests(unittest.TestCase):
                     if failure not in {"bootc", "boot-mount", "scratch-space"}:
                         self.assertEqual(json.loads((work / "state.json").read_text())["phase"], "installed")
                 else:
-                    backend.install("/dev/test", self.disk())
+                    backend.install("/dev/test", self.disk(), recovery_key_only=recovery_key_only)
                     self.assertEqual(sum(call.args[0] == "complete" for call in events.call_args_list), 1)
-                    self.assertEqual(sum("--token-only" in argv for argv in commands), 1)
+                    self.assertEqual(sum("--token-only" in argv for argv in commands), int(not (recovery_key_only or sealed)))
+                    self.assertEqual(sum(argv[0] == "systemd-cryptenroll" for argv in commands), int(not (recovery_key_only or sealed)))
                     self.assertLess(commands.index(["cryptsetup", "close", constants.MAPPER_NAME]),
                                     next(i for i, argv in enumerate(commands) if "--test-passphrase" in argv))
                 self.assertFalse(any(argv[0] == "systemd-cryptsetup" for argv in commands))
+                root_format = next(argv for argv in commands if argv[0] == "mkfs.ext4"
+                                   and argv[-1] == "/dev/mapper/" + constants.MAPPER_NAME)
+                self.assertEqual(root_format[root_format.index("-O") + 1], "verity")
+                if sealed:
+                    self.assertTrue(any("--typecode=2:8304" in argv for argv in commands))
+                    configure_system.assert_not_called()
+                    install_shim.assert_called_once_with("/dev/test1", b"test certificate")
+                else:
+                    boot_format = next(argv for argv in commands if argv[0] == "mkfs.ext4" and argv[-1] == "/dev/test2")
+                    self.assertNotIn("-O", boot_format)
                 if failure not in {"boot-mount", "scratch-space"}:
                     bootc = next(argv for argv in commands if argv[0] == "unshare")
-                    self.assertIn("rd.luks.name=test-uuid=" + constants.MAPPER_NAME, bootc)
+                    if sealed:
+                        self.assertIn("--composefs-backend", bootc)
+                        self.assertNotIn("--karg", bootc)
+                        self.assertEqual(bootc[bootc.index("--root-mount-spec") + 1], "")
+                    else:
+                        self.assertIn("rd.luks.name=test-uuid=" + constants.MAPPER_NAME, bootc)
                     if mode == "production":
                         self.assertIn("--enforce-container-sigpolicy", bootc)
                         self.assertIn("--run-fetch-check", bootc)
@@ -594,16 +628,27 @@ class InstallerBackendTests(unittest.TestCase):
             finish.assert_not_called()
             self.assertTrue((work / "setup.key").exists())
 
+    def test_resume_preserves_recovery_only_mode(self):
+        with self.retained_state(recovery_key_only=True) as (work, state, stack):
+            stack.enter_context(mock.patch.object(protocol, "run", return_value=SimpleNamespace(stdout=state["luks_uuid"])))
+            finish = stack.enter_context(mock.patch.object(recovery, "finish_install"))
+            recovery.resume("/dev/test")
+            finish.assert_called_once_with(work, state)
+            self.assertIs(finish.call_args.args[1]["recovery_key_only"], True)
+
     def test_parallel_installer_operation_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(constants, "STATE_ROOT", Path(directory) / "state"):
             with recovery.installer_lock(), self.assertRaisesRegex(protocol.InstallError, "still running"):
                 with recovery.installer_lock():
                     self.fail("lock was acquired twice")
 
-    def test_live_iso_is_permissive_without_disabling_selinux(self):
-        config = (ROOT / "installer/config/iso.yaml").read_text(encoding="utf-8")
-        self.assertIn("enforcing=0", config)
-        self.assertNotIn("selinux=0", config.lower())
+    def test_live_isos_request_selinux_enforcement(self):
+        for path in ("installer/config/iso.yaml", "tests/integration/iso.yaml"):
+            with self.subTest(path=path):
+                config = (ROOT / path).read_text(encoding="utf-8").lower()
+                self.assertIn("enforcing=1", config)
+                self.assertNotIn("enforcing=0", config)
+                self.assertNotIn("selinux=0", config)
 
     def test_live_image_disables_gnome_tour(self):
         containerfile = (ROOT / "scripts/configure-installer.sh").read_text(encoding="utf-8")
