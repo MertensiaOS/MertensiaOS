@@ -167,8 +167,7 @@ def normal_build(args):
         if not size.isdecimal() or int(size) <= 0:
             raise ValueError("Could not determine the installer payload size")
         options += ["--build-arg", f"SOURCE_IMAGE={source}", "--build-arg", f"SOURCE_IMAGE_SIZE={size}",
-                    "--build-arg", f"TARGET_IMAGE={args.target or args.parent}", "--build-arg", f"BUILD_MODE={args.mode}",
-                    "--build-arg", f"BOOT_LAYOUT={args.boot_layout}"]
+                    "--build-arg", f"TARGET_IMAGE={args.target or args.parent}", "--build-arg", f"BUILD_MODE={args.mode}"]
     with tempfile.TemporaryDirectory(prefix="mertensia-rpms-") as work:
         directory = Path(work) / "rpms"
         if args.snapshot:
@@ -178,6 +177,10 @@ def normal_build(args):
             acquire(lock, directory)
         verify_snapshot(lock, directory)
         (directory / "manifest.json").write_bytes(canonical(lock["inputs"]))
+        if args.kind == "installer" and args.boot_layout == "sealed-composefs":
+            (directory / "installer-boot-layout").write_text(args.boot_layout + "\n")
+            # Keep volume-dependent layers out of the ordinary installer cache.
+            options.append("--layers=false")
         options += [item for label in args.label for item in ("--label", label)]
         build(args.kind, args.image, args.parent, directory, lock, args=options)
     if args.kind == "payload" and get_inventory(args.image) != lock["inputs"]["payload_inventory"]:

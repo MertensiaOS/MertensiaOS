@@ -2,6 +2,12 @@
 # Configure the assembled installer filesystem in one image layer.
 set -euo pipefail
 
+boot_layout=ostree
+if [[ -f /var/mnt/installer-boot-layout ]]; then
+  read -r boot_layout < /var/mnt/installer-boot-layout
+  [[ "$boot_layout" == sealed-composefs ]]
+fi
+
 # Each subshell preserves the failure boundary of the original RUN command.
 (
   rm -f \
@@ -59,7 +65,7 @@ PY
       sed -e "s|@SOURCE_IMAGE@|${SOURCE_IMAGE}|g" \
           -e "s|@SOURCE_IMAGE_SIZE@|${SOURCE_IMAGE_SIZE:-}|g" \
           -e "s|@TARGET_IMAGE@|${TARGET_IMAGE}|g" \
-          -e "s|@BOOT_LAYOUT@|${BOOT_LAYOUT:-ostree}|g" \
+          -e "s|@BOOT_LAYOUT@|$boot_layout|g" \
           -e "s|@BUILD_MODE@|${BUILD_MODE}|g" \
           /tmp/install.conf.in > /usr/lib/mertensia-installer/install.conf && \
       rm -f /tmp/install.conf.in && \
