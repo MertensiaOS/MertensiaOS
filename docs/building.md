@@ -38,11 +38,18 @@ patch when updating Skopeo. See [release trust](releases.md#trust-and-credential
 sudo bash scripts/installer-image.sh  # payload and live container
 sudo bash scripts/iso-image.sh        # containers plus generic installer ISO
 sudo bash scripts/vm-image.sh         # direct 12 GiB testing disk, not an ISO test
+sudo bash scripts/vm-image.sh --composefs  # direct 16 GiB composefs testing disk
 ```
 
 The direct VM disk has a `testing` user with password `mertensia` and wheel
 membership. It exists only for development. A normal installer target requires
 at least 24 GiB and receives TPM-backed LUKS root encryption.
+
+The composefs command writes `output/mertensiaos-composefs.raw` and uses GRUB
+with the Fedora kernel and separate initramfs on an ext4 root with fs-verity.
+This unencrypted development disk exercises bootc's deployment backend. A VM
+using Secure Boot can use the existing Fedora shim and GRUB chain. The separate
+initramfs and root digest still need a signed UKI for boot-time authentication.
 
 The payload rebuilds Fedora's AccountsService source RPM in a separate build
 stage with `system/patches/accountsservice-homed-enumeration.patch`. Upstream 26.27.3
@@ -130,11 +137,113 @@ Replace the digest placeholder with the actual release digest. Production mode
 verifies the signature against the pinned GitHub workflow identity before
 importing the exact digest into the local store under a tag derived from that digest.
 Image Builder uses the local tag to copy the verified payload into a read-only
-OCI layout in the ISO. The installer reads that layout directly. The build accepts only an official
+OCI layout in the ISO. The live installer's policy permits that specific local
+path. The build accepts only an official
 registry digest as input and does not rebuild the verified payload. Production installs
 also check target reachability before erasure and use bootc's enforced signature
 policy and fetch check. Networking is therefore required for production
 installation, even though the payload is embedded in the ISO.
+
+## Owner-enrolled UKI prototype
+
+The prototype combines the Fedora kernel, MertensiaOS initramfs and a supplied
+command line into one signed EFI image. It also puts a signed PCR 11 policy for
+the early initrd phase into that image. Use separate Secure Boot and TPM policy
+keys. Supply the private keys from outside the checkout and retain them in the
+signing environment. The output contains the verified EFI image and two public
+files for enrollment.
+
+```sh
+python3 scripts/build-uki-prototype.py \
+  --kernel /path/to/vmlinuz --initramfs /path/to/initramfs.img \
+  --cmdline /path/to/cmdline --os-release /path/to/os-release \
+  --secure-boot-certificate /path/to/secure-boot.pem \
+  --secure-boot-key /path/to/secure-boot.key \
+  --pcr-key /path/to/pcr-policy.key --output /path/to/new-output-directory
+```
+
+For a sealed bootc image, use `--sealed-root` and `--kernel-directory` instead
+of the four standalone boot inputs. The rootfs supplies its OS metadata and
+boot arguments. The kernel directory supplies the split `vmlinuz` and
+`initramfs.img`. bootc adds the rootfs digest to the UKI command line.
+The builder checks the embedded command line after verifying the Secure Boot
+signature. It rejects duplicate composefs digests and any composefs digest
+that permits missing fs-verity.
+When investigating a digest mismatch, the pinned bootc can also compute the
+digest from the image in container storage with
+`bootc container compute-composefs-digest-from-storage`. For a standalone
+command line built from that digest, pass `--require-fs-verity` to run the same
+check on the signed UKI.
+
+For the sealed MertensiaOS payload test, compute that digest from the assembled
+container image after splitting out the kernel and initramfs and installing the
+signed systemd-boot binary. Embed it as
+`composefs.digest=v1-sha512-12:<digest>` with `root=gpt-auto`. Then add the signed
+UKI at `/boot/EFI/Linux/<kernel-version>.efi` and install the resulting image
+onto a disposable disk to check the digest again. Keep the rest of the image
+unchanged after computing the digest. In the full-payload test, bootc accepted
+the digest from container storage and rejected the digest computed directly from
+the unpacked build directory.
+Use a systemd-boot binary that supports the BLS `uki` field. bootc writes
+that field in the installed entry for the sealed deployment.
+
+For an opt-in installer test, label the sealed payload
+`org.mertensiaos.boot-layout=sealed-composefs` and put the base64-encoded DER
+owner certificate in `org.mertensiaos.mok-certificate`. Build the ISO with
+`MERTENSIA_BOOT_LAYOUT=sealed-composefs` and set
+`MERTENSIA_INSTALLER_BASE_IMAGE` to the matching unsplit image with the kernel
+and initramfs needed for live boot. The installer writes Fedora shim,
+MokManager, and the public certificate to the installed EFI partition. Its
+completion screen shows the certificate fingerprint for owner verification.
+Use the recovery key for first boot after enrollment and run
+`sudo mertensia-reseal-root` from the running system to enroll TPM unlock.
+The disposable full-payload test used an older loader, so its ESP entry
+invoked the same signed image through the BLS `efi` field. The unencrypted
+test disk booted through Fedora shim with its test certificate enrolled and
+mounted the sealed composefs root with Secure Boot enabled.
+The same payload also passed a disposable encrypted installation through
+`bootc install to-filesystem`. The test used a discoverable GPT root partition,
+ext4 with fs-verity, and empty root and boot mount specifications so the
+installed path uses the UKI's signed command line. After installing the test
+shim on the ESP, the disk booted with its recovery key.
+`--bootloader` optionally signs a systemd-boot EFI binary with the same owner
+certificate. Keep both private keys and the output outside the sealed rootfs.
+Supply the pinned Fedora shim and matching MokManager as `--shim` and
+`--mok-manager` to assemble an x86-64 test ESP under `esp/` in the output.
+It contains the firmware fallback path, the signed loader and UKI, and the
+public certificate that the owner can select in MokManager.
+
+The build host needs `ukify`, the systemd EFI stub, `systemd-measure` with TPM
+userspace libraries, `sbsign`, `sbverify` and OpenSSL. For experiments use
+disposable keys and a VM. The intended owner flow enrolls `mertensia-mok.der`
+through Fedora shim's MokManager and authorizes TPM unlock with
+`mertensia-pcr11.pem` after the approved boot path is available.
+
+For a VM trust test, place the DER certificate on the test EFI volume. Use
+MokManager's **Enroll key from disk** action, inspect and confirm the
+certificate, then reboot the same VM with its EFI variables preserved. A fresh
+factory-trust VM should reject the prototype UKI. An enrolled VM should start
+its kernel with Secure Boot still enabled.
+
+The VM unlock test binds a disposable LUKS2 volume to Secure Boot PCR 7 and
+the signing key for PCR 11. A second UKI with a different measured command
+line and the same TPM signing key can unlock the existing volume without
+changing its enrollment. A UKI signed for Secure Boot but carrying a policy
+from a different TPM signing key cannot unlock that volume. The installer
+policy also needs to account for companion files on the EFI partition.
+systemd-stub measures these separately in PCRs 12 and 13.
+
+The installed release path still uses OSTree and per-disk LUKS kernel arguments.
+The pinned bootc version selects composefs for UKIs and rejects external kernel
+arguments for that boot path. The signed command line must work across disks.
+Use the discoverable x86-64 root partition type for an encrypted root on the
+same disk as the EFI partition. systemd uses the boot loader's EFI partition
+identifier to locate that disk. In the disposable GPT test, a UKI with
+`root=gpt-auto` found that partition, opened its LUKS mapping through the TPM,
+and mounted the prepared ext4 filesystem at `/sysroot` during early boot. The
+test filesystem contained no installed operating system. Production still needs
+release signing and acceptance coverage for installation, upgrade, rollback,
+and recovery through the release ISO.
 
 ## Build-input lock
 

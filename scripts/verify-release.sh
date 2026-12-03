@@ -12,6 +12,9 @@ case "${1:-}" in
     ;;
   --fixture)
     repository="$RELEASE_REPOSITORY-integration"
+    if [[ -n "${MERTENSIA_TEST_PUBLIC_KEY:-}" ]]; then
+      verify_identity=(--key "$MERTENSIA_TEST_PUBLIC_KEY" --insecure-ignore-tlog)
+    fi
     shift
     ;;
   *)

@@ -14,6 +14,27 @@ somewhere you can reach without this computer. Your sign-in password unlocks
 your personal files. Keep a separate backup of those files in case you lose
 access to your account.
 
+## Require the root recovery key at startup
+
+For a new installation, select **Require the root recovery key at every startup**
+on the disk erasure confirmation screen. Keep the generated key outside the
+computer and available when the machine starts.
+
+For an existing installation, sign in and run:
+
+```sh
+sudo mertensia-reseal-root --disable-tpm-unlock
+```
+
+The tool verifies the saved root recovery key before removing TPM enrollments
+from the LUKS header, then checks that the key still works. The header is shared
+across OS deployments, so upgrades and rollbacks keep the manual unlock
+requirement. To restore automatic unlock, follow the reseal procedure below.
+
+Requiring manual unlock removes unattended TPM unlock. The standalone initramfs
+still needs a separate integrity solution. If you suspect boot files were
+changed, use trusted recovery media before entering the key.
+
 ## Interrupted installation
 
 On the **Installation stopped** screen, read **What to do next**. If the
@@ -80,6 +101,15 @@ sudo mertensia-reseal-root
 Enter the root recovery key when prompted. The tool verifies it, replaces the
 TPM enrollment for the current Secure Boot state and retains the recovery slot.
 Restart and verify automatic unlock before putting the saved key away.
+
+On a sealed composefs boot, resealing requires the PCR policy supplied by the
+signed UKI. It binds unlock to that policy's signing key for PCR 11 and to the
+current Secure Boot and EFI companion measurements in PCRs 7, 12 and 13.
+The sealed UKI provides policy signatures for early root unlock and for
+enrollment from the running system.
+The disposable encrypted VM test confirmed recovery-key boot, signed-policy
+enrollment from the running system, and a subsequent boot that unlocked root
+through the same virtual TPM without prompting.
 
 ## Homes and account passwords
 

@@ -1,6 +1,17 @@
 #!/usr/bin/bash
 set -euo pipefail
 
+disable_tpm=false
+case "$#:${1-}" in
+    0:) ;;
+    1:--disable-tpm-unlock) disable_tpm=true ;;
+    1:--help|1:-h)
+        echo "Usage: mertensia-reseal-root [--disable-tpm-unlock]"
+        echo "Reseal TPM root unlock, or remove the TPM enrollment and use the recovery key at startup."
+        exit 0 ;;
+    *) echo "Usage: mertensia-reseal-root [--disable-tpm-unlock]" >&2; exit 2 ;;
+esac
+
 if [[ $EUID -ne 0 ]]; then
     exec pkexec "$0" "$@"
 fi
@@ -44,14 +55,29 @@ if [[ ! "$backing_device" =~ ^/dev/[^[:space:]]+$ ]]; then
     exit 1
 fi
 
-if ! LC_ALL=C bootctl status 2>/dev/null | grep -q 'Secure Boot: enabled'; then
-    echo "Secure Boot must be enabled before resealing the root volume." >&2
-    exit 1
-fi
+if ! "$disable_tpm"; then
+    policy=(--tpm2-pcrs=7)
+    case " $(</proc/cmdline) " in
+        *" composefs.digest="*|*" composefs="*)
+            pcr_key=/run/systemd/tpm2-pcr-public-key.pem
+            pcr_signature=/run/systemd/tpm2-pcr-signature.json
+            if [[ ! -s "$pcr_key" || ! -s "$pcr_signature" ]]; then
+                echo "Composefs root requires a signed UKI TPM policy. Boot an approved image before enrolling." >&2
+                exit 1
+            fi
+            policy=(--tpm2-pcrs=7+12+13 --tpm2-public-key="$pcr_key"
+                    --tpm2-public-key-pcrs=11 --tpm2-signature="$pcr_signature")
+            ;;
+    esac
+    if ! LC_ALL=C bootctl status 2>/dev/null | grep -q 'Secure Boot: enabled'; then
+        echo "Secure Boot must be enabled before resealing the root volume." >&2
+        exit 1
+    fi
 
-if [[ ! -e /dev/tpmrm0 && ! -e /dev/tpm0 ]]; then
-    echo "No TPM 2.0 device is available." >&2
-    exit 1
+    if [[ ! -e /dev/tpmrm0 && ! -e /dev/tpm0 ]]; then
+        echo "No TPM 2.0 device is available." >&2
+        exit 1
+    fi
 fi
 
 key_file="$(mktemp --tmpdir=/run mertensia-recovery.XXXXXX)"
@@ -61,14 +87,27 @@ recovery_key="$(systemd-ask-password "Enter the MertensiaOS root recovery key:")
 printf '%s' "$recovery_key" >"$key_file"
 unset recovery_key
 
-cryptsetup open --test-passphrase --disable-external-tokens --key-file "$key_file" "$backing_device"
+verify_recovery_key() {
+    cryptsetup open --test-passphrase --disable-external-tokens --key-file "$key_file" "$backing_device"
+}
+
+verify_recovery_key
+if "$disable_tpm"; then
+    # The LUKS header is shared by all deployments, including rollback.
+    systemd-cryptenroll --wipe-slot=tpm2 "$backing_device"
+    verify_recovery_key
+    echo "TPM root unlock is disabled. Keep your root recovery key available for every startup."
+    exit 0
+fi
+
 systemd-cryptenroll \
     --wipe-slot=tpm2 \
     --unlock-key-file="$key_file" \
     --tpm2-device=auto \
-    --tpm2-pcrs=7 \
+    "${policy[@]}" \
     "$backing_device"
 
+verify_recovery_key
 if ! cryptsetup open --test-passphrase --token-only --token-type systemd-tpm2 "$backing_device"; then
     echo "Root TPM enrollment could not be verified. Keep your recovery key and retry resealing." >&2
     exit 1

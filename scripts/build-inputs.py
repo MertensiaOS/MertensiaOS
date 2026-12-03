@@ -156,17 +156,19 @@ def normal_build(args):
     if args.no_cache:
         options.append("--no-cache")
     if args.kind == "installer":
-        if args.mode == "production":
-            observed = output("podman", "image", "inspect", "--format",
-                              '{{index .Config.Labels "org.mertensiaos.input-lock"}}', args.parent)
-            if observed != input_id(lock):
-                raise ValueError("Production payload and installer must use the same build-input lock")
         source = args.source or args.parent
+        if args.mode == "production":
+            for image in dict.fromkeys((args.parent, source)):
+                observed = output("podman", "image", "inspect", "--format",
+                                  '{{index .Config.Labels "org.mertensiaos.input-lock"}}', image)
+                if observed != input_id(lock):
+                    raise ValueError("Production payload and installer must use the same build-input lock")
         size = output("podman", "image", "inspect", "--format", "{{.Size}}", source)
         if not size.isdecimal() or int(size) <= 0:
             raise ValueError("Could not determine the installer payload size")
         options += ["--build-arg", f"SOURCE_IMAGE={source}", "--build-arg", f"SOURCE_IMAGE_SIZE={size}",
-                    "--build-arg", f"TARGET_IMAGE={args.target or args.parent}", "--build-arg", f"BUILD_MODE={args.mode}"]
+                    "--build-arg", f"TARGET_IMAGE={args.target or args.parent}", "--build-arg", f"BUILD_MODE={args.mode}",
+                    "--build-arg", f"BOOT_LAYOUT={args.boot_layout}"]
     with tempfile.TemporaryDirectory(prefix="mertensia-rpms-") as work:
         directory = Path(work) / "rpms"
         if args.snapshot:
@@ -286,6 +288,7 @@ def main():
     build_parser.add_argument("--source")
     build_parser.add_argument("--target")
     build_parser.add_argument("--mode", choices=("development", "production"), default="development")
+    build_parser.add_argument("--boot-layout", choices=("ostree", "sealed-composefs"), default="ostree")
     build_parser.add_argument("--snapshot", type=Path)
     build_parser.add_argument("--jobs", default="2")
     build_parser.add_argument("--no-cache", action="store_true", help="rebuild every container layer")

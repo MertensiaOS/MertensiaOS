@@ -80,13 +80,13 @@ class Browser:
             os.close(command_read)
             os.close(response_write)
 
-    def call(self, method, params=None, session=None):
+    def call(self, method, params=None, session=None, *, timeout=30):
         self.sequence += 1
         request = {"id": self.sequence, "method": method, "params": params or {}}
         if session:
             request["sessionId"] = session
         os.write(self.command_write, json.dumps(request).encode() + b"\0")
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             while b"\0" in self.buffer:
                 message, self.buffer = self.buffer.split(b"\0", 1)
@@ -98,10 +98,13 @@ class Browser:
             if select.select([self.response_read], [], [], max(0, deadline - time.monotonic()))[0]:
                 data = os.read(self.response_read, 65536)
                 if not data:
-                    self.log.seek(0)
-                    raise RuntimeError("Brave closed its diagnostic pipe: " + self.log.read().decode(errors="replace")[-3000:])
+                    raise RuntimeError("Brave closed its diagnostic pipe: " + self.diagnostics())
                 self.buffer += data
-        raise RuntimeError(f"Brave {method} timed out")
+        raise RuntimeError(f"Brave {method} timed out after {timeout}s: {self.diagnostics()}")
+
+    def diagnostics(self):
+        end = os.fstat(self.log.fileno()).st_size
+        return os.pread(self.log.fileno(), 3000, max(0, end - 3000)).decode(errors="replace")
 
     def evaluate(self, session, expression):
         reply = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True,
@@ -111,7 +114,8 @@ class Browser:
         return reply["result"].get("value")
 
     def page(self, url):
-        target = self.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        # The first renderer can take substantially longer on software-emulated QEMU.
+        target = self.call("Target.createTarget", {"url": "about:blank"}, timeout=120)["targetId"]
         session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
         self.call("Page.navigate", {"url": url}, session)
         deadline = time.monotonic() + 20

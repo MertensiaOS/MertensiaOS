@@ -18,6 +18,7 @@ ARG SOURCE_IMAGE=localhost/mertensiaos:base
 ARG SOURCE_IMAGE_SIZE
 ARG TARGET_IMAGE=localhost/mertensiaos:base
 ARG BUILD_MODE=development
+ARG BOOT_LAYOUT=ostree
 ARG SOURCE_DATE_EPOCH=946684800
 ARG RPM_INPUT_MODE=locked
 

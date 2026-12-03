@@ -9,6 +9,7 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 BUILD_MODE="${MERTENSIA_BUILD_MODE:-development}"
+BOOT_LAYOUT="${MERTENSIA_BOOT_LAYOUT:-ostree}"
 BASE_IMAGE="${MERTENSIA_PAYLOAD_IMAGE:-localhost/mertensiaos:base}"
 INSTALLER_IMAGE="${MERTENSIA_INSTALLER_IMAGE:-localhost/mertensiaos:installer}"
 BUILD_JOBS="${MERTENSIA_BUILD_JOBS:-4}"
@@ -32,11 +33,21 @@ case "$BUILD_MODE" in
     ;;
 esac
 PAYLOAD_REF="$(installer_payload_ref "$BUILD_MODE" "$BASE_IMAGE")"
+INSTALLER_PARENT="${MERTENSIA_INSTALLER_BASE_IMAGE:-$PAYLOAD_REF}"
+if [[ "$BOOT_LAYOUT" == sealed-composefs && -z "${MERTENSIA_INSTALLER_BASE_IMAGE:-}" ]]; then
+  echo "Set MERTENSIA_INSTALLER_BASE_IMAGE to the matching payload before its kernel and initramfs were split." >&2
+  exit 2
+fi
 
 if [[ "$BUILD_MODE" == production ]]; then
   echo "> Verifying and importing the signed production payload"
   bash "$ROOT_DIR/scripts/verify-release.sh" "$BASE_IMAGE" "containers-storage:$PAYLOAD_REF"
-elif [[ "${MERTENSIA_SKIP_BASE_BUILD:-0}" != 1 ]]; then
+  if [[ "$INSTALLER_PARENT" != "$PAYLOAD_REF" ]]; then
+    parent_source="$INSTALLER_PARENT"
+    INSTALLER_PARENT="$(installer_payload_ref production "$parent_source")"
+    bash "$ROOT_DIR/scripts/verify-release.sh" "$parent_source" "containers-storage:$INSTALLER_PARENT"
+  fi
+elif [[ "$BOOT_LAYOUT" != sealed-composefs && "${MERTENSIA_SKIP_BASE_BUILD:-0}" != 1 ]]; then
   echo "> Building payload image: $BASE_IMAGE"
   payload_start=$SECONDS
   python3 "$ROOT_DIR/scripts/build-inputs.py" build payload "$BASE_IMAGE" --jobs "$BUILD_JOBS"
@@ -46,8 +57,8 @@ fi
 echo "> Building installer image"
 installer_start=$SECONDS
 python3 "$ROOT_DIR/scripts/build-inputs.py" build installer "$INSTALLER_IMAGE" \
-  --jobs "$BUILD_JOBS" --parent "$PAYLOAD_REF" --source "$PAYLOAD_REF" \
-  --target "$TARGET_IMAGE" --mode "$BUILD_MODE"
+  --jobs "$BUILD_JOBS" --parent "$INSTALLER_PARENT" --source "$PAYLOAD_REF" \
+  --target "$TARGET_IMAGE" --mode "$BUILD_MODE" --boot-layout "$BOOT_LAYOUT"
 echo "> Installer build: $((SECONDS - installer_start))s"
 
 echo "Done!"

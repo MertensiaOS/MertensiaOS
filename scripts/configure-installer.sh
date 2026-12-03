@@ -15,6 +15,24 @@ set -euo pipefail
 python3 /run/mertensia-build/clean-desktop.py
 python3 /run/mertensia-build/check-desktop-policy.py
 
+# The live installer can invoke bootc from a system service. Fedora policy
+# already covers direct invocations from the unconfined desktop session.
+semodule -n -i /usr/share/mertensia-installer/mertensia-live-bootc.cil
+
+# The ISO build embeds the already verified payload at this root-owned path.
+# Allow that local source only in the live image's bootc image proxy policy.
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path("/etc/containers/mertensia-bootc-policy.json")
+policy = json.loads(path.read_text())
+policy["transports"]["oci"] = {
+    "/usr/lib/mertensia-installer/payload": [{"type": "insecureAcceptAnything"}],
+}
+path.write_text(json.dumps(policy, indent=2) + "\n")
+PY
+
 (
   systemctl mask greenboot-healthcheck.service greenboot-set-rollback-trigger.service \
         greenboot-success.target mertensia-boot-health-status.service \
@@ -41,6 +59,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
       sed -e "s|@SOURCE_IMAGE@|${SOURCE_IMAGE}|g" \
           -e "s|@SOURCE_IMAGE_SIZE@|${SOURCE_IMAGE_SIZE:-}|g" \
           -e "s|@TARGET_IMAGE@|${TARGET_IMAGE}|g" \
+          -e "s|@BOOT_LAYOUT@|${BOOT_LAYOUT:-ostree}|g" \
           -e "s|@BUILD_MODE@|${BUILD_MODE}|g" \
           /tmp/install.conf.in > /usr/lib/mertensia-installer/install.conf && \
       rm -f /tmp/install.conf.in && \

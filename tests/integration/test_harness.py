@@ -1,5 +1,6 @@
 """Host-only checks for isolation, firmware selection and honest reporting."""
 
+import base64
 import io
 import json
 import os
@@ -555,12 +556,16 @@ class GreenbootRecoveryTests(unittest.TestCase):
             instance = object.__new__(harness.Guest)
             instance.stream = mock.Mock()
             instance.stream.readline.return_value = b""
+            instance.process = mock.Mock()
+            instance.process.wait.return_value = -9
             instance.expect_reboot = expected
             instance.wait_for_reboot = mock.Mock(return_value=True)
             exception = harness.ExpectedReboot if expected else harness.HarnessError
-            with self.assertRaises(exception):
+            with self.assertRaises(exception) as failure:
                 instance.receive()
             self.assertEqual(instance.wait_for_reboot.call_count, int(expected))
+            if not expected:
+                self.assertIn("QEMU exited with status -9", str(failure.exception))
 
     def test_unhealthy_guest_without_diagnostic_fails_instead_of_passing(self):
         instance = mock.Mock()
@@ -628,6 +633,66 @@ class GreenbootRecoveryTests(unittest.TestCase):
 
 
 class TestSigningPolicyTests(unittest.TestCase):
+    def test_release_candidate_trust_is_exact_and_removed_after_staging(self):
+        repository = add_test_policy.RELEASE_REPOSITORY
+        digest = "sha256:" + "a" * 64
+        candidate = f"{repository}-integration@{digest}"
+        path = harness.ROOT / "system/config/containers/bootc-policy.json"
+        original = path.read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            policy = root / "etc/containers/mertensia-bootc-policy.json"
+            registries = policy.parent / "registries.d/mertensia-candidate-test.yaml"
+            registries.parent.mkdir(parents=True)
+            policy.write_bytes(original)
+
+            def check_scope(image):
+                self.assertEqual(image, candidate)
+                rules = json.loads(policy.read_bytes())["transports"]["docker"]
+                self.assertEqual(set(rules), {repository, candidate})
+                self.assertEqual(rules[candidate], rules[repository])
+                self.assertIn(json.dumps(candidate), registries.read_text())
+                return {"staged_digest": digest}
+
+            with mock.patch.object(guest, "role", return_value="payload"), \
+                 mock.patch.object(guest, "Path", side_effect=lambda value: root / value.lstrip("/")), \
+                 mock.patch.object(guest, "stage_upgrade", side_effect=check_scope):
+                guest.stage_candidate(candidate)
+            self.assertEqual(policy.read_bytes(), original)
+            self.assertFalse(registries.exists())
+
+    def test_candidate_key_and_policy_are_removed_when_staging_fails(self):
+        repository = add_test_policy.RELEASE_REPOSITORY
+        candidate = repository + "-integration@sha256:" + "a" * 64
+        original = (harness.ROOT / "system/config/containers/bootc-policy.json").read_bytes()
+        public_key = b"-----BEGIN PUBLIC KEY-----\nfixture\n-----END PUBLIC KEY-----\n"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            policy = root / "etc/containers/mertensia-bootc-policy.json"
+            registries = policy.parent / "registries.d/mertensia-candidate-test.yaml"
+            key = root / "etc/pki/containers/mertensia-candidate-test.pub"
+            registries.parent.mkdir(parents=True)
+            key.parent.mkdir(parents=True)
+            policy.write_bytes(original)
+
+            def fail_staging(image):
+                self.assertEqual(image, candidate)
+                self.assertEqual(key.read_bytes(), public_key)
+                rules = json.loads(policy.read_bytes())["transports"]["docker"]
+                self.assertEqual(set(rules), {repository, candidate})
+                self.assertEqual(rules[candidate][0]["keyPath"], str(key))
+                self.assertIn("fulcio", rules[repository][0])
+                raise RuntimeError("deployment failed")
+
+            with mock.patch.object(guest, "role", return_value="payload"), \
+                 mock.patch.object(guest, "Path", side_effect=lambda value: root / value.lstrip("/")), \
+                 mock.patch.object(guest, "stage_upgrade", side_effect=fail_staging), \
+                 self.assertRaisesRegex(RuntimeError, "deployment failed"):
+                guest.stage_candidate(candidate, base64.b64encode(public_key).decode("ascii"))
+            self.assertEqual(policy.read_bytes(), original)
+            self.assertFalse(registries.exists())
+            self.assertFalse(key.exists())
+
     def setUp(self):
         self.policy = add_test_policy
 
