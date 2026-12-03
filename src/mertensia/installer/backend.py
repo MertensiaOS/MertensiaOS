@@ -76,10 +76,9 @@ def install(requested_disk: str, expected_disk: Any, *, recovery_key_only: bool 
             commands.run(["mkfs.fat", "-F", "32", "-n", "MERT-EFI", efi_part])
             if boot_part:
                 commands.run(["mkfs.ext4", "-F", "-L", "mertensia-boot", boot_part])
-            work, state = recovery.new_state(disk, root_part, recovery_key_only=recovery_key_only)
-            if sealed:
-                state["sealed_composefs"] = True
-                state["mok_fingerprint"] = hashlib.sha256(certificate).hexdigest().upper()
+            fingerprint = hashlib.sha256(certificate).hexdigest().upper() if sealed else None
+            work, state = recovery.new_state(disk, root_part, recovery_key_only=recovery_key_only,
+                                             mok_fingerprint=fingerprint)
             setup_key = work / "setup.key"
             recovery_file = work / "recovery.key"
             commands.run(["cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode", "--uuid", state["luks_uuid"],

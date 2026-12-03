@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import secrets
 import shlex
 import shutil
@@ -83,7 +84,8 @@ def boot_id() -> str:
     return Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
 
 
-def new_state(disk: dict[str, Any], root_part: str, *, recovery_key_only: bool = False) -> tuple[Path, dict[str, Any]]:
+def new_state(disk: dict[str, Any], root_part: str, *, recovery_key_only: bool = False,
+              mok_fingerprint: str | None = None) -> tuple[Path, dict[str, Any]]:
     state_root()
     work = constants.STATE_ROOT / f"disk-{disk['device_id']}"
     if work.exists() or work.is_symlink():
@@ -92,6 +94,8 @@ def new_state(disk: dict[str, Any], root_part: str, *, recovery_key_only: bool =
     state = {"version": 1, "boot_id": boot_id(), "disk": disk,
              "root_part": root_part, "luks_uuid": str(uuid.uuid4()), "phase": "prepared",
              "recovery_key_only": recovery_key_only}
+    if mok_fingerprint is not None:
+        state.update(sealed_composefs=True, recovery_key_only=True, mok_fingerprint=mok_fingerprint)
     try:
         write_private(work / "setup.key", secrets.token_bytes(64))
         recovery = recovery_key()
@@ -122,6 +126,11 @@ def read_state(requested_disk: str, *, verify_volume: bool = True) -> tuple[Path
             or not isinstance(state.get("sealed_composefs", False), bool)
             or not isinstance(state.get("disk"), dict)):
         raise commands.InstallError("Installer recovery state is invalid or belongs to another boot.")
+    if state.get("sealed_composefs"):
+        fingerprint = state.get("mok_fingerprint")
+        if (not state.get("recovery_key_only") or not isinstance(fingerprint, str)
+                or not re.fullmatch(r"[0-9A-F]{64}", fingerprint)):
+            raise commands.InstallError("Sealed installer recovery state is invalid.")
     disk = state["disk"]
     required = {"path", "stable_path", "size", "serial", "device_id", "disk_sequence"}
     if (not required.issubset(disk) or disk["device_id"] != info.st_rdev
@@ -130,7 +139,7 @@ def read_state(requested_disk: str, *, verify_volume: bool = True) -> tuple[Path
             or not isinstance(state.get("luks_uuid"), str)):
         raise commands.InstallError("The requested disk does not match the retained recovery state.")
     devices.assert_disk_identity(disk)
-    root_part = devices.partition_path(disk["path"], 3)
+    root_part = devices.partition_path(disk["path"], 2 if state.get("sealed_composefs") else 3)
     if os.path.realpath(root_part) != os.path.realpath(state["root_part"]):
         raise commands.InstallError("The encrypted partition does not match the retained recovery state.")
     if verify_volume:
@@ -159,7 +168,7 @@ def prepared_volume_status(state: dict[str, Any]) -> str:
     root_part = state["root_part"]
     try:
         devices.assert_disk_identity(state["disk"])
-        if devices.partition_path(state["disk"]["path"], 3) != root_part:
+        if devices.partition_path(state["disk"]["path"], 2 if state.get("sealed_composefs") else 3) != root_part:
             return "unknown"
         result = subprocess.run(["cryptsetup", "luksUUID", root_part], text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)

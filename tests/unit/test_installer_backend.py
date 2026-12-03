@@ -27,10 +27,13 @@ class InstallerBackendTests(unittest.TestCase):
                 "size": 40 * 1024**3, "serial": "test", "disk_sequence": 1}
 
     @contextmanager
-    def retained_state(self, phase="installed", *, recovery_key_only=False):
+    def retained_state(self, phase="installed", *, recovery_key_only=False, sealed=False):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             stack.enter_context(mock.patch.object(constants, "STATE_ROOT", Path(directory) / "state"))
-            work, state = recovery.new_state(self.disk(), "/dev/test3", recovery_key_only=recovery_key_only)
+            work, state = recovery.new_state(
+                self.disk(), "/dev/test2" if sealed else "/dev/test3",
+                recovery_key_only=recovery_key_only, mok_fingerprint="A" * 64 if sealed else None,
+            )
             state["phase"] = phase
             recovery.save_state(work, state)
             original_stat = recovery.os.stat
@@ -42,8 +45,18 @@ class InstallerBackendTests(unittest.TestCase):
 
             stack.enter_context(mock.patch.object(recovery.os, "stat", side_effect=device_stat))
             stack.enter_context(mock.patch.object(hardware, "assert_disk_identity"))
-            stack.enter_context(mock.patch.object(hardware, "partition_path", return_value="/dev/test3"))
+            stack.enter_context(mock.patch.object(hardware, "partition_path", side_effect=lambda disk, n: f"{disk}{n}"))
             yield work, state, stack
+
+    def test_sealed_recovery_reads_the_second_partition(self):
+        with self.retained_state("prepared", sealed=True) as (work, state, stack):
+            self.assertTrue(state["recovery_key_only"])
+            self.assertEqual(recovery.read_state("/dev/test", verify_volume=False), (work, state))
+            probe = stack.enter_context(mock.patch.object(recovery.subprocess, "run", return_value=SimpleNamespace(
+                returncode=0, stdout=state["luks_uuid"], stderr="",
+            )))
+            self.assertEqual(recovery.prepared_volume_status(state), "matching")
+            self.assertEqual(probe.call_args.args[0][-1], "/dev/test2")
 
     def test_disk_list_excludes_live_media_and_read_only_disks(self):
         devices = [
