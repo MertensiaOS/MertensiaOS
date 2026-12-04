@@ -1,10 +1,10 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:295ff8e993bed11692a748bfdd9d123f5125665ed034dc82369a04db18adbad5",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:9870800c05a9f7d698b8b3458b570a700fa73e638ada1ce36764211e5503b5a0",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:3b7bcb6d738d1795a4879478d0ee605b01f91163ee67dcf59d60f3ae3e80049d",
+    "base": "quay.io/fedora/fedora-bootc@sha256:c18b33ea5477609713d21d7a453b90a884ca4e9419a8aba83865d909d3f043b7",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
-    "image_builder": "ghcr.io/osbuild/image-builder@sha256:b9bfd962ec602a311e0d7d252e5062c1e812a224ff348222f8a6aca2830484dd",
+    "image_builder": "ghcr.io/osbuild/image-builder@sha256:3ffce7332170a4c942fe52351d91e9e4d2fa35a679249469eb0cb50429660618",
     "payload_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
       "ModemManager-glib\t0\t1.24.2\t5.fc45\tx86_64\tModemManager-1.24.2-5.fc45.src.rpm",
@@ -184,7 +184,7 @@
       "fmt\t0\t12.1.0\t3.fc45\tx86_64\tfmt-12.1.0-3.fc45.src.rpm",
       "fontconfig\t0\t2.18.3\t2.fc45\tx86_64\tfontconfig-2.18.3-2.fc45.src.rpm",
       "fonts-filesystem\t1\t5.0.0\t4.fc45\tnoarch\tfonts-rpm-macros-5.0.0-4.fc45.src.rpm",
-      "freerdp-libs\t2\t3.33.1\t1.fc45\tx86_64\tfreerdp-3.33.1-1.fc45.src.rpm",
+      "freerdp-libs\t2\t3.34.1\t1.fc45\tx86_64\tfreerdp-3.34.1-1.fc45.src.rpm",
       "freetype\t0\t2.14.3\t3.fc45\tx86_64\tfreetype-2.14.3-3.fc45.src.rpm",
       "fribidi\t0\t1.0.18\t1.fc45\tx86_64\tfribidi-1.0.18-1.fc45.src.rpm",
       "fstrm\t0\t0.6.1\t15.fc45\tx86_64\tfstrm-0.6.1-15.fc45.src.rpm",
@@ -931,15 +931,15 @@
       "libvorbis\t1\t1.3.7\t21.fc45\tx86_64\tlibvorbis-1.3.7-21.fc45.src.rpm",
       "libvpl\t1\t2.17.0\t2.fc45\tx86_64\tlibvpl-2.17.0-2.fc45.src.rpm",
       "libvpx\t0\t1.17.0\t1.fc45\tx86_64\tlibvpx-1.17.0-1.fc45.src.rpm",
-      "libwacom\t0\t2.19.0\t2.fc45\tx86_64\tlibwacom-2.19.0-2.fc45.src.rpm",
-      "libwacom-data\t0\t2.19.0\t2.fc45\tnoarch\tlibwacom-2.19.0-2.fc45.src.rpm",
+      "libwacom\t0\t2.20.1\t1.fc45\tx86_64\tlibwacom-2.20.1-1.fc45.src.rpm",
+      "libwacom-data\t0\t2.20.1\t1.fc45\tnoarch\tlibwacom-2.20.1-1.fc45.src.rpm",
       "libwayland-client\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
       "libwayland-cursor\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
       "libwayland-egl\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
       "libwayland-server\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
       "libwbclient\t2\t4.25.1\t1.fc45\tx86_64\tsamba-4.25.1-1.fc45.src.rpm",
       "libwebp\t0\t1.6.0\t4.fc45\tx86_64\tlibwebp-1.6.0-4.fc45.src.rpm",
-      "libwinpr\t2\t3.33.1\t1.fc45\tx86_64\tfreerdp-3.33.1-1.fc45.src.rpm",
+      "libwinpr\t2\t3.34.1\t1.fc45\tx86_64\tfreerdp-3.34.1-1.fc45.src.rpm",
       "libxcb\t0\t1.17.0\t8.fc45\tx86_64\tlibxcb-1.17.0-8.fc45.src.rpm",
       "libxcrypt\t0\t4.5.2\t4.fc45\tx86_64\tlibxcrypt-4.5.2-4.fc45.src.rpm",
       "libxcvt\t0\t0.1.2\t12.fc45\tx86_64\tlibxcvt-0.1.2-12.fc45.src.rpm",
@@ -1172,7 +1172,7 @@
       "rpm-plugin-audit\t0\t6.1.0\t1.fc45\tx86_64\trpm-6.1.0-1.fc45.src.rpm",
       "rpm-plugin-dbus-announce\t0\t6.1.0\t1.fc45\tx86_64\trpm-6.1.0-1.fc45.src.rpm",
       "rpm-plugin-selinux\t0\t6.1.0\t1.fc45\tx86_64\trpm-6.1.0-1.fc45.src.rpm",
-      "rpm-sequoia\t0\t1.10.3\t1.fc45\tx86_64\trust-rpm-sequoia-1.10.3-1.fc45.src.rpm",
+      "rpm-sequoia\t0\t1.10.3\t2.fc45\tx86_64\trust-rpm-sequoia-1.10.3-2.fc45.src.rpm",
       "rpm-sign-libs\t0\t6.1.0\t1.fc45\tx86_64\trpm-6.1.0-1.fc45.src.rpm",
       "rtkit\t0\t0.14\t2.fc45\tx86_64\trtkit-0.14-2.fc45.src.rpm",
       "rygel\t0\t46.1\t1.fc45\tx86_64\trygel-46.1-1.fc45.src.rpm",
@@ -2298,7 +2298,7 @@
           "pam-devel\t0\t1.7.2\t4.fc45\tx86_64\tpam-1.7.2-4.fc45.src.rpm",
           "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
-          "pyproject-srpm-macros\t0\t1.24.0\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.0-1.fc45.src.rpm",
+          "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.11.2\t1.fc45\tnoarch\tqt6-6.11.2-1.fc45.src.rpm",
@@ -2549,9 +2549,9 @@
             "sha256": "195951557bb5f64fb4b0b91ce20fe5c4bdfbacedeaabae1405c1086b20febb27"
           },
           {
-            "file": "pyproject-srpm-macros-1.24.0-1.fc45.noarch.rpm",
-            "rpm": "pyproject-srpm-macros\t0\t1.24.0\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.0-1.fc45.src.rpm",
-            "sha256": "6411e0735fec28065ef7b08137c0354e90f124d4111b9dcc27f37df470ec8010"
+            "file": "pyproject-srpm-macros-1.24.1-1.fc45.noarch.rpm",
+            "rpm": "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
+            "sha256": "7bfea30f6f66794762c02a856f733ba674bae23a653a0d1c7b66080226c1d11c"
           },
           {
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
@@ -3040,9 +3040,9 @@
           "libvorbis\t1\t1.3.7\t21.fc45\tx86_64\tlibvorbis-1.3.7-21.fc45.src.rpm",
           "libvpl\t1\t2.17.0\t2.fc45\tx86_64\tlibvpl-2.17.0-2.fc45.src.rpm",
           "libvpx\t0\t1.17.0\t1.fc45\tx86_64\tlibvpx-1.17.0-1.fc45.src.rpm",
-          "libwacom\t0\t2.19.0\t2.fc45\tx86_64\tlibwacom-2.19.0-2.fc45.src.rpm",
-          "libwacom-data\t0\t2.19.0\t2.fc45\tnoarch\tlibwacom-2.19.0-2.fc45.src.rpm",
-          "libwacom-devel\t0\t2.19.0\t2.fc45\tx86_64\tlibwacom-2.19.0-2.fc45.src.rpm",
+          "libwacom\t0\t2.20.1\t1.fc45\tx86_64\tlibwacom-2.20.1-1.fc45.src.rpm",
+          "libwacom-data\t0\t2.20.1\t1.fc45\tnoarch\tlibwacom-2.20.1-1.fc45.src.rpm",
+          "libwacom-devel\t0\t2.20.1\t1.fc45\tx86_64\tlibwacom-2.20.1-1.fc45.src.rpm",
           "libwayland-client\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
           "libwayland-cursor\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
           "libwayland-egl\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
@@ -4793,19 +4793,19 @@
             "sha256": "33598a159afba084f949c789d46bf055e945732aa49d23e43aefc22af036545c"
           },
           {
-            "file": "libwacom-2.19.0-2.fc45.x86_64.rpm",
-            "rpm": "libwacom\t0\t2.19.0\t2.fc45\tx86_64\tlibwacom-2.19.0-2.fc45.src.rpm",
-            "sha256": "4c9344f824ad231262a86262e40713eb08f9262bff695181bec553c07c26eb49"
+            "file": "libwacom-2.20.1-1.fc45.x86_64.rpm",
+            "rpm": "libwacom\t0\t2.20.1\t1.fc45\tx86_64\tlibwacom-2.20.1-1.fc45.src.rpm",
+            "sha256": "5a88cd92c95338f834d59d48ad0951ac2d11aefd8dfcb85fe3c2b9f01f7423ee"
           },
           {
-            "file": "libwacom-data-2.19.0-2.fc45.noarch.rpm",
-            "rpm": "libwacom-data\t0\t2.19.0\t2.fc45\tnoarch\tlibwacom-2.19.0-2.fc45.src.rpm",
-            "sha256": "1557380942e10aba02eb789402e6e5d3f6cee98f671c8448b9c80c8b99516481"
+            "file": "libwacom-data-2.20.1-1.fc45.noarch.rpm",
+            "rpm": "libwacom-data\t0\t2.20.1\t1.fc45\tnoarch\tlibwacom-2.20.1-1.fc45.src.rpm",
+            "sha256": "6252693a9a9afbbb5611419055d7d2ce54aa22c9c14cc4dc34ce0abc1b690a78"
           },
           {
-            "file": "libwacom-devel-2.19.0-2.fc45.x86_64.rpm",
-            "rpm": "libwacom-devel\t0\t2.19.0\t2.fc45\tx86_64\tlibwacom-2.19.0-2.fc45.src.rpm",
-            "sha256": "ace112323ad3bd8529944809c9d05c118e78f3d890c4df4af05fa18eacdd8542"
+            "file": "libwacom-devel-2.20.1-1.fc45.x86_64.rpm",
+            "rpm": "libwacom-devel\t0\t2.20.1\t1.fc45\tx86_64\tlibwacom-2.20.1-1.fc45.src.rpm",
+            "sha256": "c017fdfd80512e42a9496ab88c90ce66ba461bc19a696db0499808f35db7cb23"
           },
           {
             "file": "libwayland-client-1.26.0-3.fc45.x86_64.rpm",
@@ -5893,7 +5893,7 @@
           "package-notes-srpm-macros\t0\t0.20\t2.fc45\tnoarch\tpackage-notes-0.20-2.fc45.src.rpm",
           "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
-          "pyproject-srpm-macros\t0\t1.24.0\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.0-1.fc45.src.rpm",
+          "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.11.2\t1.fc45\tnoarch\tqt6-6.11.2-1.fc45.src.rpm",
@@ -6084,9 +6084,9 @@
             "sha256": "195951557bb5f64fb4b0b91ce20fe5c4bdfbacedeaabae1405c1086b20febb27"
           },
           {
-            "file": "pyproject-srpm-macros-1.24.0-1.fc45.noarch.rpm",
-            "rpm": "pyproject-srpm-macros\t0\t1.24.0\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.0-1.fc45.src.rpm",
-            "sha256": "6411e0735fec28065ef7b08137c0354e90f124d4111b9dcc27f37df470ec8010"
+            "file": "pyproject-srpm-macros-1.24.1-1.fc45.noarch.rpm",
+            "rpm": "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
+            "sha256": "7bfea30f6f66794762c02a856f733ba674bae23a653a0d1c7b66080226c1d11c"
           },
           {
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
@@ -9806,7 +9806,7 @@
           "evolution-ews-langpacks\t0\t3.62.1\t1.fc45\tnoarch\tevolution-ews-3.62.1-1.fc45.src.rpm",
           "faad2-libs\t1\t2.11.4\t1.fc45\tx86_64\tfaad2-2.11.4-1.fc45.src.rpm",
           "flatpak-libs\t0\t1.19.0^really1.18.6\t1.fc45\tx86_64\tflatpak-1.19.0^really1.18.6-1.fc45.src.rpm",
-          "freerdp-libs\t2\t3.33.1\t1.fc45\tx86_64\tfreerdp-3.33.1-1.fc45.src.rpm",
+          "freerdp-libs\t2\t3.34.1\t1.fc45\tx86_64\tfreerdp-3.34.1-1.fc45.src.rpm",
           "gcr\t0\t4.4.1\t1.fc45\tx86_64\tgcr-4.4.1-1.fc45.src.rpm",
           "gcr-libs\t0\t4.4.1\t1.fc45\tx86_64\tgcr-4.4.1-1.fc45.src.rpm",
           "gdm\t1\t51.1.1\t1.fc45\tx86_64\tgdm-51.1.1-1.fc45.src.rpm",
@@ -9909,10 +9909,10 @@
           "libudfread\t0\t1.2.0\t4.fc45\tx86_64\tlibudfread-1.2.0-4.fc45.src.rpm",
           "libv4l\t0\t1.32.0\t4.fc45\tx86_64\tv4l-utils-1.32.0-4.fc45.src.rpm",
           "libvncserver\t0\t0.9.15\t9.fc45\tx86_64\tlibvncserver-0.9.15-9.fc45.src.rpm",
-          "libwacom\t0\t2.19.0\t2.fc45\tx86_64\tlibwacom-2.19.0-2.fc45.src.rpm",
-          "libwacom-data\t0\t2.19.0\t2.fc45\tnoarch\tlibwacom-2.19.0-2.fc45.src.rpm",
+          "libwacom\t0\t2.20.1\t1.fc45\tx86_64\tlibwacom-2.20.1-1.fc45.src.rpm",
+          "libwacom-data\t0\t2.20.1\t1.fc45\tnoarch\tlibwacom-2.20.1-1.fc45.src.rpm",
           "libwayland-server\t0\t1.26.0\t3.fc45\tx86_64\twayland-1.26.0-3.fc45.src.rpm",
-          "libwinpr\t2\t3.33.1\t1.fc45\tx86_64\tfreerdp-3.33.1-1.fc45.src.rpm",
+          "libwinpr\t2\t3.34.1\t1.fc45\tx86_64\tfreerdp-3.34.1-1.fc45.src.rpm",
           "libxcvt\t0\t0.1.2\t12.fc45\tx86_64\tlibxcvt-0.1.2-12.fc45.src.rpm",
           "libxkbfile\t0\t1.1.3\t6.fc45\tx86_64\tlibxkbfile-1.1.3-6.fc45.src.rpm",
           "malcontent\t0\t0.14.0\t8.fc45\tx86_64\tmalcontent-0.14.0-8.fc45.src.rpm",
@@ -10095,9 +10095,9 @@
             "sha256": "4b5586af01a06262be29b1e98da9dd67e748fb87c0def5f77716e17c91473095"
           },
           {
-            "file": "freerdp-libs-3.33.1-1.fc45.x86_64.rpm",
-            "rpm": "freerdp-libs\t2\t3.33.1\t1.fc45\tx86_64\tfreerdp-3.33.1-1.fc45.src.rpm",
-            "sha256": "6965d426b2f71744b6f1919c4a4a4b12f0bf4b2c6751f6de518b2e3219688774"
+            "file": "freerdp-libs-3.34.1-1.fc45.x86_64.rpm",
+            "rpm": "freerdp-libs\t2\t3.34.1\t1.fc45\tx86_64\tfreerdp-3.34.1-1.fc45.src.rpm",
+            "sha256": "da68a870d4d2b57bc267a6560fe8fa885fca7edafac76cd79e54b9f7bd56b067"
           },
           {
             "file": "gcr-4.4.1-1.fc45.x86_64.rpm",
@@ -10600,14 +10600,14 @@
             "sha256": "eebe2d09cd6503a0e51d86a8a7c958517fd54f23f5ab37c0578a58a3e87c9a2d"
           },
           {
-            "file": "libwacom-2.19.0-2.fc45.x86_64.rpm",
-            "rpm": "libwacom\t0\t2.19.0\t2.fc45\tx86_64\tlibwacom-2.19.0-2.fc45.src.rpm",
-            "sha256": "4c9344f824ad231262a86262e40713eb08f9262bff695181bec553c07c26eb49"
+            "file": "libwacom-2.20.1-1.fc45.x86_64.rpm",
+            "rpm": "libwacom\t0\t2.20.1\t1.fc45\tx86_64\tlibwacom-2.20.1-1.fc45.src.rpm",
+            "sha256": "5a88cd92c95338f834d59d48ad0951ac2d11aefd8dfcb85fe3c2b9f01f7423ee"
           },
           {
-            "file": "libwacom-data-2.19.0-2.fc45.noarch.rpm",
-            "rpm": "libwacom-data\t0\t2.19.0\t2.fc45\tnoarch\tlibwacom-2.19.0-2.fc45.src.rpm",
-            "sha256": "1557380942e10aba02eb789402e6e5d3f6cee98f671c8448b9c80c8b99516481"
+            "file": "libwacom-data-2.20.1-1.fc45.noarch.rpm",
+            "rpm": "libwacom-data\t0\t2.20.1\t1.fc45\tnoarch\tlibwacom-2.20.1-1.fc45.src.rpm",
+            "sha256": "6252693a9a9afbbb5611419055d7d2ce54aa22c9c14cc4dc34ce0abc1b690a78"
           },
           {
             "file": "libwayland-server-1.26.0-3.fc45.x86_64.rpm",
@@ -10615,9 +10615,9 @@
             "sha256": "c2affc80dae0d421872dfedd62cc137a9326ff70be552a8759675f299ebb0c27"
           },
           {
-            "file": "libwinpr-3.33.1-1.fc45.x86_64.rpm",
-            "rpm": "libwinpr\t2\t3.33.1\t1.fc45\tx86_64\tfreerdp-3.33.1-1.fc45.src.rpm",
-            "sha256": "815716960d0340430b3ae6c7cf994d7ac850a16030480130129401558306ab1a"
+            "file": "libwinpr-3.34.1-1.fc45.x86_64.rpm",
+            "rpm": "libwinpr\t2\t3.34.1\t1.fc45\tx86_64\tfreerdp-3.34.1-1.fc45.src.rpm",
+            "sha256": "7c0a3f9b42d928144cbfa035c0f25df77c912ad04aa5213e144f0b534f500513"
           },
           {
             "file": "libxcvt-0.1.2-12.fc45.x86_64.rpm",
@@ -11221,7 +11221,7 @@
           "package-notes-srpm-macros\t0\t0.20\t2.fc45\tnoarch\tpackage-notes-0.20-2.fc45.src.rpm",
           "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
-          "pyproject-srpm-macros\t0\t1.24.0\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.0-1.fc45.src.rpm",
+          "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.11.2\t1.fc45\tnoarch\tqt6-6.11.2-1.fc45.src.rpm",
@@ -11412,9 +11412,9 @@
             "sha256": "195951557bb5f64fb4b0b91ce20fe5c4bdfbacedeaabae1405c1086b20febb27"
           },
           {
-            "file": "pyproject-srpm-macros-1.24.0-1.fc45.noarch.rpm",
-            "rpm": "pyproject-srpm-macros\t0\t1.24.0\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.0-1.fc45.src.rpm",
-            "sha256": "6411e0735fec28065ef7b08137c0354e90f124d4111b9dcc27f37df470ec8010"
+            "file": "pyproject-srpm-macros-1.24.1-1.fc45.noarch.rpm",
+            "rpm": "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
+            "sha256": "7bfea30f6f66794762c02a856f733ba674bae23a653a0d1c7b66080226c1d11c"
           },
           {
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
