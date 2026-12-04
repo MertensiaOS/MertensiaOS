@@ -4,7 +4,7 @@
     "base": "quay.io/fedora/fedora-bootc@sha256:cbb55c884a3bfb99df9fc0316c6ddeb4ea4ec7660c1759e05e42722d36ad9834",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
-    "image_builder": "ghcr.io/osbuild/image-builder@sha256:3ffce7332170a4c942fe52351d91e9e4d2fa35a679249469eb0cb50429660618",
+    "image_builder": "ghcr.io/osbuild/image-builder@sha256:9dc78be72c51ab332f6cc9407246de3b7cbcc09f90ac4782a38c5a0a7ce72e60",
     "payload_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
       "ModemManager-glib\t0\t1.24.2\t5.fc45\tx86_64\tModemManager-1.24.2-5.fc45.src.rpm",
