@@ -1,7 +1,7 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:f105d85615dbdf4618063f2529a63f8ef2d004f7777cab00c61128fc093ef645",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:32f877966ba53f63504cd0129c9a52c6d6e7197c181b89c37ddfb498de872ad1",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:cbb55c884a3bfb99df9fc0316c6ddeb4ea4ec7660c1759e05e42722d36ad9834",
+    "base": "quay.io/fedora/fedora-bootc@sha256:8917ecef1e1158ecdf2fc94c5eef278afe0fb4efdb572d6cde46cd08bbddd493",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
     "image_builder": "ghcr.io/osbuild/image-builder@sha256:9dc78be72c51ab332f6cc9407246de3b7cbcc09f90ac4782a38c5a0a7ce72e60",
@@ -2261,7 +2261,6 @@
           "cmake-srpm-macros\t0\t4.3.0\t7.fc45\tnoarch\tcmake-4.3.0-7.fc45.src.rpm",
           "cpp\t0\t16.2.1\t3.fc45\tx86_64\tgcc-16.2.1-3.fc45.src.rpm",
           "debugedit\t0\t5.4\t1.fc45\tx86_64\tdebugedit-5.4-1.fc45.src.rpm",
-          "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "dnf5-plugins\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "dwz\t0\t0.17\t3.fc45\tx86_64\tdwz-0.17-3.fc45.src.rpm",
           "ed\t0\t1.22.6\t1.fc45\tx86_64\ted-1.22.6-1.fc45.src.rpm",
@@ -2286,10 +2285,6 @@
           "kernel-headers\t0\t7.3.3\t300.fc45\tx86_64\tkernel-headers-7.3.3-300.fc45.src.rpm",
           "kernel-srpm-macros\t0\t1.0\t30.fc45\tnoarch\tkernel-srpm-macros-1.0-30.fc45.src.rpm",
           "libatomic\t0\t16.2.1\t3.fc45\tx86_64\tgcc-16.2.1-3.fc45.src.rpm",
-          "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "libmpc\t0\t1.4.1\t2.fc45\tx86_64\tlibmpc-1.4.1-2.fc45.src.rpm",
           "libpfm\t0\t4.14.1\t2.fc45\tx86_64\tlibpfm-4.14.1-2.fc45.src.rpm",
           "libxcrypt-devel\t0\t4.5.2\t4.fc45\tx86_64\tlibxcrypt-4.5.2-4.fc45.src.rpm",
@@ -2305,7 +2300,6 @@
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
           "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.11.2\t1.fc45\tnoarch\tqt6-6.11.2-1.fc45.src.rpm",
           "redhat-rpm-config\t0\t345\t5.fc45\tnoarch\tredhat-rpm-config-345-5.fc45.src.rpm",
@@ -2368,11 +2362,6 @@
             "file": "debugedit-5.4-1.fc45.x86_64.rpm",
             "rpm": "debugedit\t0\t5.4\t1.fc45\tx86_64\tdebugedit-5.4-1.fc45.src.rpm",
             "sha256": "23763de0365f296372531acc67c3a585c383fd95f01bdceacff8abb8ccf6b5b6"
-          },
-          {
-            "file": "dnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "06aa8c0544f42f9efd8a0b6c22df53136cc75a08881767e5e6554d77250ba204"
           },
           {
             "file": "dnf5-plugins-5.4.9.0-1.fc45.x86_64.rpm",
@@ -2495,26 +2484,6 @@
             "sha256": "64d2ee40ee5adebde915d36e9d4a17f1ddb93a638e52b38ff060235191fd3155"
           },
           {
-            "file": "libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "9e84b857c3a7c22b333876b26afd1ae6786e1c88f1259d70f7f6862d452e1b94"
-          },
-          {
-            "file": "libdnf5-cli-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "b1a4bcd42d7c6eb472f9683125dc597dddf211b8c4f33db6c71280ae6adb15b8"
-          },
-          {
-            "file": "libdnf5-plugin-expired-pgp-keys-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "028e2d8c9482bd2dece8a8a4f061036c76ebf329414d0d029bcc770a3f87f397"
-          },
-          {
-            "file": "libdnf5-plugin-systemd-inhibit-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "e212af7c684152c44c6b14b24e4050e83ad7e1716bef30f64590dc59fa58e507"
-          },
-          {
             "file": "libmpc-1.4.1-2.fc45.x86_64.rpm",
             "rpm": "libmpc\t0\t1.4.1\t2.fc45\tx86_64\tlibmpc-1.4.1-2.fc45.src.rpm",
             "sha256": "471e69c1cd9be651804a376ecee3cc3e1140da0c71ace50d4b5ab436a1f2923f"
@@ -2590,11 +2559,6 @@
             "sha256": "de405f8e5f3f90b5bf6e787c19d9bbbbdf7e166281a06694f014a64293182d1c"
           },
           {
-            "file": "python3-libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "4469211d6d39df845792d360d72b23e110a694e009d79464392a9f9b9f16a787"
-          },
-          {
             "file": "qt5-srpm-macros-5.15.18-3.fc45.noarch.rpm",
             "rpm": "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
             "sha256": "7a6ea370d1b0ade487612001d88707efa192b996ecf61bdf3e23699176e57a84"
@@ -2650,14 +2614,7 @@
             "sha256": "87285665962d766a6e40515a801646217b2ea746399411cb82a12b43ecc95083"
           }
         ],
-        "removed": [
-          "dnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm"
-        ]
+        "removed": []
       },
       "brave": {
         "added": [
@@ -2769,117 +2726,9 @@
         "removed": []
       },
       "fedora-update": {
-        "added": [
-          "audit-libs\t0\t4.2.2\t2.fc45\tx86_64\taudit-4.2.2-2.fc45.src.rpm",
-          "clevis\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-          "clevis-dracut\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-          "clevis-luks\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-          "clevis-systemd\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-          "curl\t0\t8.21.0\t10.fc45\tx86_64\tcurl-8.21.0-10.fc45.src.rpm",
-          "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libcap-ng\t0\t1.0\t1.fc45\tx86_64\tlibcap-ng-1.0-1.fc45.src.rpm",
-          "libcurl\t0\t8.21.0\t10.fc45\tx86_64\tcurl-8.21.0-10.fc45.src.rpm",
-          "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libpcap\t14\t1.11.1\t1.fc45\tx86_64\tlibpcap-1.11.1-1.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm"
-        ],
-        "packages": [
-          {
-            "file": "audit-libs-4.2.2-2.fc45.x86_64.rpm",
-            "rpm": "audit-libs\t0\t4.2.2\t2.fc45\tx86_64\taudit-4.2.2-2.fc45.src.rpm",
-            "sha256": "31124625957253a36ca4133a824179f2e48bf28b864c22889f65d24775ecb1c8"
-          },
-          {
-            "file": "clevis-25-1.fc45.x86_64.rpm",
-            "rpm": "clevis\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-            "sha256": "2daad8491bd748a93fed815ffa93fd3f2b01f58fb6fb81bd96beff6aa3efa043"
-          },
-          {
-            "file": "clevis-dracut-25-1.fc45.x86_64.rpm",
-            "rpm": "clevis-dracut\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-            "sha256": "162a1d57fd19b6ebccea608e7f971022198d4393fdd1b5eb817e29a08f8afe50"
-          },
-          {
-            "file": "clevis-luks-25-1.fc45.x86_64.rpm",
-            "rpm": "clevis-luks\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-            "sha256": "9891559ab70562b5887e0e33fc213e1c834bf2a61fed9d01f7a54ebfe7ca2ba8"
-          },
-          {
-            "file": "clevis-systemd-25-1.fc45.x86_64.rpm",
-            "rpm": "clevis-systemd\t0\t25\t1.fc45\tx86_64\tclevis-25-1.fc45.src.rpm",
-            "sha256": "646f68243a4b05b7f75527f8e4eb1575f7d689f3713e4dbf21298947e782bf22"
-          },
-          {
-            "file": "curl-8.21.0-10.fc45.x86_64.rpm",
-            "rpm": "curl\t0\t8.21.0\t10.fc45\tx86_64\tcurl-8.21.0-10.fc45.src.rpm",
-            "sha256": "cdc83c85e2ab8c12c1b37f5343cb9e3fc7f0e5ad889d6e7269a4186c466b0778"
-          },
-          {
-            "file": "dnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "06aa8c0544f42f9efd8a0b6c22df53136cc75a08881767e5e6554d77250ba204"
-          },
-          {
-            "file": "libcap-ng-1.0-1.fc45.x86_64.rpm",
-            "rpm": "libcap-ng\t0\t1.0\t1.fc45\tx86_64\tlibcap-ng-1.0-1.fc45.src.rpm",
-            "sha256": "7668ea01a5d7d00533fbfc673858f2582f9b951b2a760af73523bfff87728dc7"
-          },
-          {
-            "file": "libcurl-8.21.0-10.fc45.x86_64.rpm",
-            "rpm": "libcurl\t0\t8.21.0\t10.fc45\tx86_64\tcurl-8.21.0-10.fc45.src.rpm",
-            "sha256": "1ed0c9ceaf0a0f8d234b04d22e29ff6875df54ed59cbb9861715809d7f36d6f7"
-          },
-          {
-            "file": "libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "9e84b857c3a7c22b333876b26afd1ae6786e1c88f1259d70f7f6862d452e1b94"
-          },
-          {
-            "file": "libdnf5-cli-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "b1a4bcd42d7c6eb472f9683125dc597dddf211b8c4f33db6c71280ae6adb15b8"
-          },
-          {
-            "file": "libdnf5-plugin-expired-pgp-keys-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "028e2d8c9482bd2dece8a8a4f061036c76ebf329414d0d029bcc770a3f87f397"
-          },
-          {
-            "file": "libdnf5-plugin-systemd-inhibit-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "e212af7c684152c44c6b14b24e4050e83ad7e1716bef30f64590dc59fa58e507"
-          },
-          {
-            "file": "libpcap-1.11.1-1.fc45.x86_64.rpm",
-            "rpm": "libpcap\t14\t1.11.1\t1.fc45\tx86_64\tlibpcap-1.11.1-1.fc45.src.rpm",
-            "sha256": "020111d5575dbe04691a28b45c19694604b7ed3fc96d4cef5be0e578e9b703f7"
-          },
-          {
-            "file": "python3-libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "4469211d6d39df845792d360d72b23e110a694e009d79464392a9f9b9f16a787"
-          }
-        ],
-        "removed": [
-          "audit-libs\t0\t4.2.1\t2.fc45\tx86_64\taudit-4.2.1-2.fc45.src.rpm",
-          "clevis\t0\t24\t1.fc45\tx86_64\tclevis-24-1.fc45.src.rpm",
-          "clevis-dracut\t0\t24\t1.fc45\tx86_64\tclevis-24-1.fc45.src.rpm",
-          "clevis-luks\t0\t24\t1.fc45\tx86_64\tclevis-24-1.fc45.src.rpm",
-          "clevis-systemd\t0\t24\t1.fc45\tx86_64\tclevis-24-1.fc45.src.rpm",
-          "curl\t0\t8.21.0\t9.fc45\tx86_64\tcurl-8.21.0-9.fc45.src.rpm",
-          "dnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libcap-ng\t0\t0.9.6\t1.fc45\tx86_64\tlibcap-ng-0.9.6-1.fc45.src.rpm",
-          "libcurl\t0\t8.21.0\t9.fc45\tx86_64\tcurl-8.21.0-9.fc45.src.rpm",
-          "libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libpcap\t14\t1.10.7\t1.fc45\tx86_64\tlibpcap-1.10.7-1.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm"
-        ]
+        "added": [],
+        "packages": [],
+        "removed": []
       },
       "gnome-control-center-builddep": {
         "added": [
@@ -6016,7 +5865,6 @@
           "build-reproducibility-srpm-macros\t0\t0.7.3\t3.fc45\tnoarch\trust-add-determinism-0.7.3-3.fc45.src.rpm",
           "cmake-srpm-macros\t0\t4.3.0\t7.fc45\tnoarch\tcmake-4.3.0-7.fc45.src.rpm",
           "debugedit\t0\t5.4\t1.fc45\tx86_64\tdebugedit-5.4-1.fc45.src.rpm",
-          "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "dnf5-plugins\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "dwz\t0\t0.17\t3.fc45\tx86_64\tdwz-0.17-3.fc45.src.rpm",
           "ed\t0\t1.22.6\t1.fc45\tx86_64\ted-1.22.6-1.fc45.src.rpm",
@@ -6036,10 +5884,6 @@
           "gpgverify\t0\t2.2\t5.fc45\tnoarch\tgpgverify-2.2-5.fc45.src.rpm",
           "java-srpm-macros\t0\t1\t9.fc45\tnoarch\tjava-rpm-macros-1-9.fc45.src.rpm",
           "kernel-srpm-macros\t0\t1.0\t30.fc45\tnoarch\tkernel-srpm-macros-1.0-30.fc45.src.rpm",
-          "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "libpfm\t0\t4.14.1\t2.fc45\tx86_64\tlibpfm-4.14.1-2.fc45.src.rpm",
           "linkdupes\t0\t0.7.3\t3.fc45\tx86_64\trust-add-determinism-0.7.3-3.fc45.src.rpm",
           "lua-srpm-macros\t0\t1\t18.fc45\tnoarch\tlua-rpm-macros-1-18.fc45.src.rpm",
@@ -6051,7 +5895,6 @@
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
           "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.11.2\t1.fc45\tnoarch\tqt6-6.11.2-1.fc45.src.rpm",
           "redhat-rpm-config\t0\t345\t5.fc45\tnoarch\tredhat-rpm-config-345-5.fc45.src.rpm",
@@ -6099,11 +5942,6 @@
             "file": "debugedit-5.4-1.fc45.x86_64.rpm",
             "rpm": "debugedit\t0\t5.4\t1.fc45\tx86_64\tdebugedit-5.4-1.fc45.src.rpm",
             "sha256": "23763de0365f296372531acc67c3a585c383fd95f01bdceacff8abb8ccf6b5b6"
-          },
-          {
-            "file": "dnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "06aa8c0544f42f9efd8a0b6c22df53136cc75a08881767e5e6554d77250ba204"
           },
           {
             "file": "dnf5-plugins-5.4.9.0-1.fc45.x86_64.rpm",
@@ -6201,26 +6039,6 @@
             "sha256": "5a02e601fc156f752acf7f4636f690de136196f5a737a5a7a6c21454929ec351"
           },
           {
-            "file": "libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "9e84b857c3a7c22b333876b26afd1ae6786e1c88f1259d70f7f6862d452e1b94"
-          },
-          {
-            "file": "libdnf5-cli-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "b1a4bcd42d7c6eb472f9683125dc597dddf211b8c4f33db6c71280ae6adb15b8"
-          },
-          {
-            "file": "libdnf5-plugin-expired-pgp-keys-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "028e2d8c9482bd2dece8a8a4f061036c76ebf329414d0d029bcc770a3f87f397"
-          },
-          {
-            "file": "libdnf5-plugin-systemd-inhibit-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "e212af7c684152c44c6b14b24e4050e83ad7e1716bef30f64590dc59fa58e507"
-          },
-          {
             "file": "libpfm-4.14.1-2.fc45.x86_64.rpm",
             "rpm": "libpfm\t0\t4.14.1\t2.fc45\tx86_64\tlibpfm-4.14.1-2.fc45.src.rpm",
             "sha256": "5b35a8b4eb160b8551459cea06ff87c9f8dbb16f873bb55785988e06a295385d"
@@ -6274,11 +6092,6 @@
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
             "rpm": "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
             "sha256": "de405f8e5f3f90b5bf6e787c19d9bbbbdf7e166281a06694f014a64293182d1c"
-          },
-          {
-            "file": "python3-libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "4469211d6d39df845792d360d72b23e110a694e009d79464392a9f9b9f16a787"
           },
           {
             "file": "qt5-srpm-macros-5.15.18-3.fc45.noarch.rpm",
@@ -6336,14 +6149,7 @@
             "sha256": "87285665962d766a6e40515a801646217b2ea746399411cb82a12b43ecc95083"
           }
         ],
-        "removed": [
-          "dnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm"
-        ]
+        "removed": []
       },
       "installer": {
         "added": [
@@ -11387,7 +11193,6 @@
           "build-reproducibility-srpm-macros\t0\t0.7.3\t3.fc45\tnoarch\trust-add-determinism-0.7.3-3.fc45.src.rpm",
           "cmake-srpm-macros\t0\t4.3.0\t7.fc45\tnoarch\tcmake-4.3.0-7.fc45.src.rpm",
           "debugedit\t0\t5.4\t1.fc45\tx86_64\tdebugedit-5.4-1.fc45.src.rpm",
-          "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "dnf5-plugins\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "dwz\t0\t0.17\t3.fc45\tx86_64\tdwz-0.17-3.fc45.src.rpm",
           "ed\t0\t1.22.6\t1.fc45\tx86_64\ted-1.22.6-1.fc45.src.rpm",
@@ -11407,10 +11212,6 @@
           "gpgverify\t0\t2.2\t5.fc45\tnoarch\tgpgverify-2.2-5.fc45.src.rpm",
           "java-srpm-macros\t0\t1\t9.fc45\tnoarch\tjava-rpm-macros-1-9.fc45.src.rpm",
           "kernel-srpm-macros\t0\t1.0\t30.fc45\tnoarch\tkernel-srpm-macros-1.0-30.fc45.src.rpm",
-          "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "libpfm\t0\t4.14.1\t2.fc45\tx86_64\tlibpfm-4.14.1-2.fc45.src.rpm",
           "linkdupes\t0\t0.7.3\t3.fc45\tx86_64\trust-add-determinism-0.7.3-3.fc45.src.rpm",
           "lua-srpm-macros\t0\t1\t18.fc45\tnoarch\tlua-rpm-macros-1-18.fc45.src.rpm",
@@ -11422,7 +11223,6 @@
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
           "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.11.2\t1.fc45\tnoarch\tqt6-6.11.2-1.fc45.src.rpm",
           "redhat-rpm-config\t0\t345\t5.fc45\tnoarch\tredhat-rpm-config-345-5.fc45.src.rpm",
@@ -11470,11 +11270,6 @@
             "file": "debugedit-5.4-1.fc45.x86_64.rpm",
             "rpm": "debugedit\t0\t5.4\t1.fc45\tx86_64\tdebugedit-5.4-1.fc45.src.rpm",
             "sha256": "23763de0365f296372531acc67c3a585c383fd95f01bdceacff8abb8ccf6b5b6"
-          },
-          {
-            "file": "dnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "dnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "06aa8c0544f42f9efd8a0b6c22df53136cc75a08881767e5e6554d77250ba204"
           },
           {
             "file": "dnf5-plugins-5.4.9.0-1.fc45.x86_64.rpm",
@@ -11572,26 +11367,6 @@
             "sha256": "5a02e601fc156f752acf7f4636f690de136196f5a737a5a7a6c21454929ec351"
           },
           {
-            "file": "libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "9e84b857c3a7c22b333876b26afd1ae6786e1c88f1259d70f7f6862d452e1b94"
-          },
-          {
-            "file": "libdnf5-cli-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-cli\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "b1a4bcd42d7c6eb472f9683125dc597dddf211b8c4f33db6c71280ae6adb15b8"
-          },
-          {
-            "file": "libdnf5-plugin-expired-pgp-keys-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-expired-pgp-keys\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "028e2d8c9482bd2dece8a8a4f061036c76ebf329414d0d029bcc770a3f87f397"
-          },
-          {
-            "file": "libdnf5-plugin-systemd-inhibit-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "libdnf5-plugin-systemd-inhibit\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "e212af7c684152c44c6b14b24e4050e83ad7e1716bef30f64590dc59fa58e507"
-          },
-          {
             "file": "libpfm-4.14.1-2.fc45.x86_64.rpm",
             "rpm": "libpfm\t0\t4.14.1\t2.fc45\tx86_64\tlibpfm-4.14.1-2.fc45.src.rpm",
             "sha256": "5b35a8b4eb160b8551459cea06ff87c9f8dbb16f873bb55785988e06a295385d"
@@ -11645,11 +11420,6 @@
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
             "rpm": "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
             "sha256": "de405f8e5f3f90b5bf6e787c19d9bbbbdf7e166281a06694f014a64293182d1c"
-          },
-          {
-            "file": "python3-libdnf5-5.4.9.0-1.fc45.x86_64.rpm",
-            "rpm": "python3-libdnf5\t0\t5.4.9.0\t1.fc45\tx86_64\tdnf5-5.4.9.0-1.fc45.src.rpm",
-            "sha256": "4469211d6d39df845792d360d72b23e110a694e009d79464392a9f9b9f16a787"
           },
           {
             "file": "qt5-srpm-macros-5.15.18-3.fc45.noarch.rpm",
@@ -11707,14 +11477,7 @@
             "sha256": "87285665962d766a6e40515a801646217b2ea746399411cb82a12b43ecc95083"
           }
         ],
-        "removed": [
-          "dnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-cli\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-expired-pgp-keys\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "libdnf5-plugin-systemd-inhibit\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm",
-          "python3-libdnf5\t0\t5.4.8.0\t2.fc45\tx86_64\tdnf5-5.4.8.0-2.fc45.src.rpm"
-        ]
+        "removed": []
       }
     }
   },
