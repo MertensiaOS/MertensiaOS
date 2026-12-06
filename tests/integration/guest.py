@@ -518,7 +518,7 @@ def login_checks(password, *, check_wrong_password=False):
             # Clear any failure tally before later reboot/update checks.
             pam_authenticate(user, password)
     if check_wrong_password:
-        password_change_checks(SECOND_ACCOUNT, password)
+        password_change_checks(password)
     # A setup caller must no longer be able to create an administrator.
     environment = os.environ.copy()
     environment["PKEXEC_UID"] = str(pwd.getpwnam("mertensia-setup").pw_uid)
@@ -536,34 +536,35 @@ def login_checks(password, *, check_wrong_password=False):
     run(["systemctl", "is-active", "gdm.service"])
     return {"encrypted_homes": True, "admin_and_user_privileges": True, "gdm_pam_authentication": True,
             "incorrect_password_check": check_wrong_password,
+            "encrypted_home_password_change": check_wrong_password,
             "login_users_cached": True, "setup_retired": True, "gdm_active": True}
 
 
-def password_change_checks(username, password):
-    """Run the desktop client as a standard user, then restore fixture credentials."""
+def password_change_checks(password):
+    """Exercise the desktop password change on a disposable standard account."""
     import secrets
-    changed = secrets.token_urlsafe(32)
+
+    # The account lives only on the disposable test disk. The other fixtures
+    # keep their original credentials for reboot, upgrade and rollback checks.
+    username = "integration_rotation"
+    changed = "Z7!v" + secrets.token_hex(24)
     code = """import json, sys
 sys.path.insert(0, '/usr/lib/mertensia/python')
 from mertensia.accounts.client import AccountsClient
 request = json.load(sys.stdin)
 AccountsClient().change_password(request['username'], request['current'], request['new'])
 """
-    def change(current, new):
-        result = subprocess.run(
-            ["runuser", "--user", username, "--", "/usr/bin/python3", "-I", "-c", code],
-            input=json.dumps({"username": username, "current": current, "new": new}),
-            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180,
-        )
-        # Never echo service diagnostics or the secret input into the report.
-        require(result.returncode == 0, "standard-user encrypted-home password change failed")
-    change(password, changed)
-    try:
-        pam_authenticate(username, password, expect_success=False)
-        pam_authenticate(username, changed)
-    finally:
-        change(changed, password)
+    account_request(username, password, firstboot=False)
     pam_authenticate(username, password)
+    result = subprocess.run(
+        ["runuser", "--user", username, "--", "/usr/bin/python3", "-I", "-c", code],
+        input=json.dumps({"username": username, "current": password, "new": changed}),
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180,
+    )
+    # Never echo service diagnostics or the secret input into the report.
+    require(result.returncode == 0, f"desktop encrypted-home password change exited {result.returncode}")
+    pam_authenticate(username, password, expect_success=False)
+    pam_authenticate(username, changed)
 
 
 def persist_agent():
