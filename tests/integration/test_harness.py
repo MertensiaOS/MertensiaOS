@@ -24,6 +24,27 @@ class HarnessTests(unittest.TestCase):
     def args(self, *arguments):
         return harness.parser().parse_args(arguments)
 
+    def test_password_rotation_uses_a_disposable_account_and_checks_both_credentials(self):
+        original = "fixture-password"
+        with mock.patch.object(guest, "account_request") as create, \
+             mock.patch.object(guest, "pam_authenticate") as authenticate, \
+             mock.patch.object(guest.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as change:
+            guest.password_change_checks(original)
+
+        change.assert_called_once()
+        request = json.loads(change.call_args.kwargs["input"])
+        username = request["username"]
+        self.assertNotIn(username, (guest.ACCOUNT, guest.SECOND_ACCOUNT))
+        self.assertEqual(change.call_args.args[0][:3], ["runuser", "--user", username])
+        self.assertEqual(request["current"], original)
+        self.assertNotEqual(request["new"], original)
+        create.assert_called_once_with(username, original, firstboot=False)
+        self.assertEqual(authenticate.call_args_list, [
+            mock.call(username, original),
+            mock.call(username, original, expect_success=False),
+            mock.call(username, request["new"]),
+        ])
+
     def test_persisted_agent_has_its_own_local_enablement(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
