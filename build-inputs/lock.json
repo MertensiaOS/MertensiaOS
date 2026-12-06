@@ -1,7 +1,7 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:32f877966ba53f63504cd0129c9a52c6d6e7197c181b89c37ddfb498de872ad1",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:f049376cc74fcba249a4134bc272e45197cc3fe2018bb71e39c78794c80b1460",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:8917ecef1e1158ecdf2fc94c5eef278afe0fb4efdb572d6cde46cd08bbddd493",
+    "base": "quay.io/fedora/fedora-bootc@sha256:c759e57325a4bb7facef86bcce2800fdf4f29c51f30a5e02d435ef4197cb0744",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
     "image_builder": "ghcr.io/osbuild/image-builder@sha256:9dc78be72c51ab332f6cc9407246de3b7cbcc09f90ac4782a38c5a0a7ce72e60",
@@ -253,8 +253,8 @@
       "gnupg2-gpgconf\t0\t2.4.9\t18.fc45\tx86_64\tgnupg2-2.4.9-18.fc45.src.rpm",
       "gnupg2-keyboxd\t0\t2.4.9\t18.fc45\tx86_64\tgnupg2-2.4.9-18.fc45.src.rpm",
       "gnupg2-verify\t0\t2.4.9\t18.fc45\tx86_64\tgnupg2-2.4.9-18.fc45.src.rpm",
-      "gnutls\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
-      "gnutls-dane\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
+      "gnutls\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
+      "gnutls-dane\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
       "gobject-introspection\t0\t1.86.0\t11.fc45\tx86_64\tgobject-introspection-1.86.0-11.fc45.src.rpm",
       "google-noto-fangsong-kss-rotated-fonts\t0\t20260601\t3.fc45\tnoarch\tgoogle-noto-fonts-20260601-3.fc45.src.rpm",
       "google-noto-fangsong-kss-vertical-fonts\t0\t20260601\t3.fc45\tnoarch\tgoogle-noto-fonts-20260601-3.fc45.src.rpm",
@@ -665,12 +665,12 @@
       "kbd-legacy\t0\t2.10.0\t3.fc45\tnoarch\tkbd-2.10.0-3.fc45.src.rpm",
       "kbd-misc\t0\t2.10.0\t3.fc45\tnoarch\tkbd-2.10.0-3.fc45.src.rpm",
       "kdump-utils\t0\t1.0.61\t2.fc45\tx86_64\tkdump-utils-1.0.61-2.fc45.src.rpm",
-      "kernel\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-      "kernel-core\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-      "kernel-modules\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-      "kernel-modules-core\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-      "kernel-tools\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-      "kernel-tools-libs\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
+      "kernel\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+      "kernel-core\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+      "kernel-modules\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+      "kernel-modules-core\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+      "kernel-tools\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+      "kernel-tools-libs\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
       "kexec-tools\t0\t2.0.32\t4.fc45\tx86_64\tkexec-tools-2.0.32-4.fc45.src.rpm",
       "keyutils\t0\t1.6.3\t8.fc45\tx86_64\tkeyutils-1.6.3-8.fc45.src.rpm",
       "keyutils-libs\t0\t1.6.3\t8.fc45\tx86_64\tkeyutils-1.6.3-8.fc45.src.rpm",
@@ -1137,7 +1137,7 @@
       "python3-nftables\t1\t1.1.6\t4.fc45\tnoarch\tnftables-1.1.6-4.fc45.src.rpm",
       "python3-packaging\t0\t26.2\t4.fc45\tnoarch\tpython-packaging-26.2-4.fc45.src.rpm",
       "python3-pam\t0\t2.0.2\t20.fc45\tnoarch\tpython-pam-2.0.2-20.fc45.src.rpm",
-      "python3-perf\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
+      "python3-perf\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
       "python3-pexpect\t0\t4.9.0\t19.fc45\tnoarch\tpython-pexpect-4.9.0-19.fc45.src.rpm",
       "python3-policycoreutils\t0\t3.11\t2.fc45\tnoarch\tpolicycoreutils-3.11-2.fc45.src.rpm",
       "python3-ptyprocess\t0\t0.7.0\t17.fc45\tnoarch\tpython-ptyprocess-0.7.0-17.fc45.src.rpm",
@@ -1182,8 +1182,8 @@
       "samba-ndr-libs\t2\t4.25.1\t1.fc45\tx86_64\tsamba-4.25.1-1.fc45.src.rpm",
       "sdbus-cpp\t0\t2.3.1\t3.fc45\tx86_64\tsdbus-cpp-2.3.1-3.fc45.src.rpm",
       "sed\t0\t4.10\t2.fc45\tx86_64\tsed-4.10-2.fc45.src.rpm",
-      "selinux-policy\t0\t45.27\t1.fc45\tnoarch\tselinux-policy-45.27-1.fc45.src.rpm",
-      "selinux-policy-targeted\t0\t45.27\t1.fc45\tnoarch\tselinux-policy-45.27-1.fc45.src.rpm",
+      "selinux-policy\t0\t45.28\t1.fc45\tnoarch\tselinux-policy-45.28-1.fc45.src.rpm",
+      "selinux-policy-targeted\t0\t45.28\t1.fc45\tnoarch\tselinux-policy-45.28-1.fc45.src.rpm",
       "setup\t0\t2.15.1\t2.fc45\tnoarch\tsetup-2.15.1-2.fc45.src.rpm",
       "setxkbmap\t0\t1.3.5\t7.fc45\tx86_64\tsetxkbmap-1.3.5-7.fc45.src.rpm",
       "sg3_utils\t0\t1.48\t11.fc45\tx86_64\tsg3_utils-1.48-11.fc45.src.rpm",
@@ -2623,7 +2623,7 @@
           "desktop-file-utils\t0\t0.28\t8.fc45\tx86_64\tdesktop-file-utils-0.28-8.fc45.src.rpm",
           "dns-root-data\t0\t2026260100\t5.fc45\tnoarch\tdns-root-data-2026260100-5.fc45.src.rpm",
           "emacs-filesystem\t1\t30.2\t3.fc45\tx86_64\temacs-filesystem-30.2-3.fc45.src.rpm",
-          "gnutls-dane\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
+          "gnutls-dane\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
           "hiredis\t0\t1.2.0\t10.fc45\tx86_64\thiredis-1.2.0-10.fc45.src.rpm",
           "liberation-fonts-all\t1\t2.1.5\t16.fc45\tnoarch\tliberation-fonts-2.1.5-16.fc45.src.rpm",
           "liberation-mono-fonts\t1\t2.1.5\t16.fc45\tnoarch\tliberation-fonts-2.1.5-16.fc45.src.rpm",
@@ -2663,9 +2663,9 @@
             "sha256": "3ce63114f9a5aef2ff054abc750cb484df0d3debbef7c97a34b05a976a96ce60"
           },
           {
-            "file": "gnutls-dane-3.8.13-3.fc45.x86_64.rpm",
-            "rpm": "gnutls-dane\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
-            "sha256": "16e3cbb229bea331e7ad4c517c054c4056fbd69ef1d70f349c316d8d8dabc4e5"
+            "file": "gnutls-dane-3.8.14-1.fc45.x86_64.rpm",
+            "rpm": "gnutls-dane\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
+            "sha256": "fccda8b809182c7aa6d7f004426b5f0b0b395e11900cc109ae8b7788a3f1d0d5"
           },
           {
             "file": "hiredis-1.2.0-10.fc45.x86_64.rpm",
@@ -2837,9 +2837,9 @@
           "gnome-online-accounts-libs\t0\t3.58.1\t4.fc45\tx86_64\tgnome-online-accounts-3.58.1-4.fc45.src.rpm",
           "gnome-settings-daemon\t0\t51.1\t1.fc45\tx86_64\tgnome-settings-daemon-51.1-1.fc45.src.rpm",
           "gnome-settings-daemon-devel\t0\t51.1\t1.fc45\tx86_64\tgnome-settings-daemon-51.1-1.fc45.src.rpm",
-          "gnutls-c++\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
-          "gnutls-dane\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
-          "gnutls-devel\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
+          "gnutls-c++\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
+          "gnutls-dane\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
+          "gnutls-devel\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
           "gobject-introspection\t0\t1.86.0\t11.fc45\tx86_64\tgobject-introspection-1.86.0-11.fc45.src.rpm",
           "gobject-introspection-devel\t0\t1.86.0\t11.fc45\tx86_64\tgobject-introspection-1.86.0-11.fc45.src.rpm",
           "google-noto-fonts-common\t0\t20260601\t3.fc45\tnoarch\tgoogle-noto-fonts-20260601-3.fc45.src.rpm",
@@ -3778,19 +3778,19 @@
             "sha256": "74e6ab3913c102bbc17761ae12ded6b67638987c6f51bc08ce27dfd7459e5a4e"
           },
           {
-            "file": "gnutls-c++-3.8.13-3.fc45.x86_64.rpm",
-            "rpm": "gnutls-c++\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
-            "sha256": "9c472f97d87903dacdce0b1fbccb9267e1fa2ff455685ef541d0f0238175be4b"
+            "file": "gnutls-c++-3.8.14-1.fc45.x86_64.rpm",
+            "rpm": "gnutls-c++\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
+            "sha256": "d992064e06c63eca1d8ecb77f75d6e4ea7e72d054d14730a78b624ee564a8335"
           },
           {
-            "file": "gnutls-dane-3.8.13-3.fc45.x86_64.rpm",
-            "rpm": "gnutls-dane\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
-            "sha256": "16e3cbb229bea331e7ad4c517c054c4056fbd69ef1d70f349c316d8d8dabc4e5"
+            "file": "gnutls-dane-3.8.14-1.fc45.x86_64.rpm",
+            "rpm": "gnutls-dane\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
+            "sha256": "fccda8b809182c7aa6d7f004426b5f0b0b395e11900cc109ae8b7788a3f1d0d5"
           },
           {
-            "file": "gnutls-devel-3.8.13-3.fc45.x86_64.rpm",
-            "rpm": "gnutls-devel\t0\t3.8.13\t3.fc45\tx86_64\tgnutls-3.8.13-3.fc45.src.rpm",
-            "sha256": "24dc17f6d382131fcecbc0be6947d57199d8ad16a82b76f90b3d410a74392bdb"
+            "file": "gnutls-devel-3.8.14-1.fc45.x86_64.rpm",
+            "rpm": "gnutls-devel\t0\t3.8.14\t1.fc45\tx86_64\tgnutls-3.8.14-1.fc45.src.rpm",
+            "sha256": "a1e14255841827461851dfa8e0fec83327d1a679a702fe93469544fa1441002e"
           },
           {
             "file": "gobject-introspection-1.86.0-11.fc45.x86_64.rpm",
@@ -9865,8 +9865,8 @@
           "iw\t0\t6.17\t3.fc45\tx86_64\tiw-6.17-3.fc45.src.rpm",
           "javascriptcoregtk4.1\t0\t2.54.3\t2.fc45\tx86_64\twebkitgtk-2.54.3-2.fc45.src.rpm",
           "javascriptcoregtk6.0\t0\t2.54.3\t2.fc45\tx86_64\twebkitgtk-2.54.3-2.fc45.src.rpm",
-          "kernel-tools\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-          "kernel-tools-libs\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
+          "kernel-tools\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+          "kernel-tools-libs\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
           "libICE\t0\t1.1.2\t5.fc45\tx86_64\tlibICE-1.1.2-5.fc45.src.rpm",
           "libSM\t0\t1.2.5\t5.fc45\tx86_64\tlibSM-1.2.5-5.fc45.src.rpm",
           "libXdmcp\t0\t1.1.5\t6.fc45\tx86_64\tlibXdmcp-1.1.5-6.fc45.src.rpm",
@@ -9937,7 +9937,7 @@
           "python3-ibus\t0\t1.5.35\t2.fc45\tx86_64\tibus-1.5.35-2.fc45.src.rpm",
           "python3-linux-procfs\t0\t0.7.4\t5.fc45\tnoarch\tpython-linux-procfs-0.7.4-5.fc45.src.rpm",
           "python3-pam\t0\t2.0.2\t20.fc45\tnoarch\tpython-pam-2.0.2-20.fc45.src.rpm",
-          "python3-perf\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
+          "python3-perf\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
           "python3-pyinotify\t0\t0.9.6\t6.fc45\tnoarch\tpython-pyinotify-0.9.6-6.fc45.src.rpm",
           "python3-pyudev\t0\t0.24.4\t5.fc45\tnoarch\tpython-pyudev-0.24.4-5.fc45.src.rpm",
           "rest\t0\t0.10.2\t13.fc45\tx86_64\trest-0.10.2-13.fc45.src.rpm",
@@ -10380,14 +10380,14 @@
             "sha256": "fb39ee8a9dac5c269618fa07379faca59e91319938eba1de5990856e6c4ce9f3"
           },
           {
-            "file": "kernel-tools-7.3.6-300.fc45.x86_64.rpm",
-            "rpm": "kernel-tools\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-            "sha256": "fe55a8bae44d843c73c8d60a16bd3c9599c1ce09a9d3a49b523ecda47a0b3ce3"
+            "file": "kernel-tools-7.3.7-300.fc45.x86_64.rpm",
+            "rpm": "kernel-tools\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+            "sha256": "a659d00f410b39f0e32a43aa4c00bca91aea0b85b6d68faa99a1631a351c99b5"
           },
           {
-            "file": "kernel-tools-libs-7.3.6-300.fc45.x86_64.rpm",
-            "rpm": "kernel-tools-libs\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-            "sha256": "b8df0ebae3340b1ac7676bde433488432306c55296b8987cd028740950bf93a1"
+            "file": "kernel-tools-libs-7.3.7-300.fc45.x86_64.rpm",
+            "rpm": "kernel-tools-libs\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+            "sha256": "b5ca196b8589f01680fb0affd5cfcd4ddd476adae6449aa12a869bef124e1498"
           },
           {
             "file": "libICE-1.1.2-5.fc45.x86_64.rpm",
@@ -10740,9 +10740,9 @@
             "sha256": "1115135cbef719e41e08aff95f418de530df8b82fdb97b7850e89304e9415d37"
           },
           {
-            "file": "python3-perf-7.3.6-300.fc45.x86_64.rpm",
-            "rpm": "python3-perf\t0\t7.3.6\t300.fc45\tx86_64\tkernel-7.3.6-300.fc45.src.rpm",
-            "sha256": "2c10f3248bbf874a10f371912c286392c894777d96f06415e0f9448bd5b53f71"
+            "file": "python3-perf-7.3.7-300.fc45.x86_64.rpm",
+            "rpm": "python3-perf\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+            "sha256": "395795c9d856fc74a2943a6447e3bc776782f61f1e620e53446d2dc8adfbc4aa"
           },
           {
             "file": "python3-pyinotify-0.9.6-6.fc45.noarch.rpm",
