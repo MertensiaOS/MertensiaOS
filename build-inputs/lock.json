@@ -1,10 +1,10 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:a14655ed8f116edad8927338ff6a79da11fa1da42de40d2971dd36d260d90015",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:1a4a3411b099efa8e26c5629844d8697910281112bc242b5d71a0a723dbd9214",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:9ae7bbc4ed4aea1280d45d6e24f102da362c78c906f17f42db3aae2abd4e3682",
+    "base": "quay.io/fedora/fedora-bootc@sha256:f946aab5d826387d0eeec03f2161fbeef5345493a43e86eb983b5f52c2be8a2b",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
-    "image_builder": "ghcr.io/osbuild/image-builder@sha256:35cec1658da61ad93a1b2be60822008ede18dd84574220b32eaad98b44f5554d",
+    "image_builder": "ghcr.io/osbuild/image-builder@sha256:7c3796ea5100e8916bfa1aa739b0395b972fec4f21b9ac10f5408c713500d991",
     "payload_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
       "ModemManager-glib\t0\t1.24.2\t5.fc45\tx86_64\tModemManager-1.24.2-5.fc45.src.rpm",
@@ -207,10 +207,10 @@
       "geoclue2\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
       "geoclue2-libs\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
       "geocode-glib\t0\t3.26.4\t21.fc45\tx86_64\tgeocode-glib-3.26.4-21.fc45.src.rpm",
-      "gettext\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-      "gettext-envsubst\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-      "gettext-libs\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-      "gettext-runtime\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
+      "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+      "gettext-envsubst\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+      "gettext-libs\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+      "gettext-runtime\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
       "giflib\t0\t6.1.3\t3.fc45\tx86_64\tgiflib-6.1.3-3.fc45.src.rpm",
       "gjs\t0\t1.90.2\t1.fc45\tx86_64\tgjs-1.90.2-1.fc45.src.rpm",
       "glib-networking\t0\t2.90.1\t1.fc45\tx86_64\tglib-networking-2.90.1-1.fc45.src.rpm",
@@ -676,7 +676,7 @@
       "keyutils-libs\t0\t1.6.3\t8.fc45\tx86_64\tkeyutils-1.6.3-8.fc45.src.rpm",
       "kmod\t0\t34.2\t6.fc45\tx86_64\tkmod-34.2-6.fc45.src.rpm",
       "kmod-libs\t0\t34.2\t6.fc45\tx86_64\tkmod-34.2-6.fc45.src.rpm",
-      "kmscon\t0\t10.1.2\t1.fc45\tx86_64\tkmscon-10.1.2-1.fc45.src.rpm",
+      "kmscon\t0\t10.1.3\t2.fc45\tx86_64\tkmscon-10.1.3-2.fc45.src.rpm",
       "kpartx\t0\t0.14.3\t2.fc45\tx86_64\tdevice-mapper-multipath-0.14.3-2.fc45.src.rpm",
       "krb5-libs\t0\t1.22.3\t1.fc45\tx86_64\tkrb5-1.22.3-1.fc45.src.rpm",
       "lame-libs\t0\t4.0\t1.fc45\tx86_64\tlame-4.0-1.fc45.src.rpm",
@@ -904,7 +904,7 @@
       "libtasn1\t0\t4.21.0\t2.fc45\tx86_64\tlibtasn1-4.21.0-2.fc45.src.rpm",
       "libtdb\t0\t1.4.15\t4.fc45\tx86_64\tlibtdb-1.4.15-4.fc45.src.rpm",
       "libtevent\t0\t0.17.2\t2.fc45\tx86_64\tlibtevent-0.17.2-2.fc45.src.rpm",
-      "libtextstyle\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
+      "libtextstyle\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
       "libthai\t0\t0.1.30\t3.fc45\tx86_64\tlibthai-0.1.30-3.fc45.src.rpm",
       "libtheora\t1\t1.1.1\t42.fc45\tx86_64\tlibtheora-1.1.1-42.fc45.src.rpm",
       "libtiff\t0\t4.7.2\t3.fc45\tx86_64\tlibtiff-4.7.2-3.fc45.src.rpm",
@@ -912,7 +912,7 @@
       "libtirpc\t0\t1.3.8\t0.rc1.fc45\tx86_64\tlibtirpc-1.3.8-0.rc1.fc45.src.rpm",
       "libtool-ltdl\t0\t2.5.4\t11.fc45\tx86_64\tlibtool-2.5.4-11.fc45.src.rpm",
       "libtraceevent\t0\t1.8.4\t6.fc45\tx86_64\tlibtraceevent-1.8.4-6.fc45.src.rpm",
-      "libtsm\t0\t4.8.0\t1.fc45\tx86_64\tlibtsm-4.8.0-1.fc45.src.rpm",
+      "libtsm\t0\t4.8.1\t1.fc45\tx86_64\tlibtsm-4.8.1-1.fc45.src.rpm",
       "libudfread\t0\t1.2.0\t4.fc45\tx86_64\tlibudfread-1.2.0-4.fc45.src.rpm",
       "libudisks2\t0\t2.11.2\t1.fc45\tx86_64\tudisks2-2.11.2-1.fc45.src.rpm",
       "libunistring\t0\t1.1\t12.fc45\tx86_64\tlibunistring-1.1-12.fc45.src.rpm",
@@ -1063,8 +1063,8 @@
       "pam_oo7\t0\t0.7.3\t4.fc45\tx86_64\too7-0.7.3-4.fc45.src.rpm",
       "pango\t0\t1.58.2\t1.fc45\tx86_64\tpango-1.58.2-1.fc45.src.rpm",
       "passim-libs\t0\t0.1.13\t1.fc45\tx86_64\tpassim-0.1.13-1.fc45.src.rpm",
-      "passt\t0\t0^20261002.gcba3570\t1.fc45\tx86_64\tpasst-0^20261002.gcba3570-1.fc45.src.rpm",
-      "passt-selinux\t0\t0^20261002.gcba3570\t1.fc45\tnoarch\tpasst-0^20261002.gcba3570-1.fc45.src.rpm",
+      "passt\t0\t0^20261204.ga39d958\t1.fc45\tx86_64\tpasst-0^20261204.ga39d958-1.fc45.src.rpm",
+      "passt-selinux\t0\t0^20261204.ga39d958\t1.fc45\tnoarch\tpasst-0^20261204.ga39d958-1.fc45.src.rpm",
       "pciutils-libs\t0\t3.15.0\t2.fc45\tx86_64\tpciutils-3.15.0-2.fc45.src.rpm",
       "pcre2\t0\t10.49\t1.fc45\tx86_64\tpcre2-10.49-1.fc45.src.rpm",
       "pcre2-syntax\t0\t10.49\t1.fc45\tnoarch\tpcre2-10.49-1.fc45.src.rpm",
@@ -1333,9 +1333,9 @@
           "emacs-filesystem\t1\t30.2\t3.fc45\tx86_64\temacs-filesystem-30.2-3.fc45.src.rpm",
           "fontconfig\t0\t2.18.4\t1.fc45\tx86_64\tfontconfig-2.18.4-1.fc45.src.rpm",
           "freetype\t0\t2.14.3\t3.fc45\tx86_64\tfreetype-2.14.3-3.fc45.src.rpm",
-          "gettext\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-          "gettext-common-devel\t0\t1.0\t4.fc45\tnoarch\tgettext-1.0-4.fc45.src.rpm",
-          "gettext-devel\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
+          "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+          "gettext-common-devel\t0\t1.0\t5.fc45\tnoarch\tgettext-1.0-5.fc45.src.rpm",
+          "gettext-devel\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
           "git-core\t0\t2.56.1\t1.fc45\tx86_64\tgit-2.56.1-1.fc45.src.rpm",
           "glib2-devel\t0\t2.90.1\t1.fc45\tx86_64\tglib2-2.90.1-1.fc45.src.rpm",
           "gobject-introspection\t0\t1.86.0\t11.fc45\tx86_64\tgobject-introspection-1.86.0-11.fc45.src.rpm",
@@ -1561,19 +1561,19 @@
             "sha256": "9ee315c852f962e074293d8c4c44566cee1c7ed0b37aa9bafca75439104fc8f3"
           },
           {
-            "file": "gettext-1.0-4.fc45.x86_64.rpm",
-            "rpm": "gettext\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-            "sha256": "1dee5a86418ad703ef9c731252bcedcf6622f7192c45b5a4bd299a38ed55ad0f"
+            "file": "gettext-1.0-5.fc45.x86_64.rpm",
+            "rpm": "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+            "sha256": "4f63a53c18481abf8bc210e75e8d193e386e0c156450d2068220f6af049a3453"
           },
           {
-            "file": "gettext-common-devel-1.0-4.fc45.noarch.rpm",
-            "rpm": "gettext-common-devel\t0\t1.0\t4.fc45\tnoarch\tgettext-1.0-4.fc45.src.rpm",
-            "sha256": "9598c8e383143924916404fb04dd2f5c61c159dd6a6830f53fab9620bc4430a4"
+            "file": "gettext-common-devel-1.0-5.fc45.noarch.rpm",
+            "rpm": "gettext-common-devel\t0\t1.0\t5.fc45\tnoarch\tgettext-1.0-5.fc45.src.rpm",
+            "sha256": "0be6f5dbbf6cbfc08f5ccda3111672d14de847a855ca23451f3d8b1f5a7492ef"
           },
           {
-            "file": "gettext-devel-1.0-4.fc45.x86_64.rpm",
-            "rpm": "gettext-devel\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-            "sha256": "1ea362152b312257e3cc35fe78d092e80342bcd4974d2d0a41d83f6baacd3540"
+            "file": "gettext-devel-1.0-5.fc45.x86_64.rpm",
+            "rpm": "gettext-devel\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+            "sha256": "92496618c9c667bd58610c524a3648956618521922356f6e6733ec90baa293c5"
           },
           {
             "file": "git-core-2.56.1-1.fc45.x86_64.rpm",
@@ -2814,9 +2814,9 @@
           "geoclue2\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
           "geoclue2-libs\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
           "geocode-glib\t0\t3.26.4\t21.fc45\tx86_64\tgeocode-glib-3.26.4-21.fc45.src.rpm",
-          "gettext\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-          "gettext-common-devel\t0\t1.0\t4.fc45\tnoarch\tgettext-1.0-4.fc45.src.rpm",
-          "gettext-devel\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
+          "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+          "gettext-common-devel\t0\t1.0\t5.fc45\tnoarch\tgettext-1.0-5.fc45.src.rpm",
+          "gettext-devel\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
           "gi-docgen-fonts\t0\t2026.1\t12.fc45\tnoarch\tgi-docgen-2026.1-12.fc45.src.rpm",
           "giflib\t0\t6.1.3\t3.fc45\tx86_64\tgiflib-6.1.3-3.fc45.src.rpm",
           "glfw\t1\t3.4\t8.fc45\tx86_64\tglfw-3.4-8.fc45.src.rpm",
@@ -3663,19 +3663,19 @@
             "sha256": "6b8b17edf94a68b5a09927f737ee26a4d38c7c36f86749a988fe052ac3cc01e0"
           },
           {
-            "file": "gettext-1.0-4.fc45.x86_64.rpm",
-            "rpm": "gettext\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-            "sha256": "1dee5a86418ad703ef9c731252bcedcf6622f7192c45b5a4bd299a38ed55ad0f"
+            "file": "gettext-1.0-5.fc45.x86_64.rpm",
+            "rpm": "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+            "sha256": "4f63a53c18481abf8bc210e75e8d193e386e0c156450d2068220f6af049a3453"
           },
           {
-            "file": "gettext-common-devel-1.0-4.fc45.noarch.rpm",
-            "rpm": "gettext-common-devel\t0\t1.0\t4.fc45\tnoarch\tgettext-1.0-4.fc45.src.rpm",
-            "sha256": "9598c8e383143924916404fb04dd2f5c61c159dd6a6830f53fab9620bc4430a4"
+            "file": "gettext-common-devel-1.0-5.fc45.noarch.rpm",
+            "rpm": "gettext-common-devel\t0\t1.0\t5.fc45\tnoarch\tgettext-1.0-5.fc45.src.rpm",
+            "sha256": "0be6f5dbbf6cbfc08f5ccda3111672d14de847a855ca23451f3d8b1f5a7492ef"
           },
           {
-            "file": "gettext-devel-1.0-4.fc45.x86_64.rpm",
-            "rpm": "gettext-devel\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-            "sha256": "1ea362152b312257e3cc35fe78d092e80342bcd4974d2d0a41d83f6baacd3540"
+            "file": "gettext-devel-1.0-5.fc45.x86_64.rpm",
+            "rpm": "gettext-devel\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+            "sha256": "92496618c9c667bd58610c524a3648956618521922356f6e6733ec90baa293c5"
           },
           {
             "file": "gi-docgen-fonts-2026.1-12.fc45.noarch.rpm",
@@ -9812,7 +9812,7 @@
           "gdm\t1\t51.1.1\t1.fc45\tx86_64\tgdm-51.1.1-1.fc45.src.rpm",
           "geoclue2-libs\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
           "geocode-glib\t0\t3.26.4\t21.fc45\tx86_64\tgeocode-glib-3.26.4-21.fc45.src.rpm",
-          "gettext\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
+          "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
           "gjs\t0\t1.90.2\t1.fc45\tx86_64\tgjs-1.90.2-1.fc45.src.rpm",
           "glycin-gtk4-libs\t0\t2.2.6\t1.fc45\tx86_64\tglycin-2.2.6-1.fc45.src.rpm",
           "glycin-thumbnailer\t0\t2.2.6\t1.fc45\tx86_64\tglycin-2.2.6-1.fc45.src.rpm",
@@ -10125,9 +10125,9 @@
             "sha256": "6b8b17edf94a68b5a09927f737ee26a4d38c7c36f86749a988fe052ac3cc01e0"
           },
           {
-            "file": "gettext-1.0-4.fc45.x86_64.rpm",
-            "rpm": "gettext\t0\t1.0\t4.fc45\tx86_64\tgettext-1.0-4.fc45.src.rpm",
-            "sha256": "1dee5a86418ad703ef9c731252bcedcf6622f7192c45b5a4bd299a38ed55ad0f"
+            "file": "gettext-1.0-5.fc45.x86_64.rpm",
+            "rpm": "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
+            "sha256": "4f63a53c18481abf8bc210e75e8d193e386e0c156450d2068220f6af049a3453"
           },
           {
             "file": "gjs-1.90.2-1.fc45.x86_64.rpm",
