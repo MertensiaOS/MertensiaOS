@@ -1,10 +1,10 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:f049376cc74fcba249a4134bc272e45197cc3fe2018bb71e39c78794c80b1460",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:a14655ed8f116edad8927338ff6a79da11fa1da42de40d2971dd36d260d90015",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:c759e57325a4bb7facef86bcce2800fdf4f29c51f30a5e02d435ef4197cb0744",
+    "base": "quay.io/fedora/fedora-bootc@sha256:9ae7bbc4ed4aea1280d45d6e24f102da362c78c906f17f42db3aae2abd4e3682",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
-    "image_builder": "ghcr.io/osbuild/image-builder@sha256:9dc78be72c51ab332f6cc9407246de3b7cbcc09f90ac4782a38c5a0a7ce72e60",
+    "image_builder": "ghcr.io/osbuild/image-builder@sha256:35cec1658da61ad93a1b2be60822008ede18dd84574220b32eaad98b44f5554d",
     "payload_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
       "ModemManager-glib\t0\t1.24.2\t5.fc45\tx86_64\tModemManager-1.24.2-5.fc45.src.rpm",
@@ -110,7 +110,7 @@
       "cups-filesystem\t1\t2.4.19\t4.fc45\tnoarch\tcups-2.4.19-4.fc45.src.rpm",
       "cups-libs\t1\t2.4.19\t4.fc45\tx86_64\tcups-2.4.19-4.fc45.src.rpm",
       "cups-pk-helper\t0\t0.2.7\t13.fc45\tx86_64\tcups-pk-helper-0.2.7-13.fc45.src.rpm",
-      "curl\t0\t8.21.0\t10.fc45\tx86_64\tcurl-8.21.0-10.fc45.src.rpm",
+      "curl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm",
       "cyrus-sasl-gssapi\t0\t2.1.28\t37.fc45\tx86_64\tcyrus-sasl-2.1.28-37.fc45.src.rpm",
       "cyrus-sasl-lib\t0\t2.1.28\t37.fc45\tx86_64\tcyrus-sasl-2.1.28-37.fc45.src.rpm",
       "dbus\t1\t1.16.4\t2.fc45\tx86_64\tdbus-1.16.4-2.fc45.src.rpm",
@@ -665,12 +665,12 @@
       "kbd-legacy\t0\t2.10.0\t3.fc45\tnoarch\tkbd-2.10.0-3.fc45.src.rpm",
       "kbd-misc\t0\t2.10.0\t3.fc45\tnoarch\tkbd-2.10.0-3.fc45.src.rpm",
       "kdump-utils\t0\t1.0.61\t2.fc45\tx86_64\tkdump-utils-1.0.61-2.fc45.src.rpm",
-      "kernel\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-      "kernel-core\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-      "kernel-modules\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-      "kernel-modules-core\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-      "kernel-tools\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-      "kernel-tools-libs\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+      "kernel\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+      "kernel-core\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+      "kernel-modules\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+      "kernel-modules-core\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+      "kernel-tools\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+      "kernel-tools-libs\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
       "kexec-tools\t0\t2.0.32\t4.fc45\tx86_64\tkexec-tools-2.0.32-4.fc45.src.rpm",
       "keyutils\t0\t1.6.3\t8.fc45\tx86_64\tkeyutils-1.6.3-8.fc45.src.rpm",
       "keyutils-libs\t0\t1.6.3\t8.fc45\tx86_64\tkeyutils-1.6.3-8.fc45.src.rpm",
@@ -752,7 +752,7 @@
       "libcloudproviders\t0\t0.4.1\t1.fc45\tx86_64\tlibcloudproviders-0.4.1-1.fc45.src.rpm",
       "libcom_err\t0\t1.47.4\t2.fc45\tx86_64\te2fsprogs-1.47.4-2.fc45.src.rpm",
       "libcue\t0\t2.4.4\t1.fc45\tx86_64\tlibcue-2.4.4-1.fc45.src.rpm",
-      "libcurl\t0\t8.21.0\t10.fc45\tx86_64\tcurl-8.21.0-10.fc45.src.rpm",
+      "libcurl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm",
       "libdaemon\t0\t0.14\t34.fc45\tx86_64\tlibdaemon-0.14-34.fc45.src.rpm",
       "libdatrie\t0\t0.2.14\t3.fc45\tx86_64\tlibdatrie-0.2.14-3.fc45.src.rpm",
       "libdav1d\t0\t1.5.5\t1.fc45\tx86_64\tdav1d-1.5.5-1.fc45.src.rpm",
@@ -1137,7 +1137,7 @@
       "python3-nftables\t1\t1.1.6\t4.fc45\tnoarch\tnftables-1.1.6-4.fc45.src.rpm",
       "python3-packaging\t0\t26.2\t4.fc45\tnoarch\tpython-packaging-26.2-4.fc45.src.rpm",
       "python3-pam\t0\t2.0.2\t20.fc45\tnoarch\tpython-pam-2.0.2-20.fc45.src.rpm",
-      "python3-perf\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+      "python3-perf\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
       "python3-pexpect\t0\t4.9.0\t19.fc45\tnoarch\tpython-pexpect-4.9.0-19.fc45.src.rpm",
       "python3-policycoreutils\t0\t3.11\t2.fc45\tnoarch\tpolicycoreutils-3.11-2.fc45.src.rpm",
       "python3-ptyprocess\t0\t0.7.0\t17.fc45\tnoarch\tpython-ptyprocess-0.7.0-17.fc45.src.rpm",
@@ -9865,8 +9865,8 @@
           "iw\t0\t6.17\t3.fc45\tx86_64\tiw-6.17-3.fc45.src.rpm",
           "javascriptcoregtk4.1\t0\t2.54.3\t2.fc45\tx86_64\twebkitgtk-2.54.3-2.fc45.src.rpm",
           "javascriptcoregtk6.0\t0\t2.54.3\t2.fc45\tx86_64\twebkitgtk-2.54.3-2.fc45.src.rpm",
-          "kernel-tools\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-          "kernel-tools-libs\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+          "kernel-tools\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+          "kernel-tools-libs\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
           "libICE\t0\t1.1.2\t5.fc45\tx86_64\tlibICE-1.1.2-5.fc45.src.rpm",
           "libSM\t0\t1.2.5\t5.fc45\tx86_64\tlibSM-1.2.5-5.fc45.src.rpm",
           "libXdmcp\t0\t1.1.5\t6.fc45\tx86_64\tlibXdmcp-1.1.5-6.fc45.src.rpm",
@@ -9937,7 +9937,7 @@
           "python3-ibus\t0\t1.5.35\t2.fc45\tx86_64\tibus-1.5.35-2.fc45.src.rpm",
           "python3-linux-procfs\t0\t0.7.4\t5.fc45\tnoarch\tpython-linux-procfs-0.7.4-5.fc45.src.rpm",
           "python3-pam\t0\t2.0.2\t20.fc45\tnoarch\tpython-pam-2.0.2-20.fc45.src.rpm",
-          "python3-perf\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
+          "python3-perf\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
           "python3-pyinotify\t0\t0.9.6\t6.fc45\tnoarch\tpython-pyinotify-0.9.6-6.fc45.src.rpm",
           "python3-pyudev\t0\t0.24.4\t5.fc45\tnoarch\tpython-pyudev-0.24.4-5.fc45.src.rpm",
           "rest\t0\t0.10.2\t13.fc45\tx86_64\trest-0.10.2-13.fc45.src.rpm",
@@ -10380,14 +10380,14 @@
             "sha256": "fb39ee8a9dac5c269618fa07379faca59e91319938eba1de5990856e6c4ce9f3"
           },
           {
-            "file": "kernel-tools-7.3.7-300.fc45.x86_64.rpm",
-            "rpm": "kernel-tools\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-            "sha256": "a659d00f410b39f0e32a43aa4c00bca91aea0b85b6d68faa99a1631a351c99b5"
+            "file": "kernel-tools-7.3.8-300.fc45.x86_64.rpm",
+            "rpm": "kernel-tools\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+            "sha256": "6670e9f8d99d35f8fe1e1bbea8dd13a4c538015abde261dff64fe3694b4032c3"
           },
           {
-            "file": "kernel-tools-libs-7.3.7-300.fc45.x86_64.rpm",
-            "rpm": "kernel-tools-libs\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-            "sha256": "b5ca196b8589f01680fb0affd5cfcd4ddd476adae6449aa12a869bef124e1498"
+            "file": "kernel-tools-libs-7.3.8-300.fc45.x86_64.rpm",
+            "rpm": "kernel-tools-libs\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+            "sha256": "734f951cbef207cfc818eff8b872600262be47578e75963d48f13197dace7236"
           },
           {
             "file": "libICE-1.1.2-5.fc45.x86_64.rpm",
@@ -10740,9 +10740,9 @@
             "sha256": "1115135cbef719e41e08aff95f418de530df8b82fdb97b7850e89304e9415d37"
           },
           {
-            "file": "python3-perf-7.3.7-300.fc45.x86_64.rpm",
-            "rpm": "python3-perf\t0\t7.3.7\t300.fc45\tx86_64\tkernel-7.3.7-300.fc45.src.rpm",
-            "sha256": "395795c9d856fc74a2943a6447e3bc776782f61f1e620e53446d2dc8adfbc4aa"
+            "file": "python3-perf-7.3.8-300.fc45.x86_64.rpm",
+            "rpm": "python3-perf\t0\t7.3.8\t300.fc45\tx86_64\tkernel-7.3.8-300.fc45.src.rpm",
+            "sha256": "62200247dfa649f6aa7b7cecd7bc52ecda2e4e5f7b8766ea0e50fd48d24a528e"
           },
           {
             "file": "python3-pyinotify-0.9.6-6.fc45.noarch.rpm",

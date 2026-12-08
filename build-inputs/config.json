@@ -1,5 +1,5 @@
 {
   "fedora": 45,
   "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
-  "image_builder": "ghcr.io/osbuild/image-builder@sha256:9dc78be72c51ab332f6cc9407246de3b7cbcc09f90ac4782a38c5a0a7ce72e60"
+  "image_builder": "ghcr.io/osbuild/image-builder@sha256:35cec1658da61ad93a1b2be60822008ede18dd84574220b32eaad98b44f5554d"
 }
