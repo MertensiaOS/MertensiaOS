@@ -1,10 +1,10 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:325287b530a13248d0fdccbd3a8b843401e8d2275f3ac5f9d488654cd4aa2a36",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:1bbf77f9d2cfdcf087985f8990c6ce2dab615cc65d228d0a122deed900049b08",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:366d8849ebee2e848429bbc7f8550130d9f4c963dc63bc8c426ebde324eb2bbf",
+    "base": "quay.io/fedora/fedora-bootc@sha256:6041e4178b12d5392df1365e68254768414c59c0ec0e6b48ecb8368d0ee05ed6",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
-    "image_builder": "ghcr.io/osbuild/image-builder@sha256:7c3796ea5100e8916bfa1aa739b0395b972fec4f21b9ac10f5408c713500d991",
+    "image_builder": "ghcr.io/osbuild/image-builder@sha256:8f64487df60471e7e3d13393f054a0809efdc61ac34700f8e1e033622bc81673",
     "payload_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
       "ModemManager-glib\t0\t1.24.2\t5.fc45\tx86_64\tModemManager-1.24.2-5.fc45.src.rpm",
@@ -110,7 +110,7 @@
       "cups-filesystem\t1\t2.4.20\t1.fc45\tnoarch\tcups-2.4.20-1.fc45.src.rpm",
       "cups-libs\t1\t2.4.20\t1.fc45\tx86_64\tcups-2.4.20-1.fc45.src.rpm",
       "cups-pk-helper\t0\t0.2.7\t14.fc45\tx86_64\tcups-pk-helper-0.2.7-14.fc45.src.rpm",
-      "curl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm",
+      "curl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
       "cyrus-sasl-gssapi\t0\t2.1.28\t37.fc45\tx86_64\tcyrus-sasl-2.1.28-37.fc45.src.rpm",
       "cyrus-sasl-lib\t0\t2.1.28\t37.fc45\tx86_64\tcyrus-sasl-2.1.28-37.fc45.src.rpm",
       "dbus\t1\t1.16.4\t2.fc45\tx86_64\tdbus-1.16.4-2.fc45.src.rpm",
@@ -203,7 +203,7 @@
       "gdbm\t1\t1.23\t12.fc45\tx86_64\tgdbm-1.23-12.fc45.src.rpm",
       "gdbm-libs\t1\t1.23\t12.fc45\tx86_64\tgdbm-1.23-12.fc45.src.rpm",
       "gdk-pixbuf2\t0\t2.44.8\t3.fc45\tx86_64\tgdk-pixbuf2-2.44.8-3.fc45.src.rpm",
-      "gdm\t1\t51.1.1\t1.fc45\tx86_64\tgdm-51.1.1-1.fc45.src.rpm",
+      "gdm\t1\t51.2\t1.fc45\tx86_64\tgdm-51.2-1.fc45.src.rpm",
       "geoclue2\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
       "geoclue2-libs\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
       "geocode-glib\t0\t3.26.4\t21.fc45\tx86_64\tgeocode-glib-3.26.4-21.fc45.src.rpm",
@@ -573,7 +573,7 @@
       "gpgmepp\t1\t2.0.0\t2.fc45\tx86_64\tgpgmepp-2.0.0-2.fc45.src.rpm",
       "graphene\t0\t1.10.8\t6.fc45\tx86_64\tgraphene-1.10.8-6.fc45.src.rpm",
       "graphite2\t0\t1.3.14\t22.fc45\tx86_64\tgraphite2-1.3.14-22.fc45.src.rpm",
-      "greenboot\t0\t0.16.6\t0.fc45\tx86_64\tgreenboot-rs-0.16.6-0.fc45.src.rpm",
+      "greenboot\t0\t0.16.7\t0.fc45\tx86_64\tgreenboot-rs-0.16.7-0.fc45.src.rpm",
       "grep\t0\t3.12\t4.fc45\tx86_64\tgrep-3.12-4.fc45.src.rpm",
       "groff-base\t0\t1.24.1\t2.fc45\tx86_64\tgroff-1.24.1-2.fc45.src.rpm",
       "grub2-common\t1\t2.12\t83.fc45\tnoarch\tgrub2-2.12-83.fc45.src.rpm",
@@ -716,9 +716,9 @@
       "libatasmart\t0\t0.19\t33.fc45\tx86_64\tlibatasmart-0.19-33.fc45.src.rpm",
       "libatomic\t0\t16.2.1\t3.fc45\tx86_64\tgcc-16.2.1-3.fc45.src.rpm",
       "libattr\t0\t2.6.0\t2.fc45\tx86_64\tattr-2.6.0-2.fc45.src.rpm",
-      "libavcodec-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
+      "libavcodec-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
       "libavif\t0\t1.3.0\t7.fc45\tx86_64\tlibavif-1.3.0-7.fc45.src.rpm",
-      "libavutil-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
+      "libavutil-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
       "libbabeltrace2\t0\t2.1.2\t10.fc45\tx86_64\tbabeltrace2-2.1.2-10.fc45.src.rpm",
       "libblkid\t0\t2.42.4\t1.fc45\tx86_64\tutil-linux-2.42.4-1.fc45.src.rpm",
       "libblockdev\t0\t3.6.0\t1.fc45\tx86_64\tlibblockdev-3.6.0-1.fc45.src.rpm",
@@ -752,7 +752,7 @@
       "libcloudproviders\t0\t0.4.1\t1.fc45\tx86_64\tlibcloudproviders-0.4.1-1.fc45.src.rpm",
       "libcom_err\t0\t1.47.4\t2.fc45\tx86_64\te2fsprogs-1.47.4-2.fc45.src.rpm",
       "libcue\t0\t2.4.4\t1.fc45\tx86_64\tlibcue-2.4.4-1.fc45.src.rpm",
-      "libcurl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm",
+      "libcurl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
       "libdaemon\t0\t0.14\t34.fc45\tx86_64\tlibdaemon-0.14-34.fc45.src.rpm",
       "libdatrie\t0\t0.2.14\t3.fc45\tx86_64\tlibdatrie-0.2.14-3.fc45.src.rpm",
       "libdav1d\t0\t1.5.5\t1.fc45\tx86_64\tdav1d-1.5.5-1.fc45.src.rpm",
@@ -899,7 +899,7 @@
       "libsss_sudo\t0\t2.13.2\t2.fc45\tx86_64\tsssd-2.13.2-2.fc45.src.rpm",
       "libstdc++\t0\t16.2.1\t3.fc45\tx86_64\tgcc-16.2.1-3.fc45.src.rpm",
       "libstemmer\t0\t3.2.1\t1.fc45\tx86_64\tsnowball-3.2.1-1.fc45.src.rpm",
-      "libswresample-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
+      "libswresample-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
       "libtalloc\t0\t2.5.0\t2.fc45\tx86_64\tlibtalloc-2.5.0-2.fc45.src.rpm",
       "libtasn1\t0\t4.21.0\t2.fc45\tx86_64\tlibtasn1-4.21.0-2.fc45.src.rpm",
       "libtdb\t0\t1.4.15\t4.fc45\tx86_64\tlibtdb-1.4.15-4.fc45.src.rpm",
@@ -996,8 +996,8 @@
       "msgraph\t0\t0.3.5\t1.fc45\tx86_64\tmsgraph-0.3.5-1.fc45.src.rpm",
       "mt7xxx-firmware\t0\t20261124\t1.fc45\tnoarch\tlinux-firmware-20261124-1.fc45.src.rpm",
       "mtdev\t0\t1.1.6\t13.fc45\tx86_64\tmtdev-1.1.6-13.fc45.src.rpm",
-      "mutter\t0\t51.1\t1.fc45\tx86_64\tmutter-51.1-1.fc45.src.rpm",
-      "mutter-common\t0\t51.1\t1.fc45\tnoarch\tmutter-51.1-1.fc45.src.rpm",
+      "mutter\t0\t51.2\t1.fc45\tx86_64\tmutter-51.2-1.fc45.src.rpm",
+      "mutter-common\t0\t51.2\t1.fc45\tnoarch\tmutter-51.2-1.fc45.src.rpm",
       "nano\t0\t9.2\t1.fc45\tx86_64\tnano-9.2-1.fc45.src.rpm",
       "nano-default-editor\t0\t9.2\t1.fc45\tnoarch\tnano-9.2-1.fc45.src.rpm",
       "nautilus\t0\t51.1\t2.fc45\tx86_64\tnautilus-51.1-2.fc45.src.rpm",
@@ -2726,9 +2726,26 @@
         "removed": []
       },
       "fedora-update": {
-        "added": [],
-        "packages": [],
-        "removed": []
+        "added": [
+          "curl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
+          "libcurl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm"
+        ],
+        "packages": [
+          {
+            "file": "curl-8.21.0-13.fc45.x86_64.rpm",
+            "rpm": "curl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
+            "sha256": "4583d16fc61b629ac10a2686088c43c91b3c30fad0ac3f4252611bd8092c4498"
+          },
+          {
+            "file": "libcurl-8.21.0-13.fc45.x86_64.rpm",
+            "rpm": "libcurl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
+            "sha256": "ba1407ead7a4b62edc13fbf7408ba7e203957559cb90b88eedb5d9b377ad580d"
+          }
+        ],
+        "removed": [
+          "curl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm",
+          "libcurl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm"
+        ]
       },
       "gnome-control-center-builddep": {
         "added": [
@@ -2932,8 +2949,8 @@
           "libaribcaption\t0\t1.1.1\t5.fc45\tx86_64\tlibaribcaption-1.1.1-5.fc45.src.rpm",
           "libasyncns\t0\t0.8\t35.fc45\tx86_64\tlibasyncns-0.8-35.fc45.src.rpm",
           "libatomic\t0\t16.2.1\t3.fc45\tx86_64\tgcc-16.2.1-3.fc45.src.rpm",
-          "libavcodec-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-          "libavutil-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
+          "libavcodec-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+          "libavutil-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
           "libblkid-devel\t0\t2.42.4\t1.fc45\tx86_64\tutil-linux-2.42.4-1.fc45.src.rpm",
           "libcamera\t0\t0.7.2\t6.fc45\tx86_64\tlibcamera-0.7.2-6.fc45.src.rpm",
           "libcamera-ipa\t0\t0.7.2\t6.fc45\tx86_64\tlibcamera-0.7.2-6.fc45.src.rpm",
@@ -3017,7 +3034,7 @@
           "libsndfile\t0\t1.2.2\t12.fc45\tx86_64\tlibsndfile-1.2.2-12.fc45.src.rpm",
           "libsoup3-devel\t0\t3.8.1\t1.fc45\tx86_64\tlibsoup3-3.8.1-1.fc45.src.rpm",
           "libstemmer\t0\t3.2.1\t1.fc45\tx86_64\tsnowball-3.2.1-1.fc45.src.rpm",
-          "libswresample-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
+          "libswresample-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
           "libtasn1-devel\t0\t4.21.0\t2.fc45\tx86_64\tlibtasn1-4.21.0-2.fc45.src.rpm",
           "libtasn1-tools\t0\t4.21.0\t2.fc45\tx86_64\tlibtasn1-4.21.0-2.fc45.src.rpm",
           "libthai\t0\t0.1.30\t3.fc45\tx86_64\tlibthai-0.1.30-3.fc45.src.rpm",
@@ -4253,14 +4270,14 @@
             "sha256": "64d2ee40ee5adebde915d36e9d4a17f1ddb93a638e52b38ff060235191fd3155"
           },
           {
-            "file": "libavcodec-free-9.0.2-4.fc45.x86_64.rpm",
-            "rpm": "libavcodec-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-            "sha256": "e435824c9aaa1402eb089140161c8d7cb018b6b8e9cca20c99cf38256dc06666"
+            "file": "libavcodec-free-9.0.3-1.fc45.x86_64.rpm",
+            "rpm": "libavcodec-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+            "sha256": "b6f02e8bcc06612407ff2981b54a641391da72da6e54076cf4df399b8a437bd7"
           },
           {
-            "file": "libavutil-free-9.0.2-4.fc45.x86_64.rpm",
-            "rpm": "libavutil-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-            "sha256": "2b7fe04e6e87662ffc631e2a120a1c9c1824f429fb02cbbcddd56b54ca0f1d5d"
+            "file": "libavutil-free-9.0.3-1.fc45.x86_64.rpm",
+            "rpm": "libavutil-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+            "sha256": "5bdc85874b758b72a4bb7ed758c59e55b387e992a251b3c41df81fa84dbe8450"
           },
           {
             "file": "libblkid-devel-2.42.4-1.fc45.x86_64.rpm",
@@ -4678,9 +4695,9 @@
             "sha256": "6ec2b02a3a11c352e27102b1d89cc7fa7b818b8f056a756d1366fe877437076c"
           },
           {
-            "file": "libswresample-free-9.0.2-4.fc45.x86_64.rpm",
-            "rpm": "libswresample-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-            "sha256": "a528a212baecf48abc84b427b3dfa975a4e8faafdbb4df5ace10b541eeaa3fa2"
+            "file": "libswresample-free-9.0.3-1.fc45.x86_64.rpm",
+            "rpm": "libswresample-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+            "sha256": "a147f185e7b5763a685f5863f1fb3bacf0b9e56167ec69f2c000a7fe61e45cc1"
           },
           {
             "file": "libtasn1-devel-4.21.0-2.fc45.x86_64.rpm",
@@ -6806,7 +6823,7 @@
           "gpgmepp\t1\t2.0.0\t2.fc45\tx86_64\tgpgmepp-2.0.0-2.fc45.src.rpm",
           "graphene\t0\t1.10.8\t6.fc45\tx86_64\tgraphene-1.10.8-6.fc45.src.rpm",
           "graphite2\t0\t1.3.14\t22.fc45\tx86_64\tgraphite2-1.3.14-22.fc45.src.rpm",
-          "greenboot\t0\t0.16.6\t0.fc45\tx86_64\tgreenboot-rs-0.16.6-0.fc45.src.rpm",
+          "greenboot\t0\t0.16.7\t0.fc45\tx86_64\tgreenboot-rs-0.16.7-0.fc45.src.rpm",
           "gsm\t0\t1.0.24\t3.fc45\tx86_64\tgsm-1.0.24-3.fc45.src.rpm",
           "gssdp\t0\t1.6.6\t3.fc45\tx86_64\tgssdp-1.6.6-3.fc45.src.rpm",
           "gstreamer1\t0\t1.28.9\t1.fc45\tx86_64\tgstreamer1-1.28.9-1.fc45.src.rpm",
@@ -6851,8 +6868,8 @@
           "libaom\t0\t3.15.3\t1.fc45\tx86_64\taom-3.15.3-1.fc45.src.rpm",
           "libaribcaption\t0\t1.1.1\t5.fc45\tx86_64\tlibaribcaption-1.1.1-5.fc45.src.rpm",
           "libasyncns\t0\t0.8\t35.fc45\tx86_64\tlibasyncns-0.8-35.fc45.src.rpm",
-          "libavcodec-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-          "libavutil-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
+          "libavcodec-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+          "libavutil-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
           "libcamera\t0\t0.7.2\t6.fc45\tx86_64\tlibcamera-0.7.2-6.fc45.src.rpm",
           "libcamera-ipa\t0\t0.7.2\t6.fc45\tx86_64\tlibcamera-0.7.2-6.fc45.src.rpm",
           "libcanberra\t0\t0.30\t52.fc45\tx86_64\tlibcanberra-0.30-52.fc45.src.rpm",
@@ -6898,7 +6915,7 @@
           "libsbc\t0\t2.2\t1.fc45\tx86_64\tsbc-2.2-1.fc45.src.rpm",
           "libsndfile\t0\t1.2.2\t12.fc45\tx86_64\tlibsndfile-1.2.2-12.fc45.src.rpm",
           "libstemmer\t0\t3.2.1\t1.fc45\tx86_64\tsnowball-3.2.1-1.fc45.src.rpm",
-          "libswresample-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
+          "libswresample-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
           "libthai\t0\t0.1.30\t3.fc45\tx86_64\tlibthai-0.1.30-3.fc45.src.rpm",
           "libtheora\t1\t1.1.1\t42.fc45\tx86_64\tlibtheora-1.1.1-42.fc45.src.rpm",
           "libtiff\t0\t4.7.2\t3.fc45\tx86_64\tlibtiff-4.7.2-3.fc45.src.rpm",
@@ -8791,9 +8808,9 @@
             "sha256": "08cd675bdea4dab2021ee29f8d5a25407b5a94cec78cfa98d889c1b43a32ae6f"
           },
           {
-            "file": "greenboot-0.16.6-0.fc45.x86_64.rpm",
-            "rpm": "greenboot\t0\t0.16.6\t0.fc45\tx86_64\tgreenboot-rs-0.16.6-0.fc45.src.rpm",
-            "sha256": "3e69a9a38b1c60bccd3e6b2293959a1931208b63cc750479750187c5eef6009c"
+            "file": "greenboot-0.16.7-0.fc45.x86_64.rpm",
+            "rpm": "greenboot\t0\t0.16.7\t0.fc45\tx86_64\tgreenboot-rs-0.16.7-0.fc45.src.rpm",
+            "sha256": "bb53a39590bb66ae9bd1f701768918a952746fd30c6f0f9629688aecee7dbcf4"
           },
           {
             "file": "gsm-1.0.24-3.fc45.x86_64.rpm",
@@ -9016,14 +9033,14 @@
             "sha256": "ddeefaa996911009b096d47bef29fff44d8b066d5d3fe289032b82251648e870"
           },
           {
-            "file": "libavcodec-free-9.0.2-4.fc45.x86_64.rpm",
-            "rpm": "libavcodec-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-            "sha256": "e435824c9aaa1402eb089140161c8d7cb018b6b8e9cca20c99cf38256dc06666"
+            "file": "libavcodec-free-9.0.3-1.fc45.x86_64.rpm",
+            "rpm": "libavcodec-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+            "sha256": "b6f02e8bcc06612407ff2981b54a641391da72da6e54076cf4df399b8a437bd7"
           },
           {
-            "file": "libavutil-free-9.0.2-4.fc45.x86_64.rpm",
-            "rpm": "libavutil-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-            "sha256": "2b7fe04e6e87662ffc631e2a120a1c9c1824f429fb02cbbcddd56b54ca0f1d5d"
+            "file": "libavutil-free-9.0.3-1.fc45.x86_64.rpm",
+            "rpm": "libavutil-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+            "sha256": "5bdc85874b758b72a4bb7ed758c59e55b387e992a251b3c41df81fa84dbe8450"
           },
           {
             "file": "libcamera-0.7.2-6.fc45.x86_64.rpm",
@@ -9251,9 +9268,9 @@
             "sha256": "6ec2b02a3a11c352e27102b1d89cc7fa7b818b8f056a756d1366fe877437076c"
           },
           {
-            "file": "libswresample-free-9.0.2-4.fc45.x86_64.rpm",
-            "rpm": "libswresample-free\t0\t9.0.2\t4.fc45\tx86_64\tffmpeg-9.0.2-4.fc45.src.rpm",
-            "sha256": "a528a212baecf48abc84b427b3dfa975a4e8faafdbb4df5ace10b541eeaa3fa2"
+            "file": "libswresample-free-9.0.3-1.fc45.x86_64.rpm",
+            "rpm": "libswresample-free\t0\t9.0.3\t1.fc45\tx86_64\tffmpeg-9.0.3-1.fc45.src.rpm",
+            "sha256": "a147f185e7b5763a685f5863f1fb3bacf0b9e56167ec69f2c000a7fe61e45cc1"
           },
           {
             "file": "libthai-0.1.30-3.fc45.x86_64.rpm",
@@ -9809,7 +9826,7 @@
           "freerdp-libs\t2\t3.34.2\t1.fc45\tx86_64\tfreerdp-3.34.2-1.fc45.src.rpm",
           "gcr\t0\t4.4.1\t1.fc45\tx86_64\tgcr-4.4.1-1.fc45.src.rpm",
           "gcr-libs\t0\t4.4.1\t1.fc45\tx86_64\tgcr-4.4.1-1.fc45.src.rpm",
-          "gdm\t1\t51.1.1\t1.fc45\tx86_64\tgdm-51.1.1-1.fc45.src.rpm",
+          "gdm\t1\t51.2\t1.fc45\tx86_64\tgdm-51.2-1.fc45.src.rpm",
           "geoclue2-libs\t0\t2.8.2\t2.fc45\tx86_64\tgeoclue2-2.8.2-2.fc45.src.rpm",
           "geocode-glib\t0\t3.26.4\t21.fc45\tx86_64\tgeocode-glib-3.26.4-21.fc45.src.rpm",
           "gettext\t0\t1.0\t5.fc45\tx86_64\tgettext-1.0-5.fc45.src.rpm",
@@ -9923,8 +9940,8 @@
           "mozjs140\t0\t140.17.0\t3.fc45\tx86_64\tmozjs140-140.17.0-3.fc45.src.rpm",
           "msgraph\t0\t0.3.5\t1.fc45\tx86_64\tmsgraph-0.3.5-1.fc45.src.rpm",
           "mtdev\t0\t1.1.6\t13.fc45\tx86_64\tmtdev-1.1.6-13.fc45.src.rpm",
-          "mutter\t0\t51.1\t1.fc45\tx86_64\tmutter-51.1-1.fc45.src.rpm",
-          "mutter-common\t0\t51.1\t1.fc45\tnoarch\tmutter-51.1-1.fc45.src.rpm",
+          "mutter\t0\t51.2\t1.fc45\tx86_64\tmutter-51.2-1.fc45.src.rpm",
+          "mutter-common\t0\t51.2\t1.fc45\tnoarch\tmutter-51.2-1.fc45.src.rpm",
           "nautilus\t0\t51.1\t2.fc45\tx86_64\tnautilus-51.1-2.fc45.src.rpm",
           "nautilus-extensions\t0\t51.1\t2.fc45\tx86_64\tnautilus-51.1-2.fc45.src.rpm",
           "openal-soft\t0\t1.24.2\t10.fc45\tx86_64\topenal-soft-1.24.2-10.fc45.src.rpm",
@@ -10110,9 +10127,9 @@
             "sha256": "52f9212b8e75d49ede4e8c1cd7c7e51b50f3e2d095071dc900cd5f3f384e1ce9"
           },
           {
-            "file": "gdm-51.1.1-1.fc45.x86_64.rpm",
-            "rpm": "gdm\t1\t51.1.1\t1.fc45\tx86_64\tgdm-51.1.1-1.fc45.src.rpm",
-            "sha256": "a5607843c4b2066dc24e58a65eed5f2ae3778b0ce62bb7dae8eb4224b61034aa"
+            "file": "gdm-51.2-1.fc45.x86_64.rpm",
+            "rpm": "gdm\t1\t51.2\t1.fc45\tx86_64\tgdm-51.2-1.fc45.src.rpm",
+            "sha256": "d00f7931d569ecadbac04569492a60a4ac4b3c07279ca8c359b4a5d48c7234dd"
           },
           {
             "file": "geoclue2-libs-2.8.2-2.fc45.x86_64.rpm",
@@ -10670,14 +10687,14 @@
             "sha256": "af8867c2ca0595faf0e4be7ca61b3177af37f2de389cf73e8f425d3429c26095"
           },
           {
-            "file": "mutter-51.1-1.fc45.x86_64.rpm",
-            "rpm": "mutter\t0\t51.1\t1.fc45\tx86_64\tmutter-51.1-1.fc45.src.rpm",
-            "sha256": "06188a48a021ff63d727d464ab8f8ab589e424e31dbcd5f094b8c13647599ef7"
+            "file": "mutter-51.2-1.fc45.x86_64.rpm",
+            "rpm": "mutter\t0\t51.2\t1.fc45\tx86_64\tmutter-51.2-1.fc45.src.rpm",
+            "sha256": "51ad738e97263123fc8eb1abd741c04d4f93b43404575c1b5a339ccbe7ff0052"
           },
           {
-            "file": "mutter-common-51.1-1.fc45.noarch.rpm",
-            "rpm": "mutter-common\t0\t51.1\t1.fc45\tnoarch\tmutter-51.1-1.fc45.src.rpm",
-            "sha256": "62aab8fcd8f575b921276d8eee036b07326a3c4d5e772a913255ca0e59c7c483"
+            "file": "mutter-common-51.2-1.fc45.noarch.rpm",
+            "rpm": "mutter-common\t0\t51.2\t1.fc45\tnoarch\tmutter-51.2-1.fc45.src.rpm",
+            "sha256": "75140ff774654012cd7e253dd412cc9088d2f53e32fbb6b93c8c5ceca5edd39a"
           },
           {
             "file": "nautilus-51.1-2.fc45.x86_64.rpm",
@@ -10941,9 +10958,9 @@
           "go-filesystem\t0\t3.8.0\t3.fc45\tx86_64\tgo-rpm-macros-3.8.0-3.fc45.src.rpm",
           "go-md2man\t0\t2.0.7\t2.fc45\tx86_64\tgo-md2man-2.0.7-2.fc45.src.rpm",
           "go-rpm-macros\t0\t3.8.0\t3.fc45\tx86_64\tgo-rpm-macros-3.8.0-3.fc45.src.rpm",
-          "golang\t0\t1.27.4\t2.fc45\tx86_64\tgolang-1.27.4-2.fc45.src.rpm",
-          "golang-bin\t0\t1.27.4\t2.fc45\tx86_64\tgolang-1.27.4-2.fc45.src.rpm",
-          "golang-src\t0\t1.27.4\t2.fc45\tnoarch\tgolang-1.27.4-2.fc45.src.rpm",
+          "golang\t0\t1.27.5\t2.fc45\tx86_64\tgolang-1.27.5-2.fc45.src.rpm",
+          "golang-bin\t0\t1.27.5\t2.fc45\tx86_64\tgolang-1.27.5-2.fc45.src.rpm",
+          "golang-src\t0\t1.27.5\t2.fc45\tnoarch\tgolang-1.27.5-2.fc45.src.rpm",
           "golist\t0\t0.11.0\t2.fc45\tx86_64\tgolist-0.11.0-2.fc45.src.rpm",
           "gpgme-devel\t0\t2.3.1\t1.fc45\tx86_64\tgpgme-2.3.1-1.fc45.src.rpm",
           "kernel-headers\t0\t7.3.3\t300.fc45\tx86_64\tkernel-headers-7.3.3-300.fc45.src.rpm",
@@ -11036,19 +11053,19 @@
             "sha256": "bce10187e81e31656980e62465a4cc6e4d31c4ca9a7640ac86d370d7df28e49d"
           },
           {
-            "file": "golang-1.27.4-2.fc45.x86_64.rpm",
-            "rpm": "golang\t0\t1.27.4\t2.fc45\tx86_64\tgolang-1.27.4-2.fc45.src.rpm",
-            "sha256": "7818d61212b5d4975e41de6470a76d62a79d0bcc3bbd960bf939df6d0f422e10"
+            "file": "golang-1.27.5-2.fc45.x86_64.rpm",
+            "rpm": "golang\t0\t1.27.5\t2.fc45\tx86_64\tgolang-1.27.5-2.fc45.src.rpm",
+            "sha256": "e769090baea5c3e2e1eeec07ee38e10008c156778075b0d90ef555917d48daf0"
           },
           {
-            "file": "golang-bin-1.27.4-2.fc45.x86_64.rpm",
-            "rpm": "golang-bin\t0\t1.27.4\t2.fc45\tx86_64\tgolang-1.27.4-2.fc45.src.rpm",
-            "sha256": "aabab6cebc01e5830af7b41abbe6aa860d1b19add676f6da0e6116f687392622"
+            "file": "golang-bin-1.27.5-2.fc45.x86_64.rpm",
+            "rpm": "golang-bin\t0\t1.27.5\t2.fc45\tx86_64\tgolang-1.27.5-2.fc45.src.rpm",
+            "sha256": "5590b3aeda4d51debe8ef59b7970297e6a401682ef631e9e63754d0827c88dc9"
           },
           {
-            "file": "golang-src-1.27.4-2.fc45.noarch.rpm",
-            "rpm": "golang-src\t0\t1.27.4\t2.fc45\tnoarch\tgolang-1.27.4-2.fc45.src.rpm",
-            "sha256": "006f379434db96daba41d8dea7e8504003433679e7e36de3047b9234c4d81363"
+            "file": "golang-src-1.27.5-2.fc45.noarch.rpm",
+            "rpm": "golang-src\t0\t1.27.5\t2.fc45\tnoarch\tgolang-1.27.5-2.fc45.src.rpm",
+            "sha256": "1453cc2ef8264867b10e0f8aa9bcff7655c2c7a681efc354a60ada28ee0cf754"
           },
           {
             "file": "golist-0.11.0-2.fc45.x86_64.rpm",
