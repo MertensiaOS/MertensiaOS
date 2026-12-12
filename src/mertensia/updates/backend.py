@@ -60,7 +60,7 @@ def recovery_pending():
 
 
 def bootc_status():
-    data = json.loads(command(["bootc", "status", "--json", "--format-version=1"]))
+    data = json.loads(command(["bootc", "status", "--json", "--format-version=1"], timeout=60))
     status = data["status"]
     if not isinstance(status, dict) or not isinstance(status.get("booted"), dict):
         raise UpdateError("No booted bootc deployment")
