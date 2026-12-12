@@ -14,6 +14,23 @@ class InstallerFailureTests(unittest.TestCase):
         except (ImportError, ValueError) as error:
             raise unittest.SkipTest(f"GTK/Adwaita unavailable: {error}")
 
+    def test_deployment_shows_elapsed_time_until_the_next_phase(self):
+        window = SimpleNamespace(progress=mock.Mock(), progress_label=mock.Mock(), deployment_timer=None)
+        window._deployment_tick = self.ui.InstallerWindow._deployment_tick.__get__(window)
+        event = self.ui.InstallerWindow._event
+        with mock.patch.object(self.ui.time, "monotonic", side_effect=[10, 10, 135]), \
+             mock.patch.object(self.ui.GLib, "timeout_add_seconds", return_value=42) as timer, \
+             mock.patch.object(self.ui.GLib, "source_remove") as remove:
+            event(window, {"event": "phase", "id": "install", "progress": 0.30})
+            window.progress.set_fraction.assert_not_called()
+            timer.assert_called_once_with(1, window._deployment_tick, 10)
+            window._deployment_tick(10)
+            window.progress.set_text.assert_called_with("Time elapsed: 2:05")
+            event(window, {"event": "phase", "id": "verify", "progress": 0.86})
+            remove.assert_called_once_with(42)
+            self.assertIsNone(window.deployment_timer)
+            window.progress.set_fraction.assert_called_once_with(0.86)
+
     def test_install_uses_the_confirmation_snapshot_even_if_selection_changes(self):
         disk = {"path": "/dev/test", "stable_path": "/dev/test", "model": "Original",
                 "serial": "", "size": 40 * 1024**3, "disk_sequence": 1}
