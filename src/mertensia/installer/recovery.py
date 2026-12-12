@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import secrets
 import shlex
 import shutil
@@ -83,14 +84,18 @@ def boot_id() -> str:
     return Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
 
 
-def new_state(disk: dict[str, Any], root_part: str) -> tuple[Path, dict[str, Any]]:
+def new_state(disk: dict[str, Any], root_part: str, *, recovery_key_only: bool = False,
+              mok_fingerprint: str | None = None) -> tuple[Path, dict[str, Any]]:
     state_root()
     work = constants.STATE_ROOT / f"disk-{disk['device_id']}"
     if work.exists() or work.is_symlink():
         raise commands.InstallError("Recovery state already exists for this disk. Use resume or recover before a new installation.")
     work.mkdir(mode=0o700)
     state = {"version": 1, "boot_id": boot_id(), "disk": disk,
-             "root_part": root_part, "luks_uuid": str(uuid.uuid4()), "phase": "prepared"}
+             "root_part": root_part, "luks_uuid": str(uuid.uuid4()), "phase": "prepared",
+             "recovery_key_only": recovery_key_only}
+    if mok_fingerprint is not None:
+        state.update(sealed_composefs=True, recovery_key_only=True, mok_fingerprint=mok_fingerprint)
     try:
         write_private(work / "setup.key", secrets.token_bytes(64))
         recovery = recovery_key()
@@ -117,8 +122,15 @@ def read_state(requested_disk: str, *, verify_volume: bool = True) -> tuple[Path
     if (not isinstance(state, dict) or state.get("version") != 1
             or state.get("boot_id") != boot_id()
             or state.get("phase") not in {"prepared", "encrypted", "installed", "confirmed"}
+            or not isinstance(state.get("recovery_key_only", False), bool)
+            or not isinstance(state.get("sealed_composefs", False), bool)
             or not isinstance(state.get("disk"), dict)):
         raise commands.InstallError("Installer recovery state is invalid or belongs to another boot.")
+    if state.get("sealed_composefs"):
+        fingerprint = state.get("mok_fingerprint")
+        if (not state.get("recovery_key_only") or not isinstance(fingerprint, str)
+                or not re.fullmatch(r"[0-9A-F]{64}", fingerprint)):
+            raise commands.InstallError("Sealed installer recovery state is invalid.")
     disk = state["disk"]
     required = {"path", "stable_path", "size", "serial", "device_id", "disk_sequence"}
     if (not required.issubset(disk) or disk["device_id"] != info.st_rdev
@@ -127,7 +139,7 @@ def read_state(requested_disk: str, *, verify_volume: bool = True) -> tuple[Path
             or not isinstance(state.get("luks_uuid"), str)):
         raise commands.InstallError("The requested disk does not match the retained recovery state.")
     devices.assert_disk_identity(disk)
-    root_part = devices.partition_path(disk["path"], 3)
+    root_part = devices.partition_path(disk["path"], 2 if state.get("sealed_composefs") else 3)
     if os.path.realpath(root_part) != os.path.realpath(state["root_part"]):
         raise commands.InstallError("The encrypted partition does not match the retained recovery state.")
     if verify_volume:
@@ -156,7 +168,7 @@ def prepared_volume_status(state: dict[str, Any]) -> str:
     root_part = state["root_part"]
     try:
         devices.assert_disk_identity(state["disk"])
-        if devices.partition_path(state["disk"]["path"], 3) != root_part:
+        if devices.partition_path(state["disk"]["path"], 2 if state.get("sealed_composefs") else 3) != root_part:
             return "unknown"
         result = subprocess.run(["cryptsetup", "luksUUID", root_part], text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -202,16 +214,17 @@ def key_accepted(root_part: str, key_file: Path) -> bool:
     return result.returncode == 0
 
 
-def verify_unlock_methods(root_part: str, recovery_file: Path) -> None:
+def verify_unlock_methods(root_part: str, recovery_file: Path, *, recovery_key_only: bool = False) -> None:
     commands.run(["cryptsetup", "open", "--test-passphrase", "--disable-external-tokens", "--key-file", str(recovery_file), root_part])
-    commands.run(["cryptsetup", "open", "--test-passphrase", "--token-only", "--token-type", "systemd-tpm2", root_part])
+    if not recovery_key_only:
+        commands.run(["cryptsetup", "open", "--test-passphrase", "--token-only", "--token-type", "systemd-tpm2", root_part])
 
 
 def finish_install(work: Path, state: dict[str, Any]) -> None:
     root_part = state["root_part"]
     recovery_file = work / "recovery.key"
     commands.emit("phase", id="verify", message="Verifying unlock methods", progress=0.86)
-    verify_unlock_methods(root_part, recovery_file)
+    verify_unlock_methods(root_part, recovery_file, recovery_key_only=state.get("recovery_key_only", False))
     commands.emit("recovery-key", key=recovery_file.read_text(encoding="ascii"),
          message="Save this root recovery key before continuing.")
     wait_for_confirmation()
@@ -219,7 +232,12 @@ def finish_install(work: Path, state: dict[str, Any]) -> None:
     save_state(work, state)
     commands.emit("phase", id="finalize", message="Removing the temporary setup key", progress=0.94)
     remove_setup_key(work, root_part)
-    commands.emit("complete", message="MertensiaOS is installed. Restart and remove the installation media.")
+    if state.get("sealed_composefs"):
+        commands.emit("complete", sealed_composefs=True,
+                      mok_fingerprint=state["mok_fingerprint"],
+                      message="Enroll mertensia-mok.der from the installed EFI partition in MokManager before booting.")
+    else:
+        commands.emit("complete", message="MertensiaOS is installed. Restart and remove the installation media.")
 
 
 def remove_setup_key(work: Path, root_part: str) -> None:

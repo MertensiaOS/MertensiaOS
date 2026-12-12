@@ -10,5 +10,5 @@ UnsetEnvironment=WAYLAND_DISPLAY
 StandardOutput=truncate:/var/lib/mertensia-integration/brave-probe.json
 StandardError=journal+console
 KillMode=control-group
-TimeoutStartSec=150s
+TimeoutStartSec=300s
 TimeoutStopSec=10s

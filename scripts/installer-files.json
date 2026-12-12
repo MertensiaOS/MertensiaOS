@@ -48,6 +48,10 @@
     "/usr/lib/image-builder/bootc/iso.yaml"
   ],
   [
+    "installer/config/selinux/mertensia-live-bootc.cil",
+    "/usr/share/mertensia-installer/mertensia-live-bootc.cil"
+  ],
+  [
     "installer/config/install.conf.in",
     "/tmp/install.conf.in"
   ]

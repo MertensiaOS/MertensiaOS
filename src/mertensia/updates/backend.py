@@ -7,6 +7,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 
 from mertensia.boot_health.backend import EVENT, atomic_json, installed_system
@@ -16,6 +17,9 @@ STATE = Path("/var/lib/mertensia/updates")
 STATUS = STATE / "status.json"
 ACKNOWLEDGEMENT = STATE / "acknowledgement.json"
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
+RELEASE_REPOSITORY = "ghcr.io/mertensiaos/mertensiaos"
+RELEASE_LABEL = "org.mertensiaos.release-order"
+SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 class UpdateError(RuntimeError):
@@ -65,6 +69,8 @@ def bootc_status():
 
 def publish(status, reason=None):
     staged = status.get("staged")
+    if staged and staged.get("downloadOnly"):
+        staged = None
     digest = staged.get("image", {}).get("imageDigest") if staged else None
     attempt = read_record(STATE / "attempt.json")
     record = {"version": 1, "boot_id": BOOT_ID.read_text().strip(),
@@ -120,7 +126,7 @@ def unmetered_network():
 def skip_reason(status):
     if recovery_pending():
         return "Automatic OS updates are paused after recovery; run sudo mertensia-update resume"
-    if status.get("staged"):
+    if status.get("staged") and not tracked_download(status):
         return "An OS deployment is already staged"
     if status.get("rollbackQueued"):
         return "A manual rollback is queued"
@@ -152,6 +158,118 @@ def locked(*, blocking=True):
         yield
 
 
+def official_reference(deployment):
+    image = (deployment.get("image") or {}).get("image") or {}
+    reference = image.get("image", "")
+    if (image.get("transport") == "registry" and image.get("signature") == "containerPolicy"
+            and re.fullmatch(re.escape(RELEASE_REPOSITORY) + r"(?::[\w][\w.-]{0,127})?", reference)):
+        return reference
+    return None
+
+
+def deployment_digest(deployment):
+    digest = (deployment.get("image") or {}).get("imageDigest", "")
+    if not isinstance(digest, str) or not digest.startswith("sha256:") or not SHA256.fullmatch(digest[7:]):
+        raise UpdateError("Missing image digest for release verification")
+    return digest
+
+
+def download_intent(booted, reference):
+    return {"reference": reference, "booted": deployment_digest(booted)}
+
+
+def tracked_download(status):
+    booted = status["booted"]
+    reference = official_reference(booted)
+    staged = status.get("staged") or {}
+    return (reference is not None and staged.get("downloadOnly") is True
+            and official_reference(staged) == reference
+            and read_record(STATE / "download-intent.json") == download_intent(booted, reference))
+
+
+def ostree_release_config(deployment):
+    from gi.repository import GLib
+
+    checksum = (deployment.get("ostree") or {}).get("checksum", "")
+    if not isinstance(checksum, str) or not SHA256.fullmatch(checksum):
+        raise UpdateError("Missing OSTree deployment checksum for release verification")
+    variant = command(["ostree", "show", "--repo=/sysroot/ostree/repo",
+                       "--print-metadata-key=ostree.container.image-config", checksum])
+    try:
+        return GLib.Variant.parse(GLib.VariantType.new("s"), variant.strip(), None, None).unpack()
+    except GLib.Error as error:
+        raise UpdateError("Invalid release metadata in the verified deployment") from error
+
+
+def release_order(deployment):
+    composefs = deployment.get("composefs")
+    if composefs is None:
+        serialized = ostree_release_config(deployment)
+    else:
+        if not isinstance(composefs, dict) or composefs.get("missingVerityAllowed") is not False:
+            raise UpdateError("Composefs deployment requires strict fs-verity for automatic updates")
+        serialized = command(["bootc", "internals", "cfs", "--system", "oci", "inspect",
+                              "--config", "@" + deployment_digest(deployment)])
+    try:
+        config = json.loads(serialized)
+        order = (config.get("config", {}).get("Labels") or {}).get(RELEASE_LABEL)
+    except (ValueError, TypeError, AttributeError) as error:
+        raise UpdateError("Invalid release metadata in the verified deployment") from error
+    if order is None:
+        return (0, 0)
+    if not isinstance(order, str) or not re.fullmatch(r"[1-9][0-9]{0,19}\.[1-9][0-9]{0,19}", order):
+        raise UpdateError("Invalid release order in the verified deployment")
+    return tuple(map(int, order.split(".")))
+
+
+def remember_release(deployment, *, candidate=False):
+    path = STATE / "highest-release.json"
+    previous = read_record(path)
+    highest = previous.get("order", [0, 0])
+    previous_digest = previous.get("digest")
+    if (not isinstance(highest, list) or len(highest) != 2
+            or any(type(value) is not int or value < 0 for value in highest)
+            or previous and (not isinstance(previous_digest, str)
+                             or not re.fullmatch(r"sha256:[0-9a-f]{64}", previous_digest))):
+        raise UpdateError("Invalid saved release order")
+    order = release_order(deployment)
+    digest = deployment_digest(deployment)
+    if candidate and (order == (0, 0) or order < tuple(highest)
+                      or order == tuple(highest) and digest != previous_digest):
+        raise UpdateError("Automatic update rejected an older or conflicting signed release")
+    if order > tuple(highest):
+        atomic_json(path, {"order": list(order), "digest": digest}, mode=0o600)
+
+
+def bootc_upgrade(*options):
+    try:
+        result = subprocess.run(["bootc", "upgrade", *options], timeout=3600, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise UpdateError("OS update download was interrupted or timed out") from error
+    if result.returncode:
+        raise UpdateError(f"OS update staging failed (bootc exit {result.returncode})")
+
+
+def stage_official(status, reference):
+    booted = status["booted"]
+    remember_release(booted)
+    rollback = status.get("rollback")
+    if rollback and official_reference(rollback):
+        remember_release(rollback)
+    intent = STATE / "download-intent.json"
+    atomic_json(intent, download_intent(booted, reference), mode=0o600)
+    bootc_upgrade("--download-only")
+    status = bootc_status()
+    if status.get("staged"):
+        if not tracked_download(status):
+            raise UpdateError("Downloaded deployment changed before release verification")
+        remember_release(status["staged"], candidate=True)
+        bootc_upgrade("--from-downloaded")
+        status = bootc_status()
+    intent.unlink(missing_ok=True)
+    return status
+
+
 def stage():
     status = bootc_status()
     reason = skip_reason(status)
@@ -164,16 +282,16 @@ def stage():
     record_attempt("downloading")
     publish(status)
     try:
-        result = subprocess.run(["bootc", "upgrade"], timeout=3600, check=False)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        record_attempt("failed", "OS update download was interrupted or timed out")
+        reference = official_reference(status["booted"])
+        if reference:
+            status = stage_official(status, reference)
+        else:
+            bootc_upgrade()
+            status = bootc_status()
+    except UpdateError as error:
+        record_attempt("failed", str(error))
         publish(bootc_status())
-        raise UpdateError("OS update download was interrupted or timed out") from error
-    if result.returncode:
-        record_attempt("failed", "OS update staging failed; see the update service journal")
-        publish(bootc_status())
-        raise UpdateError(f"bootc upgrade exited with status {result.returncode}")
-    status = bootc_status()
+        raise
     record_attempt("idle", successful=True)
     return publish(status)
 

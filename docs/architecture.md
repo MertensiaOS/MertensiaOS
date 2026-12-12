@@ -200,8 +200,11 @@ Boot PCR 7 and a separate root recovery key. systemd-homed manages encrypted
 user homes, which unlock with their account passwords.
 
 Installer helpers emit newline-delimited JSON events. Installation retains its
-temporary LUKS key until the UI sends `confirm-recovery` on stdin and unlock and key
-removal checks succeed. The account helper accepts one JSON request on stdin and
+temporary LUKS key until the UI sends `confirm-recovery` on stdin and unlock/key
+removal checks succeed. New installations format the encrypted ext4 root with
+the fs-verity feature enabled. A sealed composefs deployment uses that feature
+to verify filesystem objects against the digest in its signed UKI.
+The account helper accepts one JSON request on stdin and
 returns a JSON result; caller identity and persisted lifecycle state determine
 which operation is permitted. Secrets must stay out of argv and diagnostics.
 

@@ -39,6 +39,7 @@ TOKEN = CONTRACT["token"]
 SERIAL = CONTRACT["disk_serial"]
 INPUT_BUILDER = ROOT / "scripts/build-inputs.py"
 OFFICIAL_DIGEST = re.compile(r"ghcr\.io/mertensiaos/mertensiaos@sha256:[a-f0-9]{64}")
+CANDIDATE_DIGEST = re.compile(r"ghcr\.io/mertensiaos/mertensiaos-integration@sha256:[a-f0-9]{64}")
 
 
 class HarnessError(RuntimeError):
@@ -175,7 +176,7 @@ def build_commands(args, work):
                      "-f", str(ROOT / "tests/integration/Containerfile"), "-t", payload, str(ROOT)])
     if args.upgrade_image and not args.production_upgrade_from:
         commands[-1][2:2] = ["--build-arg", f"INTEGRATION_UPGRADE_IMAGE={args.upgrade_image}"]
-    if args.upgrade_public_key:
+    if args.upgrade_public_key and not args.production_upgrade_from:
         public = args.upgrade_public_key.read_bytes()
         if not public.startswith(b"-----BEGIN PUBLIC KEY-----") or b"PRIVATE KEY" in public:
             raise HarnessError("--upgrade-public-key must contain a PEM public signing key")
@@ -186,6 +187,12 @@ def build_commands(args, work):
                      "-f", str(ROOT / "tests/integration/Containerfile"), "-t", installer, str(ROOT)])
     commands.append([
         "podman", "run", "--rm", "--privileged", "--security-opt", "label=type:unconfined_t",
+        "-e", "MERTENSIA_OSBUILD_EPOCH=" + subprocess.check_output(
+            [sys.executable, str(INPUT_BUILDER), "get", "build_epoch"], text=True).strip(),
+        "-e", "MERTENSIA_OSBUILD_MANIFEST=/output/mertensiaos-integration.osbuild-manifest.json",
+        "-v", f"{ROOT / 'scripts/iso-osbuild.py'}:/usr/local/bin/osbuild:ro",
+        "-v", f"{ROOT / 'scripts/iso-metadata.py'}:/usr/lib/osbuild/stages/org.mertensia.iso-metadata:ro",
+        "-v", f"{ROOT / 'scripts/iso-metadata.meta.json'}:/usr/lib/osbuild/stages/org.mertensia.iso-metadata.meta.json:ro",
         "-v", "/var/lib/containers/storage:/var/lib/containers/storage",
         "-v", f"{work / 'iso'}:/output", args.builder_image,
         "build", "--bootc-ref", installer, "--bootc-installer-payload-ref", payload,
@@ -283,7 +290,12 @@ class Guest:
         if not line:
             if self.expect_reboot and self.wait_for_reboot():
                 raise ExpectedReboot("Greenboot rebooted the disposable guest")
-            raise HarnessError("guest channel closed; inspect QEMU/serial logs")
+            try:
+                status = self.process.wait(timeout=2)
+                state = f"QEMU exited with status {status}"
+            except subprocess.TimeoutExpired:
+                state = "QEMU is still running"
+            raise HarnessError(f"guest channel closed ({state}); inspect QEMU/serial logs")
         if len(line) >= 1024 * 1024:
             raise HarnessError("guest response exceeded the protocol size limit")
         return json.loads(line)
@@ -701,8 +713,12 @@ def run_suite(args, work, firmware, results):
                                         lambda: guest.command("root-checks", recovery_key=recovery))
                 if original["digest"] != args.production_upgrade_from.split("@")[1]:
                     raise HarnessError("Booted digest differs from the verified release baseline")
+                operation = "upgrade-candidate" if CANDIDATE_DIGEST.fullmatch(args.upgrade_image) else "upgrade"
+                candidate_options = {}
+                if args.upgrade_public_key:
+                    candidate_options["public_key"] = base64.b64encode(args.upgrade_public_key.read_bytes()).decode("ascii")
                 results.step("Stage exact signed release candidate",
-                             lambda: guest.command("upgrade", image=args.upgrade_image))
+                             lambda: guest.command(operation, image=args.upgrade_image, **candidate_options))
             elif args.automatic_update_image:
                 results.step("Reject signed update with an incorrect signer", lambda: guest.command("reject-update", image=args.upgrade_image))
                 results.step("Automatically stage signed update without restart",
@@ -905,11 +921,13 @@ def main(argv=None):
             cli.error(str(error))
     if args.production_upgrade_from:
         if (not args.build or not args.base_image or not args.upgrade_image
-                or not all(OFFICIAL_DIGEST.fullmatch(image) for image in (args.production_upgrade_from, args.upgrade_image))
-                or args.production_upgrade_from == args.upgrade_image
-                or any((args.upgrade_public_key, args.automatic_update_image,
+                or not OFFICIAL_DIGEST.fullmatch(args.production_upgrade_from)
+                or not (CANDIDATE_DIGEST.fullmatch(args.upgrade_image) or OFFICIAL_DIGEST.fullmatch(args.upgrade_image))
+                or args.production_upgrade_from.partition("@")[2] == args.upgrade_image.partition("@")[2]
+                or args.upgrade_public_key and not CANDIDATE_DIGEST.fullmatch(args.upgrade_image)
+                or any((args.automatic_update_image,
                         args.greenboot_failure_image, args.greenboot_transient_image))):
-            cli.error("production upgrade requires --build, a local candidate base and two distinct official digests")
+            cli.error("production upgrade requires --build, a local candidate base, an official baseline and a distinct signed candidate digest")
     available = capabilities(args)
     if args.check:
         print(json.dumps(available, indent=2))

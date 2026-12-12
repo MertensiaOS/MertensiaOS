@@ -258,6 +258,12 @@ class InstallerWindow(Adw.ApplicationWindow):
         page, content = self._page("Confirm disk erasure", "Everything on this disk will be permanently erased, including files and other operating systems. This cannot be undone.", step="Step 3 of 5 · Confirm your choice", icon="mertensia-warning-symbolic")
         self.confirm_disk = Gtk.Label(wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, css_classes=["disk-summary"])
         content.append(self.confirm_disk)
+        self.recovery_key_only = Gtk.CheckButton()
+        self.recovery_key_only.set_child(Gtk.Label(
+            label="Require the root recovery key at every startup",
+            wrap=True, xalign=0, hexpand=True,
+        ))
+        content.append(self.recovery_key_only)
         erase_label = Gtk.Label(label="Type ERASE to confirm", xalign=0, css_classes=["heading"])
         content.append(erase_label)
         self.erase_entry = Gtk.Entry(placeholder_text="ERASE")
@@ -280,7 +286,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         self.stack.add_named(page, "progress")
 
     def _build_recovery(self) -> None:
-        page, content = self._page("Save your root recovery key", "Use this key if a firmware or Secure Boot change prevents the TPM from unlocking the system. It is shown only once.", step="Step 5 of 5 · Save your recovery key", icon="mertensia-key-symbolic")
+        page, content = self._page("Save your root recovery key", "Keep this key outside the computer. You’ll need it whenever the system asks to unlock the disk.", step="Step 5 of 5 · Save your recovery key", icon="mertensia-key-symbolic")
         self.recovery_label = Gtk.Label(selectable=True, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
                                         justify=Gtk.Justification.CENTER,
                                         css_classes=["recovery-key", "monospace"])
@@ -302,6 +308,13 @@ class InstallerWindow(Adw.ApplicationWindow):
 
     def _build_finish(self) -> None:
         page, content = self._page("Installation complete", "Restart the computer and remove the installation media. On first boot, you’ll create your encrypted user account.", step="Ready for your first boot", icon="mertensia-check-symbolic")
+        self.enrollment_note = Gtk.Label(
+            label="In MokManager, choose Enroll key from disk and select mertensia-mok.der on the installed EFI partition. "
+                  "Confirm the certificate, reboot, and enter your recovery key. After setup, run sudo mertensia-reseal-root "
+                  "to enable TPM unlock.",
+            wrap=True, xalign=0, visible=False,
+        )
+        content.append(self.enrollment_note)
         restart = Gtk.Button(label="Restart", css_classes=["suggested-action"])
         restart.connect("clicked", lambda *_: self._close_response(None, "restart"))
         close = Gtk.Button(label="Close installer", css_classes=["flat"])
@@ -464,6 +477,8 @@ class InstallerWindow(Adw.ApplicationWindow):
         self.stack.set_visible_child_name("progress")
         argv = ["pkexec", HELPER, "install", "--disk", disk["stable_path"],
                 "--expected-disk", json.dumps(disk)]
+        if self.recovery_key_only.get_active():
+            argv.append("--recovery-key-only")
         try:
             self.process = subprocess.Popen(argv, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=1)
         except OSError as error:
@@ -501,6 +516,11 @@ class InstallerWindow(Adw.ApplicationWindow):
             self.recovery_label.set_text(self.recovery_key)
             self.stack.set_visible_child_name("recovery")
         elif event == "complete":
+            if data.get("sealed_composefs"):
+                digest = data.get("mok_fingerprint", "")
+                fingerprint = ":".join(digest[i:i + 2] for i in range(0, len(digest), 2))
+                self.enrollment_note.set_text(self.enrollment_note.get_text() + "\n\nCertificate SHA-256 fingerprint\n" + fingerprint)
+                self.enrollment_note.set_visible(True)
             self.stack.set_visible_child_name("finish")
         elif event == "error":
             self._show_failure(data.get("message", "Unknown error"))

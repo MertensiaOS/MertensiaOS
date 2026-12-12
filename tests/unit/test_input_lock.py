@@ -1,5 +1,6 @@
 import importlib.util
-from io import BytesIO
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -113,6 +114,42 @@ class UpstreamTests(unittest.TestCase):
         with patch.object(upstream, "get_json", side_effect=OSError("Bodhi unavailable")):
             with self.assertRaisesRegex(OSError, "Bodhi unavailable"):
                 upstream.bodhi_updates(45, ["kernel"])
+
+    def test_unresolved_security_advisory_is_flagged_without_marking_candidate_as_a_fix(self):
+        brave = "brave-origin\t0\t1\t1\tx86_64\tbrave-origin-1-1.src.rpm"
+        tuned = "tuned\t0\t2.28.0\t1.fc45\tnoarch\ttuned-2.28.0-1.fc45.src.rpm"
+        update = {"alias": "FEDORA-2026-54a029080c", "type": "security",
+                  "builds": [{"nvr": "tuned-2.29.0-1.fc45"}]}
+        locked = {"fedora": 45, "base": "base", "chunkah": "chunkah",
+                  "image_builder": "builder", "transactions": {}, "payload_inventory": [brave, tuned]}
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            args = SimpleNamespace(draft=root / "draft", published=root / "published",
+                                   baseline="latest@sha256:" + "a" * 64,
+                                   report=root / "report", body=root / "body")
+            lock = root / "lock"
+            lock.write_text(json.dumps({"inputs": locked}))
+            args.published.write_text("\n".join(locked["payload_inventory"]) + "\n")
+            for expected_count, candidate_tuned in ((1, tuned), (0, tuned.replace("2.28.0", "2.29.0"))):
+                with self.subTest(pending=expected_count):
+                    candidate = locked | {"payload_inventory": [brave, candidate_tuned]}
+                    args.draft.write_text(json.dumps({"inputs": candidate}))
+                    stdout = StringIO()
+                    with patch.object(upstream, "LOCK", lock), \
+                         patch.object(upstream, "bodhi_updates", return_value=[update]), \
+                         redirect_stdout(stdout):
+                        upstream.compare(args)
+                    self.assertEqual(dict(line.split("=") for line in stdout.getvalue().splitlines()), {
+                        "security": "false" if expected_count else "true",
+                        "pending_security": str(expected_count),
+                        "changed": "false" if expected_count else "true",
+                    })
+                    summary = args.report.read_text()
+                    if expected_count:
+                        self.assertLess(summary.index("### Unresolved security advisories"),
+                                        summary.index("### Container inputs"))
+                    else:
+                        self.assertNotIn("### Unresolved security advisories", summary)
 
 
 class ChannelTests(unittest.TestCase):

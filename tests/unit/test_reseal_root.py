@@ -104,6 +104,10 @@ class ResealRootTests(unittest.TestCase):
         source = source.replace("/sys/class/block/", str(self.work / "sys/class/block") + "/")
         source = source.replace("/dev/tpmrm0", str(self.tpm))
         source = source.replace("/dev/tpm0", str(self.work / "absent-tpm0"))
+        cmdline = self.work / "cmdline"
+        cmdline.touch()
+        source = source.replace("/proc/cmdline", str(cmdline))
+        source = source.replace("/run/systemd/tpm2-", str(self.work / "tpm2-"))
         source = source.replace("--tmpdir=/run", "--tmpdir=" + str(self.keys))
         self.script = self.work / "reseal-root"
         self.script.write_text(source)
@@ -115,8 +119,8 @@ class ResealRootTests(unittest.TestCase):
             "FAKE_ROOT_SOURCE": "overlay",
         }
 
-    def run_reseal(self, **environment):
-        result = subprocess.run(["bash", str(self.script)], env=self.environment | environment,
+    def run_reseal(self, *arguments, **environment):
+        result = subprocess.run(["bash", str(self.script), *arguments], env=self.environment | environment,
                                 capture_output=True, text=True, timeout=15)
         self.assertNotIn(FAKE_RECOVERY_KEY, result.stdout + result.stderr)
         self.assertEqual(list(self.keys.iterdir()), [])
@@ -144,6 +148,30 @@ class ResealRootTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([call["args"][1] for call in self.calls("findmnt")], ["/sysroot", "/"])
         self.assertTrue(all("--nofsroot" in call["args"] for call in self.calls("findmnt")))
+
+    def test_composefs_refuses_to_replace_signed_policy_with_pcr7_only(self):
+        for argument in ("composefs.digest=v1-sha512-12:digest", "composefs=digest"):
+            with self.subTest(argument=argument):
+                (self.work / "cmdline").write_text(f"root=gpt-auto {argument}\n")
+                result = self.run_reseal()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("requires a signed UKI TPM policy", result.stderr)
+                self.assert_no_enrollment()
+                self.assertFalse(self.calls("systemd-ask-password"))
+
+    def test_composefs_reseal_requires_signed_pcr11_and_binds_boot_inputs(self):
+        (self.work / "cmdline").write_text("root=gpt-auto composefs.digest=v1-sha512-12:digest\n")
+        pcr_key = self.work / "tpm2-pcr-public-key.pem"
+        signature = self.work / "tpm2-pcr-signature.json"
+        pcr_key.write_text("fixture public key")
+        signature.write_text("fixture signed policy")
+        result = self.run_reseal()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        enrollment = self.calls("systemd-cryptenroll")[0]["args"]
+        self.assertIn("--tpm2-pcrs=7+12+13", enrollment)
+        self.assertIn("--tpm2-public-key-pcrs=11", enrollment)
+        self.assertIn(f"--tpm2-public-key={pcr_key}", enrollment)
+        self.assertIn(f"--tpm2-signature={signature}", enrollment)
 
     def test_canonical_dm_source_is_supported(self):
         result = self.run_reseal(FAKE_SYSROOT_SOURCE="/dev/dm-0")
@@ -203,6 +231,30 @@ class ResealRootTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assert_no_enrollment()
         self.assertNotIn("now matches", result.stdout)
+
+    def test_disable_removes_only_tpm_slots_with_recovery_key_verified_before_and_after(self):
+        self.tpm.unlink()
+        result = self.run_reseal("--disable-tpm-unlock", FAKE_SECURE_BOOT="disabled")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("TPM root unlock is disabled", result.stdout)
+        self.assertEqual(self.calls("bootctl"), [])
+        records = self.calls()
+        verified = [call for call in self.calls("cryptsetup") if "--test-passphrase" in call["args"]]
+        self.assertEqual(len(verified), 2)
+        for call in verified:
+            self.assertIn("--disable-external-tokens", call["args"])
+            self.assertTrue(call["key_matches"])
+            self.assertEqual(call["key_mode"], 0o600)
+        wipe, = self.calls("systemd-cryptenroll")
+        self.assertEqual(wipe["args"], ["--wipe-slot=tpm2", "/dev/fake-root-partition"])
+        self.assertEqual(records[records.index(wipe) - 1], verified[0])
+        self.assertEqual(records[records.index(wipe) + 1], verified[1])
+
+    def test_disable_keeps_enrollment_when_recovery_key_is_wrong(self):
+        result = self.run_reseal("--disable-tpm-unlock", FAKE_RECOVERY_VERIFY_FAIL="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assert_no_enrollment()
+        self.assertNotIn("TPM root unlock is disabled", result.stdout)
 
     def test_enrollment_or_tpm_verification_failure_never_claims_success(self):
         for fault in ({"FAKE_ENROLL_FAIL": "1"}, {"FAKE_TPM_VERIFY_FAIL": "1"}):

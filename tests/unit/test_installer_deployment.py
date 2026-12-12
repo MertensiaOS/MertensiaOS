@@ -17,6 +17,19 @@ GIB = 1024**3
 
 
 class InstallerDeploymentTests(unittest.TestCase):
+    def test_sealed_image_requires_its_enrollment_metadata(self):
+        labels = {"org.mertensiaos.boot-layout": "sealed-composefs",
+                  "org.mertensiaos.mok-certificate": "dGVzdA=="}
+        with mock.patch.object(commands, "run", return_value=SimpleNamespace(
+            stdout=json.dumps({"config": {"Labels": labels}}),
+        )):
+            self.assertEqual(deployment.sealed_certificate("oci:/image"), b"test")
+        labels["org.mertensiaos.mok-certificate"] = "not base64"
+        with mock.patch.object(commands, "run", return_value=SimpleNamespace(
+            stdout=json.dumps({"config": {"Labels": labels}}),
+        )), self.assertRaisesRegex(commands.InstallError, "enrollment metadata"):
+            deployment.sealed_certificate("oci:/image")
+
     def test_image_size_must_be_known_and_positive(self):
         for value in ("", "unknown", "0", "-1"):
             with self.subTest(value=value), mock.patch.object(

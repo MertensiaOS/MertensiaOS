@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Pass Image Builder's ISO manifest to osbuild with a fixed source epoch."""
+"""Prepare Image Builder's ISO manifest for packaging the live system."""
 
 import hashlib
 import json
@@ -15,16 +15,26 @@ def prepare_manifest(manifest, epoch, metadata_recipe):
     for pipeline in manifest["pipelines"]:
         pipeline["source-epoch"] = epoch
 
-    payload_stages = [
-        stage for pipeline in manifest["pipelines"] if pipeline["name"] == "os-tree"
-        for stage in pipeline["stages"] if stage["type"] == "org.osbuild.skopeo"
-    ]
+    live_pipelines = [pipeline for pipeline in manifest["pipelines"] if pipeline["name"] == "os-tree"]
+    if len(live_pipelines) != 1:
+        raise SystemExit("Expected one live root filesystem pipeline in the ISO manifest")
+    live_stages = live_pipelines[0]["stages"]
+    payload_stages = [stage for stage in live_stages if stage["type"] == "org.osbuild.skopeo"]
     if len(payload_stages) != 1:
         raise SystemExit("Expected one offline payload copy stage in the ISO manifest")
     options = payload_stages[0]["options"]
     if options["destination"]["type"] != "containers-storage":
         raise SystemExit("Unexpected destination for the ISO payload copy stage")
     options["destination"] = {"type": "oci", "path": "/usr/lib/mertensia-installer/payload"}
+    # Image Builder labels its build environment. The separate root that gets
+    # compressed into the live SquashFS also needs the installer's file labels.
+    live_stages.append({
+        "type": "org.osbuild.selinux",
+        "options": {
+            "file_contexts": "etc/selinux/targeted/contexts/files/file_contexts",
+            "exclude_paths": ["/sysroot"],
+        },
+    })
 
     efi_pipelines = [
         pipeline for pipeline in manifest["pipelines"]

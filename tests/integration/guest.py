@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import ctypes
 import ctypes.util
 import configparser
@@ -110,6 +111,9 @@ def secure_boot():
 
 def live_probe():
     require(role() == "live", "installation requires the integration live image")
+    enforce = Path("/sys/fs/selinux/enforce")
+    selinux_enforcing = enforce.is_file() and enforce.read_text().strip() == "1"
+    require(selinux_enforcing, "live installer SELinux is not enforcing")
     for unit in (HEALTH_UNIT, "greenboot-set-rollback-trigger.service", "mertensia-boot-health-status.service",
                  "bootc-fetch-apply-updates.timer", "bootc-fetch-apply-updates.service", "mertensia-update-status.service"):
         masked = subprocess.run(["systemctl", "is-enabled", unit], text=True, capture_output=True, timeout=10)
@@ -119,7 +123,7 @@ def live_probe():
     require(result.get("ok") is True, f"installer requirements failed: {result}")
     listed = json.loads(run(["/usr/libexec/mertensia-installer-helper", "list-disks"]).splitlines()[-1])
     require(any(disk["path"] == DISK for disk in listed["disks"]), "installer cannot select the test disk")
-    return {"requirements": result, "test_disk_visible": True}
+    return {"requirements": result, "test_disk_visible": True, "selinux_enforcing": selinux_enforcing}
 
 
 def install(send):
@@ -150,6 +154,8 @@ def install(send):
                 complete = complete or event.get("event") == "complete"
         code = process.wait(timeout=180)
         require(code == 0 and complete and recovery is not None, "installer did not complete its recovery handshake")
+        require(Path("/sys/fs/selinux/enforce").read_text().strip() == "1",
+                "SELinux enforcement changed during installation")
         # Success must include cleanup, rather than merely an installed filesystem.
         require(not Path("/dev/mapper/mertensia-root").exists(), "installer left its root mapping open")
         def mounted(node):
@@ -199,6 +205,9 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
     mapping = source.removeprefix("/dev/mapper/")
     mapped = run(["cryptsetup", "status", mapping])
     require(ROOT_PARTITION in mapped, "root mapping does not use the disposable test disk")
+    features = run(["tune2fs", "-l", source])
+    require(any(line.startswith("Filesystem features:") and "verity" in line.split()
+                for line in features.splitlines()), "encrypted root filesystem lacks fs-verity support")
     require(Path("/sys/fs/selinux/enforce").read_text().strip() == "1", "installed SELinux is not enforcing")
     if expect_offline:
         require(run(["nmcli", "networking"]).strip() == "disabled", "networking did not remain disabled across the offline boot")
@@ -219,6 +228,7 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
     require(run(["firewall-cmd", "--list-services"]) == "dhcpv6-client", "unexpected services in the default firewall zone")
     run(["nft", "list", "table", "inet", "firewalld"])
     return {"secure_boot": True, "selinux_enforcing": True, "firewall_active": True, "tpm_unlock": expect_tpm,
+            "root_fsverity_supported": True,
             "recovery_key_unlock": True, "gdm_active": True, "greenboot_healthy": True,
             "offline_checked": expect_offline, **boot_identity()}
 
@@ -508,7 +518,7 @@ def login_checks(password, *, check_wrong_password=False):
             # Clear any failure tally before later reboot/update checks.
             pam_authenticate(user, password)
     if check_wrong_password:
-        password_change_checks(SECOND_ACCOUNT, password)
+        password_change_checks(password)
     # A setup caller must no longer be able to create an administrator.
     environment = os.environ.copy()
     environment["PKEXEC_UID"] = str(pwd.getpwnam("mertensia-setup").pw_uid)
@@ -526,34 +536,35 @@ def login_checks(password, *, check_wrong_password=False):
     run(["systemctl", "is-active", "gdm.service"])
     return {"encrypted_homes": True, "admin_and_user_privileges": True, "gdm_pam_authentication": True,
             "incorrect_password_check": check_wrong_password,
+            "encrypted_home_password_change": check_wrong_password,
             "login_users_cached": True, "setup_retired": True, "gdm_active": True}
 
 
-def password_change_checks(username, password):
-    """Run the desktop client as a standard user, then restore fixture credentials."""
+def password_change_checks(password):
+    """Exercise the desktop password change on a disposable standard account."""
     import secrets
-    changed = secrets.token_urlsafe(32)
+
+    # The account lives only on the disposable test disk. The other fixtures
+    # keep their original credentials for reboot, upgrade and rollback checks.
+    username = "integration_rotation"
+    changed = "Z7!v" + secrets.token_hex(24)
     code = """import json, sys
 sys.path.insert(0, '/usr/lib/mertensia/python')
 from mertensia.accounts.client import AccountsClient
 request = json.load(sys.stdin)
 AccountsClient().change_password(request['username'], request['current'], request['new'])
 """
-    def change(current, new):
-        result = subprocess.run(
-            ["runuser", "--user", username, "--", "/usr/bin/python3", "-I", "-c", code],
-            input=json.dumps({"username": username, "current": current, "new": new}),
-            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180,
-        )
-        # Never echo service diagnostics or the secret input into the report.
-        require(result.returncode == 0, "standard-user encrypted-home password change failed")
-    change(password, changed)
-    try:
-        pam_authenticate(username, password, expect_success=False)
-        pam_authenticate(username, changed)
-    finally:
-        change(changed, password)
+    account_request(username, password, firstboot=False)
     pam_authenticate(username, password)
+    result = subprocess.run(
+        ["runuser", "--user", username, "--", "/usr/bin/python3", "-I", "-c", code],
+        input=json.dumps({"username": username, "current": password, "new": changed}),
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180,
+    )
+    # Never echo service diagnostics or the secret input into the report.
+    require(result.returncode == 0, f"desktop encrypted-home password change exited {result.returncode}")
+    pam_authenticate(username, password, expect_success=False)
+    pam_authenticate(username, changed)
 
 
 def persist_agent():
@@ -590,6 +601,46 @@ def stage_upgrade(image):
     require(isinstance(staged, dict), "bootc did not stage the requested upgrade")
     return {"previous_digest": before["digest"], "staged_digest": staged["image"]["imageDigest"],
             "staged": True, "signature_policy_enforced": True}
+
+
+def stage_candidate(image, public_key=""):
+    require(role() == "payload", "candidate upgrade requires the installed disposable guest")
+    repository = "ghcr.io/mertensiaos/mertensiaos"
+    candidate = repository + "-integration"
+    require(isinstance(image, str) and re.fullmatch(re.escape(candidate) + r"@sha256:[a-f0-9]{64}", image),
+            "expected an exact integration candidate digest")
+    path = Path("/etc/containers/mertensia-bootc-policy.json")
+    original = path.read_bytes()
+    scopes = json.loads(original)
+    rules = scopes["transports"]["docker"]
+    require(image not in rules and candidate not in rules, "unexpected pre-existing candidate trust")
+    rules[image] = rules[repository]
+    key = None
+    if public_key:
+        decoded = base64.b64decode(public_key, validate=True)
+        require(decoded.startswith(b"-----BEGIN PUBLIC KEY-----") and b"PRIVATE KEY" not in decoded,
+                "expected the disposable candidate public signing key")
+        key = Path("/etc/pki/containers/mertensia-candidate-test.pub")
+        rules[image] = [{"type": "sigstoreSigned", "keyPath": str(key),
+                         "signedIdentity": {"type": "matchRepository"}}]
+    registries = Path("/etc/containers/registries.d/mertensia-candidate-test.yaml")
+    with registries.open("x", encoding="utf-8") as entry:
+        entry.write(f"docker:\n  {json.dumps(image)}:\n    use-sigstore-attachments: true\n")
+    key_created = False
+    try:
+        if key is not None:
+            with key.open("xb") as entry:
+                key_created = True
+                entry.write(decoded)
+        path.write_text(json.dumps(scopes) + "\n")
+        result = stage_upgrade(image)
+        require(result["staged_digest"] == image.partition("@")[2], "staged candidate digest changed")
+        return result
+    finally:
+        path.write_bytes(original)
+        registries.unlink()
+        if key_created:
+            key.unlink(missing_ok=True)
 
 
 def automatic_upgrade(image):
@@ -711,7 +762,7 @@ def brave_checks():
     run(["useradd", "--system", "--no-log-init", "--create-home", "--home-dir", "/var/lib/mertensia-integration/browser-home", name])
     try:
         try:
-            run(["systemctl", "start", unit], timeout=180)
+            run(["systemctl", "start", unit], timeout=330)
         finally:
             # A detached browser helper can survive the probe itself.
             run(["systemctl", "stop", unit], timeout=30)
@@ -763,6 +814,8 @@ def main():
                     result = persist_agent()
                 elif command == "upgrade":
                     result = stage_upgrade(request["image"])
+                elif command == "upgrade-candidate":
+                    result = stage_candidate(request["image"], request.get("public_key", ""))
                 elif command == "automatic-upgrade":
                     result = automatic_upgrade(request["image"])
                 elif command == "update-recovery-pause":
