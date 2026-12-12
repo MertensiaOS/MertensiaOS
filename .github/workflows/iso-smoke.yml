@@ -33,6 +33,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   install:
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [gnome, plasma]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -41,24 +45,49 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y podman qemu-system-x86 qemu-utils ovmf swtpm xorriso python3
       - name: Build and test the actual ISO
         env:
+          DESKTOP: ${{ matrix.desktop }}
           GRAPHICAL_BOOT: ${{ inputs.graphical_boot }}
           BASELINE_IMAGE: ${{ inputs.baseline_image }}
           CANDIDATE_IMAGE: ${{ inputs.candidate_image }}
         run: |
           args=(--build --work-dir "$RUNNER_TEMP/mertensia-iso-test" --junit "$RUNNER_TEMP/mertensia-iso-test/junit.xml")
           if [[ "$GRAPHICAL_BOOT" == true ]]; then args+=(--graphical-boot); fi
-          if [[ -n "$BASELINE_IMAGE" || -n "$CANDIDATE_IMAGE" ]]; then
+          if [[ "$DESKTOP" == plasma ]]; then
+            sudo python3 scripts/build-inputs.py build payload localhost/mertensiaos:plasma-parent
+            sudo python3 scripts/build-inputs.py build plasma localhost/mertensiaos:plasma-base --parent localhost/mertensiaos:plasma-parent
+            sudo bash scripts/validate-image.sh localhost/mertensiaos:plasma-base
+            sudo bash scripts/test-flatpak-updates.sh localhost/mertensiaos:plasma-base
+            args+=(--base-image localhost/mertensiaos:plasma-base)
+          elif [[ -n "$BASELINE_IMAGE" || -n "$CANDIDATE_IMAGE" ]]; then
             [[ -n "$BASELINE_IMAGE" && -n "$CANDIDATE_IMAGE" ]]
             sudo python3 scripts/build-inputs.py build payload localhost/mertensiaos:upgrade-test
             args+=(--base-image localhost/mertensiaos:upgrade-test --require-upgrade
               --production-upgrade-from "$BASELINE_IMAGE" --upgrade-image "$CANDIDATE_IMAGE")
           fi
           sudo bash scripts/test-iso.sh "${args[@]}"
+      - name: Assemble uninstrumented Plasma development ISO
+        if: matrix.desktop == 'plasma' && github.event_name != 'push'
+        run: |
+          sudo env MERTENSIA_DESKTOP=plasma MERTENSIA_SKIP_BASE_BUILD=1 bash scripts/iso-image.sh
+          cd output/installer
+          sha256sum mertensiaos-plasma-installer.iso > "$RUNNER_TEMP/SHA256SUMS"
+          sudo cp "$RUNNER_TEMP/SHA256SUMS" .
+      - name: Save Plasma development media
+        if: matrix.desktop == 'plasma' && github.event_name != 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mertensiaos-plasma-development
+          path: |
+            output/installer/mertensiaos-plasma-installer.iso
+            output/installer/SHA256SUMS
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
       - name: Collect diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: iso-test-diagnostics
+          name: iso-test-diagnostics-${{ matrix.desktop }}
           path: |
             ${{ runner.temp }}/mertensia-iso-test/result.json
             ${{ runner.temp }}/mertensia-iso-test/junit.xml

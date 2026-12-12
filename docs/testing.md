@@ -278,6 +278,7 @@ Run the stock GNOME Software permission checks against a built payload:
 
 ```sh
 sudo bash scripts/test-flatpak-updates.sh localhost/mertensiaos:base
+sudo bash scripts/test-flatpak-updates.sh localhost/mertensiaos:plasma-base
 ```
 
 The script builds a disposable container with a private Xvfb display, D-Bus and
@@ -288,7 +289,8 @@ unchanged, reduced and expanded permissions, and checks the actual GNOME
 Software Flatpak plugin's `new-permissions` classification. It verifies declining
 an expanded-permission update leaves the installed commit unchanged, then applies
 the unrelated updates without installing the held app. CI requires this check.
-The fixture also checks that a private system D-Bus cannot activate the DNF daemon.
+On Plasma, it reads Discover's Updates page through AT-SPI and checks that
+all six entries appear without installing anything. The fixture also checks that a private system D-Bus cannot activate the DNF daemon.
 The container's test files are rejected by production image validation.
 
 These checks do not run the real logged-in user's GNOME background scheduler or
@@ -379,6 +381,24 @@ logs; successful recovery summaries include boot identities and Greenboot
 journals. The suite also verifies root/home authentication and recovery-event
 metadata after rollback. Missing automatic-recovery coverage is explicitly
 reported as skipped on ordinary runs without fixtures.
+
+## Plasma acceptance
+
+The ISO smoke workflow runs GNOME and Plasma in separate jobs. Pull requests
+and manual runs also produce a seven-day `mertensiaos-plasma-development`
+artifact after the Plasma VM tests pass. The ISO in that archive is built
+without the test agent. Its checksum detects corruption. It is unsigned
+development media and follows a local image reference.
+
+Repeat the interactive checks below with the Plasma ISO. The installer and
+setup screens should use the restricted GNOME Shell session. After setup,
+sign in without selecting a session. Verify that Plasma starts, the home
+unlocks and the lock screen accepts the account password. Test Dolphin,
+Wi-Fi, audio, suspend, a Flatpak file chooser and a saved secret after logout.
+Confirm that Mertensia Accounts opens from the launcher, **Open Discover** opens
+the Updates page, Software flags new Flatpak permissions and **Restart…** opens Plasma's confirmation
+dialog. Cancel it once. Verify update and recovery notifications. Switch to
+GNOME through GDM and back to Plasma to test remembered session choices.
 
 ## Interactive acceptance
 

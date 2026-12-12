@@ -1,4 +1,4 @@
-"""Check stock GNOME Software against a disposable local Flatpak repository."""
+"""Check the desktop stores against a disposable local Flatpak repository."""
 
 import os
 import gzip
@@ -74,6 +74,49 @@ def commit(scope, name):
     return run(["flatpak", "info", scope, "--show-commit", "org.mertensia.Test" + name]).strip()
 
 
+def check_discover(before):
+    """Read the real Discover Updates page on the private display."""
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi, GLib
+
+    def items(node):
+        if node is None:
+            return
+        if node.get_role() == Atspi.Role.LIST_ITEM:
+            yield node.get_name()
+        for index in range(node.get_child_count()):
+            yield from items(node.get_child_at_index(index))
+
+    desktop = Atspi.get_desktop(0)
+    env = dict(os.environ, QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1", QT_QUICK_BACKEND="software",
+               XDG_CURRENT_DESKTOP="KDE")
+    expected = sorted("org.mertensia.Test" + name for _, name in before)
+    with tempfile.TemporaryFile(mode="w+") as log:
+        app = subprocess.Popen(["plasma-discover", "--mode", "update"], env=env, stdout=log, stderr=log)
+        try:
+            deadline = time.monotonic() + 45
+            found = []
+            while app.poll() is None and time.monotonic() < deadline:
+                try:
+                    found = sorted(name for name in items(desktop) if name and name.startswith("org.mertensia.Test"))
+                except GLib.Error:
+                    # The accessibility tree can change while the list is populated.
+                    continue
+                if found == expected:
+                    break
+                time.sleep(0.5)
+            else:
+                log.seek(0)
+                raise AssertionError(f"Discover listed {found}, expected {expected}: {log.read()[-2000:]}")
+        finally:
+            app.terminate()
+            app.wait(timeout=10)
+    if any(commit(*key) != value for key, value in before.items()):
+        raise AssertionError("Opening Discover changed installed apps")
+    print("Discover listed all six updates without applying them", flush=True)
+
+
 def check_transactions(before):
     # Exercise the native Flatpak cancellation path. The GNOME session's
     # background scheduler and visual permission review are interactive tests.
@@ -146,6 +189,8 @@ def main():
                     if len(matches) != 1 or ("new-permissions" in matches[0]) != (name == "Expanded"):
                         raise AssertionError("Incorrect native permission classification for " + identity + "\n" + output)
             print("Native permission classification passed for unchanged/reduced/expanded access in both scopes", flush=True)
+            if Path("/usr/share/wayland-sessions/plasma.desktop").is_file():
+                check_discover(before)
             check_transactions(before)
         finally:
             display.terminate()

@@ -56,6 +56,29 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   test -L /etc/systemd/system/bootc-status-updated.target.wants/mertensia-update-status.service
   test -L /etc/systemd/user/gnome-session.target.wants/gnome-software.service
   rpm -q gnome-software
+  if [[ -f /usr/share/wayland-sessions/plasma.desktop ]]; then
+    rpm -q plasma-discover plasma-discover-flatpak
+    test -L /etc/systemd/user/graphical-session.target.wants/gnome-software.service
+    units=$(XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify plasma-workspace.target 2>&1) || {
+      echo "$units" >&2
+      exit 1
+    }
+    if grep -Fq 'ordering cycle' <<< "$units"; then
+      echo "$units" >&2
+      exit 1
+    fi
+    test -f /usr/lib64/qt6/plugins/discover/flatpak-backend.so
+    for backend in /usr/lib64/qt6/plugins/discover/*-backend.so; do
+      case "${backend##*/}" in
+        flatpak-backend.so|appstream-preview-backend.so) ;;
+        *) echo "Unexpected Discover backend $backend" >&2; exit 1 ;;
+      esac
+    done
+    if rpm -q plasma-discover-notifier >/dev/null; then
+      echo "Discover must not schedule unattended updates" >&2
+      exit 1
+    fi
+  fi
   rpm -q brave-origin
   if rpm -q brave-browser >/dev/null; then
     echo "Payload includes standard Brave" >&2

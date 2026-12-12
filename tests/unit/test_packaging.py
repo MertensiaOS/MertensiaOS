@@ -284,6 +284,8 @@ class ApplicationPackagingTests(unittest.TestCase):
 
     def test_setup_protections_are_limited_to_the_disposable_session(self):
         shell = self.image / "usr/share/mertensia/setup-shell.conf"
+        self.assertIn("TimeoutStartSec=180s", shell.read_text().splitlines())
+        self.assertIn("ExecStartPost=-/usr/bin/loginctl --no-ask-password activate", shell.read_text().splitlines())
         commands = [shlex.split(line.split("=", 1)[1]) for line in shell.read_text().splitlines()
                     if line.startswith("ExecStartPre=")]
         # Exercise the actual pre-start commands in an isolated account store.

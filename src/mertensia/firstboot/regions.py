@@ -154,7 +154,8 @@ def regional_options() -> dict[str, list[str]]:
     """Offer only values supported by the installed system."""
     options = {}
     for key, title, _default, command in REGIONAL_FIELDS:
-        result = subprocess.run(command, text=True, capture_output=True, check=True, timeout=10)
+        # Allow the first localed activation and cold keymap scan to finish.
+        result = subprocess.run(command, text=True, capture_output=True, check=True, timeout=60)
         values = sorted(set(result.stdout.splitlines()))
         if key == "locale":
             # C/POSIX are not regional locales accepted by the account helper.

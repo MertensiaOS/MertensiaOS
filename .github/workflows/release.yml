@@ -5,6 +5,11 @@ on:
     paths: [build-inputs/lock.json]
   workflow_dispatch:
     inputs:
+      desktop:
+        description: Desktop edition to test and publish
+        type: choice
+        options: [gnome, plasma]
+        default: gnome
       version:
         description: 'Optional immutable version override (leave blank to generate)'
         required: false
@@ -13,6 +18,8 @@ on:
         description: 'Also build and sign a distributable installer ISO'
         type: boolean
         default: false
+env:
+  DESKTOP: ${{ inputs.desktop || 'gnome' }}
 permissions:
   contents: read
 concurrency:
@@ -44,7 +51,8 @@ jobs:
             source system/config/identity/os-release
             version="${VERSION_ID:?Missing OS VERSION_ID}.$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER:?}.${GITHUB_RUN_ATTEMPT:?}"
           fi
-          if [[ ! "$version" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$version" == latest || "$version" == testing ]]; then
+          if [[ "${DESKTOP:-gnome}" == plasma ]]; then version="plasma-$version"; fi
+          if [[ ! "$version" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$version" == latest || "$version" == testing || "$version" == plasma-latest || "$version" == plasma-testing ]]; then
             echo "Expected a valid container tag other than latest or testing" >&2
             exit 2
           fi
@@ -59,7 +67,7 @@ jobs:
           use-sudo: 'true'
       - name: Resolve and verify the upgrade baseline
         id: baseline
-        run: python3 scripts/release-channel.py baseline >> "$GITHUB_OUTPUT"
+        run: python3 scripts/release-channel.py baseline --desktop "$DESKTOP" >> "$GITHUB_OUTPUT"
       - name: Build clean release payload
         env:
           BASELINE: ${{ steps.baseline.outputs.channel }}@${{ steps.baseline.outputs.digest }}
@@ -68,6 +76,11 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.mertensiaos.release-order=$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             --label "org.mertensiaos.upgrade-baseline=$BASELINE"
+          if [[ "$DESKTOP" == plasma ]]; then
+            sudo python3 scripts/build-inputs.py build plasma localhost/mertensiaos:plasma-release \
+              --parent localhost/mertensiaos:release-unpacked --mode production
+            sudo podman tag localhost/mertensiaos:plasma-release localhost/mertensiaos:release-unpacked
+          fi
       - name: Rechunk and validate release payload
         run: sudo bash scripts/rechunk-image.sh localhost/mertensiaos:release-unpacked localhost/mertensiaos:release
       # Main push CI runs independently while the runner prepares the local payload.
@@ -235,10 +248,10 @@ jobs:
           RELEASE_IMAGE: ${{ steps.publish.outputs.image }}
           RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
-          sudo env "MERTENSIA_BUILD_MODE=production" "MERTENSIA_PAYLOAD_IMAGE=$RELEASE_IMAGE" "MERTENSIA_TARGET_IMAGE=ghcr.io/mertensiaos/mertensiaos:latest" bash scripts/iso-image.sh
+          sudo env "MERTENSIA_BUILD_MODE=production" "MERTENSIA_PAYLOAD_IMAGE=$RELEASE_IMAGE" "MERTENSIA_DESKTOP=$DESKTOP" bash scripts/iso-image.sh
           sudo python3 scripts/release-channel.py metadata "$RELEASE_DIGEST" output/installer/release.json
           sudo chown -R "$(id -u):$(id -g)" output/installer
-          (cd output/installer && sha256sum mertensiaos-installer.iso release.json > SHA256SUMS)
+          (cd output/installer && sha256sum mertensiaos*installer.iso release.json > SHA256SUMS)
       - name: Sign installer checksums
         if: inputs.build_iso
         run: |
@@ -250,7 +263,7 @@ jobs:
         with:
           name: mertensiaos-${{ needs.acceptance.outputs.version }}
           path: |
-            output/installer/mertensiaos-installer.iso
+            output/installer/mertensiaos*installer.iso
             output/installer/release.json
             output/installer/SHA256SUMS
             output/installer/SHA256SUMS.sigstore.json
@@ -260,12 +273,12 @@ jobs:
         env:
           RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
           REGISTRY_AUTH_FILE: /root/.docker/config.json
-        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py testing "$RELEASE_DIGEST"
+        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py testing "$RELEASE_DIGEST" --desktop "$DESKTOP"
       - name: Promote the same passing digest to latest
         env:
           RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
           REGISTRY_AUTH_FILE: /root/.docker/config.json
-        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py latest "$RELEASE_DIGEST"
+        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py latest "$RELEASE_DIGEST" --desktop "$DESKTOP"
       - name: Remove registry credentials
         if: always()
         run: sudo rm -f /root/.docker/config.json

@@ -1,0 +1,22 @@
+# Add Plasma to the verified desktop. GDM, setup, oo7 and the Flatpak update
+# service stay shared with GNOME.
+ARG BASE_IMAGE
+FROM scratch AS plasma-files
+COPY scripts/locked-rpms.py scripts/check-desktop-policy.py scripts/configure-plasma.sh /
+COPY system/config/plasma /plasma
+
+FROM ${BASE_IMAGE}
+ARG RPM_INPUT_MODE=locked
+ARG INPUT_LOCK_REVISION
+ARG SOURCE_DATE_EPOCH=946684800
+LABEL org.mertensiaos.desktop=plasma org.mertensiaos.input-lock="${INPUT_LOCK_REVISION}"
+RUN --mount=type=bind,from=plasma-files,target=/run/plasma-build,ro \
+    python3 /run/plasma-build/locked-rpms.py "$RPM_INPUT_MODE" plasma install \
+      --setopt=install_weak_deps=False \
+      plasma-desktop plasma-workspace plasma-systemsettings kwin \
+      plasma-nm plasma-pa plasma-systemmonitor plasma-disks kscreen powerdevil \
+      bluedevil breeze-gtk kde-gtk-config polkit-kde xdg-desktop-portal-kde \
+      plasma-discover plasma-discover-flatpak \
+      dolphin konsole kate ark spectacle gwenview okular \
+    && bash /run/plasma-build/configure-plasma.sh
+RUN bootc container lint --fatal-warnings --no-truncate
