@@ -187,6 +187,7 @@ class AccountBackendStaticTests(unittest.TestCase):
                 }
             )
         operations.manager.CreateHome.assert_called_once()
+        self.assertEqual(operations.manager.CreateHome.call_args.kwargs["timeout"], 300)
         arguments = operations.manager.CreateHome.call_args.args
         self.assertEqual(len(arguments), 1)
         record = json.loads(arguments[0])
@@ -207,8 +208,20 @@ class AccountBackendStaticTests(unittest.TestCase):
         operations._manager = SimpleNamespace(AuthenticateHome=mock.Mock())
         operations.authenticate_home("alice", "correct horse battery staple")
         operations.manager.AuthenticateHome.assert_called_once_with(
-            "alice", '{"password":["correct horse battery staple"]}'
+            "alice", '{"password":["correct horse battery staple"]}', timeout=120
         )
+
+    def test_home_timeout_does_not_resubmit_or_report_a_wrong_password(self):
+        operations = accounts.SystemOperations()
+        timeout = system_ops.dbus.DBusException(name="org.freedesktop.DBus.Error.NoReply")
+        operations._manager = SimpleNamespace(CreateHome=mock.Mock(side_effect=timeout),
+                                               AuthenticateHome=mock.Mock(side_effect=timeout))
+        with mock.patch.object(system_ops, "hash_password", return_value="$6$test-hash"), \
+             self.assertRaisesRegex(validation.RequestError, "same username and password"):
+            operations.create_home(setup_request() | {"admin": True})
+        operations.manager.CreateHome.assert_called_once()
+        with self.assertRaisesRegex(validation.RequestError, "timed out"):
+            operations.authenticate_home("alice", "correct horse battery staple")
 
 
 class CallerIdentityTests(unittest.TestCase):

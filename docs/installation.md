@@ -60,8 +60,14 @@ restarting. The live session may still hold the recovery key.
 ## Set up your desktop
 
 On first boot, choose a device name, language, keyboard layout and time zone.
+If a slow VM shows the greeter again before you have created an account,
+send **Ctrl+Alt+F2** to return to setup. If the regional options fail to load,
+select **Retry loading settings**.
+
 Create your first administrator account with **Create account**, then use its
-password to sign in. The password unlocks your encrypted home. Keep it
+password to sign in. If account creation times out, wait a minute and try again
+with the same username and password. Setup checks for an existing encrypted
+home before resuming. The password unlocks your encrypted home. Keep it
 separately from the root recovery key, which unlocks the system volume.
 
 Once you sign in, [find and install apps](desktop.md#install-apps) or

@@ -81,7 +81,16 @@ class SystemOperations:
             # record returned by homed.
             "secret": {"password": [data["password"]]},
         }
-        self.manager.CreateHome(json.dumps(record, separators=(",", ":")))
+        # A D-Bus timeout does not cancel an in-flight LUKS creation.
+        try:
+            self.manager.CreateHome(json.dumps(record, separators=(",", ":")), timeout=300)
+        except dbus.DBusException as error:
+            if error.get_dbus_name() == "org.freedesktop.DBus.Error.NoReply":
+                raise RequestError(
+                    "The encrypted home may still be initializing. Wait a minute before trying again "
+                    "with the same username and password."
+                ) from error
+            raise
 
     def ensure_name_available(self, username: str) -> None:
         # Homed rejects both NSS user and group conflicts, including accounts
@@ -118,8 +127,10 @@ class SystemOperations:
 
         secret = json.dumps({"password": [password]}, separators=(",", ":"))
         try:
-            self.manager.AuthenticateHome(username, secret)
+            self.manager.AuthenticateHome(username, secret, timeout=120)
         except dbus.DBusException as error:
+            if error.get_dbus_name() == "org.freedesktop.DBus.Error.NoReply":
+                raise RequestError("Checking the encrypted home timed out. Please try again.") from error
             raise RequestError(
                 "the password does not unlock the recovered initial administrator"
             ) from error
