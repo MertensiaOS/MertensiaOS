@@ -8,13 +8,13 @@ either desktop for encrypted accounts and OS updates.
 
 ## Install apps
 
-1. Open **Software** from the launcher on either desktop.
+1. Open **Discover** on Plasma or **Software** on GNOME.
 2. Search for an app or browse the catalog. MertensiaOS uses Flathub for apps.
 3. Open the app's page and select **Install**. Find the app in the launcher once
    installation finishes.
 
-Use Software to [update your apps](updates.md#application-updates-and-permissions).
-To remove an app, find it in Software's **Installed** list and remove it from there.
+Use the same store to [update your apps](updates.md#application-updates-and-permissions).
+To remove an app, find it in the **Installed** list and remove it from there.
 
 ## Browse the web
 
@@ -22,8 +22,8 @@ Brave Origin opens web links by default. Its updates come with
 [system updates](updates.md#os-staging-and-restart). Restart when you're ready to
 start using the new version.
 
-To use a different browser, install it through **Software**, then open
-**Settings → Default Apps** and choose it as your web browser.
+To use a different browser, install it through your app store, then open
+**Default Applications** in Plasma System Settings or **Default Apps** in GNOME Settings and choose it as your web browser.
 
 ## Change your wallpaper
 

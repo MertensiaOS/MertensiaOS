@@ -8,9 +8,9 @@ Brave Origin is the default browser. MertensiaOS ships the native stable RPM
 with enforced site isolation. Browser updates arrive through OS releases and
 require a restart. See [Brave Origin](docs/brave.md) for policies, diagnostics and compatibility checks.
 
-GNOME Software discovers, installs and automatically updates Flatpak apps from
-Flathub. Updates requesting additional permissions stay pending for manual review
-in Software. OS updates use bootc: signed updates download daily on unmetered
+Use Discover on Plasma or Software on GNOME to install Flatpak apps from
+Flathub. Both desktops share a background updater that leaves updates
+requesting additional permissions pending for manual review. OS updates use bootc: signed updates download daily on unmetered
 connections and are staged for your next restart. A desktop notification tells
 you when an OS update is ready; automatic staging never requests a restart.
 Open **Mertensia System → OS Updates** to check and download updates, change

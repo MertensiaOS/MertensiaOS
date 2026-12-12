@@ -1,7 +1,7 @@
 # Automatic updates
 
-Use **Mertensia System → OS Updates** for MertensiaOS itself and **Software**
-for apps you installed. The preinstalled Brave Origin browser updates with
+Use **Mertensia System → OS Updates** for MertensiaOS itself. Use **Discover** on
+Plasma or **Software** on GNOME for apps you installed. The preinstalled Brave Origin browser updates with
 MertensiaOS. Open **Firmware** separately to check for device firmware updates.
 
 ## Desktop controls
@@ -20,13 +20,14 @@ still finish.
 
 ## Application updates and permissions
 
-Open **Software → Updates**. Software can update apps in the background by
-default. Apps use their new version the next time you open them.
+Open **Discover → Updates** on Plasma or **Software → Updates** on GNOME.
+Background app updates are enabled by default on both desktops. Apps use their new version the next time you open them.
 
-If an update requests additional permissions, open its details and review the
-new access before updating. Check flagged apps before selecting **Update All**,
-since it can approve those permission changes. Use Software's preferences to
-change automatic app updates and notifications.
+Check flagged apps before selecting **Update All**. That action can approve
+new permissions. Discover may omit a warning that Software shows. On Plasma,
+press **Alt+Space** and run `gnome-software --mode=updates` to see the same
+permission checks used by the background updater. You can also change
+automatic app updates and notifications in Software's preferences.
 
 ## OS staging and restart
 

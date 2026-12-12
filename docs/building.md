@@ -131,7 +131,7 @@ sudo env MERTENSIA_DESKTOP=plasma bash scripts/iso-image.sh
 The result is `output/installer/mertensiaos-plasma-installer.iso`. The default
 GNOME ISO, its checksum cache and its local image tags stay separate. Both
 editions use the same installer and first-boot session. Plasma adds a Wayland
-desktop, Dolphin, Konsole, Kate, Spectacle, Gwenview, Okular and Ark on top of
+desktop, Discover, Dolphin, Konsole, Kate, Spectacle, Gwenview, Okular and Ark on top of
 the GNOME payload. GDM still handles encrypted-home login.
 
 Until the first input refresh containing Plasma lands, the development build

@@ -17,6 +17,16 @@ class DesktopUpdateTests(unittest.TestCase):
         self.state = {"record": {}, "current": True, "supported": True, "running": False,
                       "failed": False, "timer_enabled": True, "timer_active": True}
 
+    def test_application_updates_open_the_active_store_without_starting_updates(self):
+        from mertensia.updates import ui
+
+        for desktop, command in (("GNOME", ["/usr/bin/gnome-software", "--mode=updates"]),
+                                 ("KDE:Plasma", ["/usr/bin/plasma-discover", "--mode", "update"])):
+            with self.subTest(desktop=desktop), mock.patch.dict(ui.os.environ, {"XDG_CURRENT_DESKTOP": desktop}), \
+                 mock.patch.object(ui.Gio.Subprocess, "new") as launch:
+                ui.UpdatesView._open_software(None)
+                launch.assert_called_once_with(command, ui.Gio.SubprocessFlags.NONE)
+
     def test_restart_requests_the_active_desktops_confirmation_prompt(self):
         from mertensia.updates import ui
 

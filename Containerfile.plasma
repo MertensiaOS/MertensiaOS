@@ -16,6 +16,7 @@ RUN --mount=type=bind,from=plasma-files,target=/run/plasma-build,ro \
       plasma-desktop plasma-workspace plasma-systemsettings kwin \
       plasma-nm plasma-pa plasma-systemmonitor plasma-disks kscreen powerdevil \
       bluedevil breeze-gtk kde-gtk-config polkit-kde xdg-desktop-portal-kde \
+      plasma-discover plasma-discover-flatpak \
       dolphin konsole kate ark spectacle gwenview okular \
     && bash /run/plasma-build/configure-plasma.sh
 RUN bootc container lint --fatal-warnings --no-truncate

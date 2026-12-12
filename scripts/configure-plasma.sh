@@ -30,8 +30,24 @@ grep -Fxq 'org.freedesktop.impl.portal.Secret=oo7-portal' "$portals"
 profile=/usr/share/kde-settings/kde-profile/default/xdg/kde-mimeapps.list
 sed -i '/^application\/x-rpm=/d; /org.mozilla.firefox.desktop/d' "$profile"
 install -Dm0644 /usr/share/applications/gnome-mimeapps.list /etc/xdg/kde-mimeapps.list
-systemctl --global add-wants plasma-workspace.target gnome-software.service
-test -L /etc/systemd/user/plasma-workspace.target.wants/gnome-software.service
+cat >> /etc/xdg/kde-mimeapps.list <<'EOF'
+application/vnd.flatpak=org.kde.discover.desktop;
+application/vnd.flatpak.ref=org.kde.discover.desktop;
+application/vnd.flatpak.repo=org.kde.discover.desktop;
+x-scheme-handler/appstream=org.kde.discover.urlhandler.desktop;
+x-scheme-handler/flatpak+https=org.kde.discover.flatpak.desktop;
+EOF
+
+# Only the shared updater should schedule background transactions. Keep
+# firmware in Firmware and hide Discover's unused update scheduler settings.
+rm /usr/lib64/qt6/plugins/discover/fwupd-backend.so \
+   /usr/share/applications/kcm_updates.desktop
+find /usr/lib64/qt6/plugins -name kcm_updates.so -delete
+sed -i '/^\[Desktop Entry\]$/a NotShowIn=KDE;' /usr/share/applications/org.gnome.Software.desktop
+# plasma-workspace.target runs before graphical-session.target, while
+# gnome-software.service runs after it. Avoid an ordering cycle at login.
+systemctl --global add-wants graphical-session.target gnome-software.service
+test -L /etc/systemd/user/graphical-session.target.wants/gnome-software.service
 
 # Reuse the same wallpaper pairs as GNOME, including dark mode variants.
 for name in quiet-bloom petal-contours violet-hour; do

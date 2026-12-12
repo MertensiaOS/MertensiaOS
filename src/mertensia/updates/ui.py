@@ -12,6 +12,10 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from . import client
 
 
+def is_plasma():
+    return "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
+
+
 def version_label(deployment):
     deployment = deployment or {}
     return deployment.get("version") or deployment.get("digest") or "Not available yet"
@@ -114,8 +118,9 @@ class UpdatesView(Adw.Bin):
         details.add_row(row)
         diagnostics.add(details)
         self.page.add(diagnostics)
-        apps = Adw.PreferencesGroup(description="Application updates and permissions are managed separately in Software.")
-        software = Adw.ButtonRow(title="Open Software", start_icon_name="system-software-install-symbolic")
+        store = "Discover" if is_plasma() else "Software"
+        apps = Adw.PreferencesGroup(description=f"Review application updates and permissions in {store}.")
+        software = Adw.ButtonRow(title=f"Open {store}", start_icon_name="system-software-install-symbolic")
         software.connect("activated", self._open_software)
         apps.add(software)
         self.page.add(apps)
@@ -232,7 +237,7 @@ class UpdatesView(Adw.Bin):
     def _restart():
         # Let the session own confirmation, inhibitors and logout.
         connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
+        if is_plasma():
             request = ("org.kde.LogoutPrompt", "/LogoutPrompt", "org.kde.LogoutPrompt", "promptReboot")
         else:
             request = ("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager", "Reboot")
@@ -240,6 +245,8 @@ class UpdatesView(Adw.Bin):
 
     def _open_software(self, *_args):
         try:
-            Gio.Subprocess.new(["/usr/bin/gnome-software", "--mode=updates"], Gio.SubprocessFlags.NONE)
+            command = (["/usr/bin/plasma-discover", "--mode", "update"] if is_plasma()
+                       else ["/usr/bin/gnome-software", "--mode=updates"])
+            Gio.Subprocess.new(command, Gio.SubprocessFlags.NONE)
         except GLib.Error as error:
             self.toasts.add_toast(Adw.Toast(title=str(error)))

@@ -55,6 +55,8 @@ jobs:
           if [[ "$DESKTOP" == plasma ]]; then
             sudo python3 scripts/build-inputs.py build payload localhost/mertensiaos:plasma-parent
             sudo python3 scripts/build-inputs.py build plasma localhost/mertensiaos:plasma-base --parent localhost/mertensiaos:plasma-parent
+            sudo bash scripts/validate-image.sh localhost/mertensiaos:plasma-base
+            sudo bash scripts/test-flatpak-updates.sh localhost/mertensiaos:plasma-base
             args+=(--base-image localhost/mertensiaos:plasma-base)
           elif [[ -n "$BASELINE_IMAGE" || -n "$CANDIDATE_IMAGE" ]]; then
             [[ -n "$BASELINE_IMAGE" && -n "$CANDIDATE_IMAGE" ]]
