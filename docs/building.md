@@ -120,6 +120,31 @@ modules to preserve the cache during UI development.
 See [local performance measurements](build-performance.md) for timings and the
 storage costs behind this layout.
 
+## KDE Plasma
+
+From the repository root, run this command to build the Plasma edition.
+
+```sh
+sudo env MERTENSIA_DESKTOP=plasma bash scripts/iso-image.sh
+```
+
+The result is `output/installer/mertensiaos-plasma-installer.iso`. The default
+GNOME ISO, its checksum cache and its local image tags stay separate. Both
+editions use the same installer and first-boot session. Plasma adds a Wayland
+desktop, Dolphin, Konsole, Kate, Spectacle, Gwenview, Okular and Ark on top of
+the GNOME payload. GDM still handles encrypted-home login.
+
+Until the first input refresh containing Plasma lands, the development build
+needs network access to resolve and verify additional Fedora RPMs. The signed
+release workflow requires the combined lock. Subsequent refreshes record the
+extra transaction and both final inventories in the same retained bundle.
+
+Test the built payload with the normal installer and recovery harness.
+
+```sh
+sudo bash scripts/test-iso.sh --build --base-image localhost/mertensiaos:plasma-base
+```
+
 ## Production
 
 Publish and sign the payload first, as described in [releases](releases.md).

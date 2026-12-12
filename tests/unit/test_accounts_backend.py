@@ -106,6 +106,7 @@ class BackendTestCase(unittest.TestCase):
             state=root / "var/lib/mertensia/firstboot-state.json",
             lock=root / "run/lock/mertensia/accounts.lock",
             gdm_config=root / "etc/gdm/custom.conf",
+            plasma_session=root / "plasma.desktop",
         )
         self.setup_caller = accounts.Caller(1000, accounts.SETUP_USER, False)
         self.admin_caller = accounts.Caller(1001, "owner", True)
@@ -227,6 +228,17 @@ class CallerIdentityTests(unittest.TestCase):
 
 
 class AccountLifecycleTests(BackendTestCase):
+    def test_retirement_selects_plasma_only_when_installed(self):
+        operations = accounts.SystemOperations()
+        for plasma in (False, True):
+            if plasma:
+                self.paths.plasma_session.touch()
+            with self.subTest(plasma=plasma), mock.patch.object(system_ops.subprocess, "run"):
+                operations.retire_setup_account(self.paths)
+                config = self.paths.gdm_config.read_text()
+                self.assertIn("AutomaticLoginEnable=False", config)
+                self.assertEqual("FallbackSession=plasma" in config, plasma)
+
     def run_setup_helper(self, operations):
         process_request = accounts.process_request
         output = io.StringIO()

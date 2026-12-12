@@ -47,8 +47,9 @@ def checksum(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def recipe():
-    return {name: checksum(ROOT / name) for name in RECIPE}
+def recipe(plasma=False):
+    files = RECIPE + ("Containerfile.plasma",) if plasma else RECIPE
+    return {name: checksum(ROOT / name) for name in files}
 
 
 def input_id(lock):
@@ -57,7 +58,8 @@ def input_id(lock):
 
 def read_lock(path=LOCK):
     lock = json.loads(path.read_bytes())
-    if lock["schema"] != 1 or set(lock["inputs"]["transactions"]) != TRANSACTIONS:
+    expected = TRANSACTIONS | {"plasma"} if "plasma_inventory" in lock["inputs"] else TRANSACTIONS
+    if lock["schema"] != 1 or set(lock["inputs"]["transactions"]) != expected:
         raise ValueError("Incomplete or unsupported build-input lock")
     if not re.fullmatch(re.escape(REPOSITORY) + r"@sha256:[a-f0-9]{64}", lock["bundle"]):
         raise ValueError("Build-input bundle must use an immutable digest in the official repository")
@@ -141,8 +143,20 @@ def build(kind, image, parent, snapshot, lock, *, refresh=False, args=()):
         containerfile = "Containerfile"
     else:
         options += ["--build-arg", f"BASE_IMAGE={parent}"]
-        containerfile = "Containerfile.installer"
+        containerfile = "Containerfile." + kind
     run(*podman, "build", *options, *args, "-f", containerfile, "-t", image, ".")
+
+
+def installer_manifest(inputs, parent_inventory):
+    # Shared dependencies (e.g. kde-filesystem) are already installed in
+    # Plasma. Omit only exact inventory matches from the expected RPM delta.
+    transaction = inputs["transactions"]["installer"]
+    shared = set(transaction["added"]).intersection(parent_inventory)
+    adjusted = transaction | {
+        "added": [row for row in transaction["added"] if row not in shared],
+        "packages": [rpm for rpm in transaction["packages"] if rpm["rpm"] not in shared],
+    }
+    return inputs | {"transactions": inputs["transactions"] | {"installer": adjusted}}
 
 
 def normal_build(args):
@@ -150,11 +164,23 @@ def normal_build(args):
     config = json.loads(CONFIG.read_text())
     if any(lock["inputs"][name] != config[name] for name in config):
         raise ValueError("Configure tool/Fedora updates through the lock refresh")
-    if lock["inputs"]["recipe"] != recipe():
+    has_plasma = "plasma_inventory" in lock["inputs"]
+    if lock["inputs"]["recipe"] != recipe(has_plasma):
         raise ValueError("RPM build recipe changed; refresh build-inputs/lock.json")
     options = ["--jobs", args.jobs, "--pull=missing"]
     if args.no_cache:
         options.append("--no-cache")
+    if args.kind == "plasma":
+        if get_inventory(args.parent) != lock["inputs"]["payload_inventory"]:
+            raise ValueError("Plasma requires the locked GNOME parent inventory")
+        if not has_plasma:
+            if args.mode != "development":
+                raise ValueError("Refresh the input lock before releasing Plasma")
+            # Bootstrap development builds until the first combined refresh lands.
+            print("Resolving Fedora-signed Plasma packages for development", flush=True)
+            with tempfile.TemporaryDirectory(prefix="mertensia-plasma-") as work:
+                build("plasma", args.image, args.parent, Path(work), lock, refresh=True, args=options)
+            return
     if args.kind == "installer":
         source = args.source or args.parent
         if args.mode == "production":
@@ -176,14 +202,21 @@ def normal_build(args):
             directory.mkdir()
             acquire(lock, directory)
         verify_snapshot(lock, directory)
-        (directory / "manifest.json").write_bytes(canonical(lock["inputs"]))
+        manifest = lock["inputs"]
+        if args.kind == "installer":
+            parent = get_inventory(args.parent)
+            if "plasma-desktop" in {row.split("\t", 1)[0] for row in parent}:
+                if args.mode == "production" and parent != manifest.get("plasma_inventory"):
+                    raise ValueError("Plasma installer requires the locked Plasma inventory")
+                manifest = installer_manifest(manifest, parent)
+        (directory / "manifest.json").write_bytes(canonical(manifest))
         if args.kind == "installer" and args.boot_layout == "sealed-composefs":
             (directory / "installer-boot-layout").write_text(args.boot_layout + "\n")
             # Keep volume-dependent layers out of the ordinary installer cache.
             options.append("--layers=false")
         options += [item for label in args.label for item in ("--label", label)]
         build(args.kind, args.image, args.parent, directory, lock, args=options)
-    if args.kind == "payload" and get_inventory(args.image) != lock["inputs"]["payload_inventory"]:
+    if args.kind in ("payload", "plasma") and get_inventory(args.image) != lock["inputs"][args.kind + "_inventory"]:
         raise ValueError("Payload package inventory differs from the build-input lock")
 
 
@@ -195,12 +228,13 @@ def base_for(config):
     return reference.split(":")[0] + "@" + manifest["digest"]
 
 
-def collect(snapshot, draft, config, base, payload):
-    lock = {"schema": 1, "inputs": config | {"base": base, "recipe": recipe()}}
+def collect(snapshot, draft, config, base, payload, plasma):
+    lock = {"schema": 1, "inputs": config | {"base": base, "recipe": recipe(plasma=True)}}
     lock["inputs"]["transactions"] = {
-        name: json.loads((snapshot / name / "transaction.json").read_text()) for name in sorted(TRANSACTIONS)
+        name: json.loads((snapshot / name / "transaction.json").read_text()) for name in sorted(TRANSACTIONS | {"plasma"})
     }
     lock["inputs"]["payload_inventory"] = get_inventory(payload)
+    lock["inputs"]["plasma_inventory"] = get_inventory(plasma)
     verify_snapshot(lock, snapshot)
     draft.write_bytes(canonical(lock))
 
@@ -214,7 +248,9 @@ def refresh(args):
     payload = "localhost/mertensiaos:input-refresh"
     build("payload", payload, None, snapshot, lock, refresh=True, args=("--jobs", args.jobs))
     build("installer", "localhost/mertensiaos:installer-input-refresh", payload, snapshot, lock, refresh=True)
-    collect(snapshot, args.draft, config, base, payload)
+    plasma = "localhost/mertensiaos:plasma-input-refresh"
+    build("plasma", plasma, payload, snapshot, lock, refresh=True)
+    collect(snapshot, args.draft, config, base, payload, plasma)
 
 
 def retained_digest(tag):
@@ -285,7 +321,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="action", required=True)
     build_parser = commands.add_parser("build")
-    build_parser.add_argument("kind", choices=("payload", "installer"))
+    build_parser.add_argument("kind", choices=("payload", "plasma", "installer"))
     build_parser.add_argument("image")
     build_parser.add_argument("--parent")
     build_parser.add_argument("--source")
@@ -309,8 +345,8 @@ def main():
     args = cli.parse_args()
     try:
         if args.action == "build":
-            if args.kind == "installer" and not args.parent:
-                cli.error("an installer build requires --parent")
+            if args.kind != "payload" and not args.parent:
+                cli.error("installer and plasma builds require --parent")
             normal_build(args)
         elif args.action == "refresh":
             refresh(args)

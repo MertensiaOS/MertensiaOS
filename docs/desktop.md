@@ -1,14 +1,16 @@
 # Use the desktop
 
 After signing in, press the **Super** key (usually marked with a Windows logo)
-to open the GNOME Activities overview. Start typing an app's name to find it.
-Search for **Settings** to change your display, network and other preferences.
+to open GNOME Activities or the Plasma application launcher. Start typing an app's name to find it.
+Search for **Settings** on GNOME or **System Settings** on Plasma to change
+your display, network and other preferences. Use **Mertensia System** on
+either desktop for encrypted accounts and OS updates.
 
 ## Install apps
 
-1. Open **Software** from the Activities overview.
+1. Open **Software** from the launcher on either desktop.
 2. Search for an app or browse the catalog. MertensiaOS uses Flathub for apps.
-3. Open the app's page and select **Install**. Find the app in Activities once
+3. Open the app's page and select **Install**. Find the app in the launcher once
    installation finishes.
 
 Use Software to [update your apps](updates.md#application-updates-and-permissions).
@@ -25,7 +27,8 @@ To use a different browser, install it through **Software**, then open
 
 ## Change your wallpaper
 
-Open **Settings → Appearance**. Choose a light or dark style, or pick a wallpaper
+On Plasma, right-click the desktop and choose **Desktop and Wallpaper**.
+On GNOME, open **Settings → Appearance**. Choose a light or dark style, or pick a wallpaper
 such as Quiet Bloom, Petal Contours or Violet Hour.
 
 ## Share your computer

@@ -1,5 +1,15 @@
 # Releases and updates
 
+## Plasma releases
+
+Select `plasma` in **Publish signed release** on main and enable `build_iso`
+for signed installation media. The default lock-change run publishes GNOME.
+Run the Plasma workflow for each refreshed lock to keep both editions current.
+Plasma uses `plasma-testing` and `plasma-latest` in the same trusted repository.
+Its first upgrade test starts from the verified GNOME baseline. Later tests
+use the previous Plasma release. The release artifact contains
+`mertensiaos-plasma-installer.iso` and the same verification files as GNOME.
+
 ## Trust and credentials
 
 The release job requests a GitHub OIDC token with `id-token: write`. Cosign
@@ -113,7 +123,7 @@ date, workflow run number and attempt.
 Installed systems receive bootc updates directly from the registry. Routine
 releases still build disposable installer media for VM tests. To also produce a
 distributable installer, dispatch **Publish signed release** from `main` with
-`build_iso` enabled. The installer targets `latest`, and the workflow saves the
+`build_iso` enabled. The installer targets `latest` or `plasma-latest` by edition. The workflow saves the
 ISO, metadata and signed checksums as artifacts for 30 days. Save these files
 together for long-term distribution.
 

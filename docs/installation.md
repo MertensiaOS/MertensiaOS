@@ -19,6 +19,10 @@ your files from a backup before installing on a physical computer.
 
 ## Prepare the installation media
 
+Choose the GNOME or KDE Plasma edition. Both use the same GNOME-based live
+installer and setup screens. The desktop choice takes effect when you sign
+in to your new account.
+
 You need the installer ISO and its matching release metadata, checksums and
 signature bundle. Installer downloads are published separately from system
 updates and availability can vary. Ask in [Discord](https://discord.gg/BXJByrmMr)

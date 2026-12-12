@@ -28,7 +28,7 @@ elif [[ "${GITHUB_WORKFLOW_REF:-}" != "${WORKFLOW_IDENTITY#https://github.com/}"
   echo "Release publishing requires OIDC from the trusted GitHub Actions workflow" >&2
   exit 2
 fi
-if [[ ! "$VERSION" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$VERSION" == latest || "$VERSION" == testing ]]; then
+if [[ ! "$VERSION" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$VERSION" == latest || "$VERSION" == testing || "$VERSION" == plasma-latest || "$VERSION" == plasma-testing ]]; then
   echo "Expected an immutable version tag" >&2
   exit 2
 fi

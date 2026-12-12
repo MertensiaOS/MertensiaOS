@@ -51,7 +51,15 @@ def release_order(config):
     return tuple(map(int, value.split(".")))
 
 
-def baseline():
+def baseline(desktop="gnome"):
+    if desktop == "plasma":
+        digest = resolve("plasma-latest", optional=True)
+        if digest:
+            verify(f"{REPO}@{digest}")
+            return "plasma-latest", digest
+        # The first Plasma release must pass an upgrade from the signed
+        # GNOME base too. Never treat a registry failure as a missing tag.
+
     latest = resolve("latest", optional=True)
     channel = "latest" if latest else "testing"
     digest = latest or resolve("testing")
@@ -59,22 +67,28 @@ def baseline():
     return channel, digest
 
 
-def promote(channel, digest):
+def promote(channel, digest, desktop="gnome"):
     image = f"{REPO}@{digest}"
     verify(image)
     candidate = labels(digest)
-    latest = resolve("latest", optional=True)
-    testing = resolve("testing", optional=True)
+    if candidate.get(PREFIX + "desktop", "gnome") != desktop:
+        raise ValueError("Candidate desktop does not match the release channel")
+    prefix = "plasma-" if desktop == "plasma" else ""
+    latest = resolve(prefix + "latest", optional=True)
+    testing = resolve(prefix + "testing", optional=True)
     if latest == digest:
         raise ValueError("Candidate is already stable")
     previous = candidate.get(PREFIX + "upgrade-baseline", "")
     baseline_channel, _, baseline_digest = previous.partition("@")
-    if baseline_channel not in {"latest", "testing"} or not DIGEST.fullmatch(baseline_digest):
+    if not DIGEST.fullmatch(baseline_digest):
         raise ValueError("Candidate is missing its signed upgrade baseline")
     if latest:
-        if (baseline_channel, baseline_digest) != ("latest", latest):
+        if (baseline_channel, baseline_digest) != (prefix + "latest", latest):
             raise ValueError("Stable changed since this candidate's upgrade gate ran")
         verify(f"{REPO}@{latest}")
+    elif desktop == "plasma":
+        if (baseline_channel, baseline_digest) != baseline():
+            raise ValueError("Plasma bootstrap baseline changed since the upgrade gate ran")
     elif baseline_channel != "testing":
         raise ValueError("Stable was deleted after the candidate's upgrade gate ran")
     else:
@@ -92,7 +106,7 @@ def promote(channel, digest):
         verify(f"{REPO}@{testing}")
         if order <= release_order(labels(testing)):
             raise ValueError("Candidate is older than the testing release")
-    verify(image, f"docker://{REPO}:{channel}")
+    verify(image, f"docker://{REPO}:{prefix}{channel}")
 
 
 def metadata(digest, destination):
@@ -107,10 +121,13 @@ def metadata(digest, destination):
     rows = output("podman", "run", "--rm", "--network=none", "--entrypoint", "/usr/bin/rpm", local,
                   "-qa", "--qf", "%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n")
     packages = sorted(row for row in rows.splitlines() if not row.startswith("gpg-pubkey\t"))
-    if packages != lock["payload_inventory"]:
+    desktop = config.get(PREFIX + "desktop", "gnome")
+    inventory = "plasma_inventory" if desktop == "plasma" else "payload_inventory"
+    if packages != lock[inventory]:
         raise ValueError("Final signed candidate inventory differs from the release lock")
     data = {
         "schema": 1,
+        "desktop": desktop,
         "image": image,
         "oci_digest": digest,
         "source_commit": config["org.opencontainers.image.revision"],
@@ -129,10 +146,11 @@ def main():
     cli.add_argument("action", choices=("baseline", "testing", "latest", "metadata"))
     cli.add_argument("digest", nargs="?")
     cli.add_argument("destination", nargs="?", type=Path)
+    cli.add_argument("--desktop", choices=("gnome", "plasma"), default="gnome")
     args = cli.parse_args()
     try:
         if args.action == "baseline":
-            channel, digest = baseline()
+            channel, digest = baseline(args.desktop)
             print(f"channel={channel}\ndigest={digest}")
         else:
             if not args.digest or not DIGEST.fullmatch(args.digest):
@@ -142,7 +160,7 @@ def main():
                     cli.error("Supply the destination for release metadata")
                 metadata(args.digest, args.destination)
             else:
-                promote(args.action, args.digest)
+                promote(args.action, args.digest, args.desktop)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         cli.exit(1, f"Release: {error}\n")
 

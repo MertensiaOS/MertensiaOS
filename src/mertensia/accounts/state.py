@@ -20,6 +20,7 @@ class LifecyclePaths:
     state: Path = Path("/var/lib/mertensia/firstboot-state.json")
     lock: Path = Path("/run/lock/mertensia/accounts.lock")
     gdm_config: Path = Path("/etc/gdm/custom.conf")
+    plasma_session: Path = Path("/usr/share/wayland-sessions/plasma.desktop")
 
 
 DEFAULT_PATHS = LifecyclePaths()

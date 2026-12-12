@@ -380,6 +380,24 @@ journals. The suite also verifies root/home authentication and recovery-event
 metadata after rollback. Missing automatic-recovery coverage is explicitly
 reported as skipped on ordinary runs without fixtures.
 
+## Plasma acceptance
+
+The ISO smoke workflow runs GNOME and Plasma in separate jobs. Pull requests
+and manual runs also produce a seven-day `mertensiaos-plasma-development`
+artifact after the Plasma VM tests pass. The ISO in that archive is built
+without the test agent. Its checksum detects corruption. It is unsigned
+development media and follows a local image reference.
+
+Repeat the interactive checks below with the Plasma ISO. The installer and
+setup screens should use the restricted GNOME Shell session. After setup,
+sign in without selecting a session. Verify that Plasma starts, the home
+unlocks and the lock screen accepts the account password. Test Dolphin,
+Wi-Fi, audio, suspend, a Flatpak file chooser and a saved secret after logout.
+Confirm that Mertensia Accounts opens from the launcher, Software handles
+Flatpak permission changes and **Restart…** opens Plasma's confirmation
+dialog. Cancel it once. Verify update and recovery notifications. Switch to
+GNOME through GDM and back to Plasma to test remembered session choices.
+
 ## Interactive acceptance
 
 Before releasing, also boot the uninstrumented production ISO in a disposable

@@ -1,7 +1,7 @@
 # MertensiaOS
 [![Discord](https://img.shields.io/discord/1546401028751233094)](https://discord.gg/BXJByrmMr)
 
-MertensiaOS is a Fedora 45 bootc desktop with GNOME, an encrypted system volume,
+MertensiaOS is a Fedora 45 bootc desktop with GNOME or KDE Plasma, an encrypted system volume,
 TPM-backed root unlock, and separate encrypted homes managed by systemd-homed.
 
 Brave Origin is the default browser. MertensiaOS ships the native stable RPM
@@ -43,7 +43,11 @@ sudo dnf install podman bash
 sudo bash scripts/iso-image.sh
 ```
 
-The ISO is written to `output/installer/mertensiaos-installer.iso`. Development
+This writes `output/installer/mertensiaos-installer.iso` (GNOME). To build
+[KDE Plasma](docs/building.md#kde-plasma) alongside it, run
+`sudo env MERTENSIA_DESKTOP=plasma bash scripts/iso-image.sh`.
+
+Development
 images use a local update reference; they are intended for local testing.
 For a direct development VM disk with a `testing` account, run
 `sudo bash scripts/vm-image.sh`. That disk bypasses the ISO installer and is

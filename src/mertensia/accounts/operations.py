@@ -141,9 +141,12 @@ class SystemOperations:
     def retire_setup_account(self, paths: LifecyclePaths) -> None:
         # Idempotent: the path unit invokes this again after updates and on
         # boots where an earlier retirement attempt was interrupted.
+        # GDM restarts after retirement. Keep the disposable setup session
+        # on GNOME and honor users' saved session choices thereafter.
+        fallback = "FallbackSession=plasma\n" if paths.plasma_session.is_file() else ""
         state.atomic_write(
             paths.gdm_config,
-            "[daemon]\nAutomaticLoginEnable=False\n",
+            "[daemon]\nAutomaticLoginEnable=False\n" + fallback,
             0o644,
         )
         subprocess.run(

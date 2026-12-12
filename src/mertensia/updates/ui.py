@@ -1,6 +1,7 @@
 """OS update view; IPC runs in workers and downloads belong to systemd."""
 
 from datetime import datetime
+import os
 import threading
 
 import gi
@@ -229,11 +230,13 @@ class UpdatesView(Adw.Bin):
 
     @staticmethod
     def _restart():
-        # GNOME owns the confirmation dialog, session inhibitors and logout flow.
+        # Let the session own confirmation, inhibitors and logout.
         connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        connection.call_sync("org.gnome.SessionManager", "/org/gnome/SessionManager",
-                             "org.gnome.SessionManager", "Reboot", None, None,
-                             Gio.DBusCallFlags.NONE, 10000, None)
+        if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
+            request = ("org.kde.LogoutPrompt", "/LogoutPrompt", "org.kde.LogoutPrompt", "promptReboot")
+        else:
+            request = ("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager", "Reboot")
+        connection.call_sync(*request, None, None, Gio.DBusCallFlags.NONE, 10000, None)
 
     def _open_software(self, *_args):
         try:
