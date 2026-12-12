@@ -23,9 +23,14 @@ def prepare_manifest(manifest, epoch, metadata_recipe):
     if len(payload_stages) != 1:
         raise SystemExit("Expected one offline payload copy stage in the ISO manifest")
     options = payload_stages[0]["options"]
-    if options["destination"]["type"] != "containers-storage":
+    if options["destination"] != {"type": "containers-storage"}:
         raise SystemExit("Unexpected destination for the ISO payload copy stage")
-    options["destination"] = {"type": "oci", "path": "/usr/lib/mertensia-installer/payload"}
+    # Keep the unpacked overlay layers so SquashFS can deduplicate their
+    # files against the live root. Normalize the store before SELinux labeling.
+    live_stages.append({
+        "type": "org.mertensia.iso-metadata",
+        "options": {"recipe": metadata_recipe, "store": True},
+    })
     # Image Builder labels its build environment. The separate root that gets
     # compressed into the live SquashFS also needs the installer's file labels.
     live_stages.append({

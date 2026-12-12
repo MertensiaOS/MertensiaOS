@@ -1,6 +1,7 @@
 """ISO timestamp normalization preserves the filesystem contents."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import runpy
@@ -13,6 +14,7 @@ import unittest
 
 STAGE = Path(__file__).resolve().parents[2] / "scripts/iso-metadata.py"
 stage = runpy.run_path(str(STAGE))
+normalize_store = stage["normalize_store"]
 normalize_fat = stage["normalize_fat"]
 normalize_tree_times = stage["normalize_tree_times"]
 prepare_manifest = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))["prepare_manifest"]
@@ -116,14 +118,62 @@ class IsoMetadataTests(unittest.TestCase):
         prepare_manifest(manifest, 946684800, "recipe")
 
         self.assertEqual(len(build_stages), 1)
-        self.assertEqual(live_stages[1]["options"]["destination"]["type"], "oci")
+        self.assertEqual(live_stages[1]["options"]["destination"], {"type": "containers-storage"})
         self.assertEqual(live_stages[2], {
+            "type": "org.mertensia.iso-metadata", "options": {"recipe": "recipe", "store": True},
+        })
+        self.assertEqual(live_stages[3], {
             "type": "org.osbuild.selinux",
             "options": {
                 "file_contexts": "etc/selinux/targeted/contexts/files/file_contexts",
                 "exclude_paths": ["/sysroot"],
             },
         })
+
+    def test_store_is_repeatable_and_preserves_layer_data_and_lower_order(self):
+        def fixture(store, names):
+            layers = []
+            overlay = store / "overlay"
+            (overlay / "l").mkdir(parents=True)
+            for i, name in enumerate(names):
+                layer_id = str(i) * 64
+                layer = overlay / layer_id
+                (layer / "diff").mkdir(parents=True)
+                (layer / "diff/link").write_text("payload")
+                (layer / "link").write_text(name)
+                (overlay / "l" / name).symlink_to(f"../{layer_id}/diff")
+                if i:
+                    (layer / "lower").write_text(":".join("l/" + n for n in reversed(names[:i])))
+                layers.append({"id": layer_id, "created": name, "diff-size": 42})
+            for kind in ("layers", "images"):
+                directory = store / f"overlay-{kind}"
+                directory.mkdir()
+                (directory / f"{kind}.lock").write_text(names[0])
+            (store / "overlay-layers/layers.json").write_text(json.dumps(layers))
+
+        def snapshot(store):
+            return {p.relative_to(store): os.readlink(p) if p.is_symlink() else p.read_bytes()
+                    for p in store.rglob("*") if p.is_symlink() or p.is_file()}
+
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory) / "a", Path(directory) / "b"
+            for store, names in ((first, "ABC"), (second, "DEF")):
+                fixture(store, [c * 26 for c in names])
+                normalize_store(store, 946684800)
+                overlay = store / "overlay"
+                lower = (overlay / ("2" * 64) / "lower").read_text().split(":")
+                self.assertEqual([(overlay / name).resolve() for name in lower],
+                                 [overlay / (c * 64) / "diff" for c in "10"])
+                self.assertEqual((overlay / lower[0] / "link").read_text(), "payload")
+                self.assertEqual(json.loads((store / "overlay-layers/layers.json").read_text())[0],
+                                 {"id": "0" * 64, "created": "2000-01-01T00:00:00Z", "diff-size": 42})
+            self.assertEqual(snapshot(first), snapshot(second))
+            normalize_store(first, 946684800)
+            self.assertEqual(snapshot(first), snapshot(second))
+            link = first / "overlay" / ("0" * 64) / "link"
+            link.write_text("../unexpected")
+            with self.assertRaisesRegex(ValueError, "Invalid overlay link"):
+                normalize_store(first, 946684800)
 
     def test_iso_tree_timestamps_include_directories_and_symlinks(self):
         with tempfile.TemporaryDirectory() as directory:

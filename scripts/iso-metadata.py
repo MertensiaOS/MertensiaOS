@@ -1,8 +1,11 @@
 #!/usr/bin/python3
-"""Normalize timestamps written into the installer ISO."""
+"""Normalize container store and filesystem metadata in the installer ISO."""
 
 from datetime import datetime, timezone
+import base64
+import json
 import os
+import re
 from pathlib import Path
 import struct
 
@@ -81,12 +84,58 @@ def normalize_tree_times(tree: Path, epoch: int) -> None:
     os.utime(tree, (epoch, epoch))
 
 
+def normalize_store(store: Path, epoch: int) -> None:
+    """Stabilize the fresh, offline containers/storage overlay store.
+
+    Only rewrite storage bookkeeping. Keep image manifests, layer diffs and
+    tar-split metadata untouched so containers/image can export the payload.
+    """
+    overlay = store / "overlay"
+    index = store / "overlay-layers/layers.json"
+    layers = json.loads(index.read_bytes())
+    links = {}
+    for layer in layers:
+        layer_id = layer["id"]
+        if not re.fullmatch(r"[0-9a-f]{64}", layer_id):
+            raise ValueError("Invalid overlay layer ID")
+        old = (overlay / layer_id / "link").read_text()
+        if not re.fullmatch(r"[A-Z2-7]{26}", old) or old in links:
+            raise ValueError("Invalid overlay link ID")
+        if os.readlink(overlay / "l" / old) != f"../{layer_id}/diff":
+            raise ValueError("Unexpected overlay link target")
+        # Match the overlay driver's short base32 IDs and mount option length.
+        links[old] = base64.b32encode(bytes.fromhex(layer_id)).decode("ascii")[:26]
+        layer["created"] = datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    if not links or len(set(links.values())) != len(links):
+        raise ValueError("Missing or colliding overlay layers")
+    for old in links:
+        (overlay / "l" / old).unlink()
+    for layer in layers:
+        directory = overlay / layer["id"]
+        link = directory / "link"
+        new = links[link.read_text()]
+        (overlay / "l" / new).symlink_to(f"../{directory.name}/diff")
+        link.write_text(new)
+        lower = directory / "lower"
+        if lower.exists():
+            parents = lower.read_text().split(":")
+            lower.write_text(":".join("l/" + links[parent.removeprefix("l/")] for parent in parents))
+    index.write_text(json.dumps(layers, separators=(",", ":")))
+    # A fresh store has no readers. Drop the random last-writer tokens.
+    for lock in ("overlay-images/images.lock", "overlay-layers/layers.lock"):
+        (store / lock).write_bytes(b"")
+
+
 def main():
     import osbuild.api
 
     args = osbuild.api.arguments()
     tree = Path(args["tree"])
     epoch = int(os.environ["SOURCE_DATE_EPOCH"])
+    if args["options"].get("store"):
+        normalize_store(tree / "var/lib/containers/storage", epoch)
+        return
     normalize_fat(tree / "images/efiboot.img", epoch)
     discinfo = tree / ".discinfo"
     _, content = discinfo.read_text().split("\n", 1)

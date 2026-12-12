@@ -161,9 +161,9 @@ sudo env MERTENSIA_BUILD_MODE=production \
 Replace the digest placeholder with the actual release digest. Production mode
 verifies the signature against the pinned GitHub workflow identity before
 importing the exact digest into the local store under a tag derived from that digest.
-Image Builder uses the local tag to copy the verified payload into a read-only
-OCI layout in the ISO. The live installer's policy permits that specific local
-path. The build accepts only an official
+Image Builder copies the verified payload under that local tag into the live
+system's container store. The installer uses the local image as its offline
+source. The build accepts only an official
 registry digest as input and does not rebuild the verified payload. Production installs
 also check target reachability before erasure and use bootc's enforced signature
 policy and fetch check. Networking is therefore required for production
@@ -312,8 +312,13 @@ DNF and dracut inside the build. The RPM build hostname is fixed, and the
 build checkpoints DNF's transaction history and drops generated caches before
 committing the layers. The Skopeo build trims compiler paths. The ISO build
 fixes Image Builder's manifest seed, sets the same source epoch on the
-osbuild pipelines and embeds the payload as an OCI layout. It also
-normalizes the timestamps inside the EFI filesystem and `.discinfo`.
+osbuild pipelines and embeds unpacked container layers. SquashFS stores
+identical files shared by the live desktop and the install image only once.
+Before SELinux labeling, the build makes overlay link names deterministic,
+normalizes layer creation times and clears temporary lock tokens in the
+offline store. Image manifests, layer contents and tar-split metadata stay
+unchanged. The build also normalizes the EFI filesystem and `.discinfo`
+timestamps.
 
 Use the same checkout, Podman version and build arguments for both runs. The
 following check rebuilds every payload layer twice and compares the local
