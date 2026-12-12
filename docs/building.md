@@ -314,6 +314,9 @@ committing the layers. The Skopeo build trims compiler paths. The ISO build
 fixes Image Builder's manifest seed, sets the same source epoch on the
 osbuild pipelines and embeds unpacked container layers. SquashFS stores
 identical files shared by the live desktop and the install image only once.
+The bootloader reads the live initramfs from `/images/pxeboot/initrd.img`.
+After copying it there, the build excludes that file from the live root
+while retaining the installed system's initramfs in the offline store.
 Before SELinux labeling, the build makes overlay link names deterministic,
 normalizes layer creation times and clears temporary lock tokens in the
 offline store. Image manifests, layer contents and tar-split metadata stay

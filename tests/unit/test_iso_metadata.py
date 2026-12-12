@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import struct
@@ -107,16 +108,29 @@ class IsoMetadataTests(unittest.TestCase):
             {"type": "org.osbuild.container-deploy"},
             {"type": "org.osbuild.skopeo", "options": {"destination": {"type": "containers-storage"}}},
         ]
+        copy = {"type": "org.osbuild.copy", "options": {"paths": [{
+            "from": "input://tree/lib/modules/7.3.8-300.fc45.x86_64/initramfs.img",
+            "to": "tree:///images/pxeboot/initrd.img",
+        }]}}
+        squash = {"type": "org.osbuild.squashfs", "options": {"exclude_paths": ["boot/efi/.*"]}}
         manifest = {"version": "2", "pipelines": [
             {"name": "build", "stages": build_stages},
             {"name": "os-tree", "stages": live_stages},
             {"name": "bootiso-tree", "stages": [
-                {"type": "org.osbuild.mkfs.fat"}, {"type": "org.osbuild.discinfo"},
+                copy, squash, {"type": "org.osbuild.mkfs.fat"}, {"type": "org.osbuild.discinfo"},
             ]},
         ]}
 
         prepare_manifest(manifest, 946684800, "recipe")
 
+        exclusions = squash["options"]["exclude_paths"]
+        self.assertEqual(exclusions[0], "boot/efi/.*")
+        pattern = exclusions[1].split("/")
+        self.assertEqual(pattern[:3], ["usr", "lib", "modules"])
+        self.assertTrue(re.search(pattern[3], "7.3.8-300.fc45.x86_64"))
+        self.assertFalse(re.search(pattern[3], "7.3.8-300.fc45.x86_64-extra"))
+        self.assertTrue(re.search(pattern[4], "initramfs.img"))
+        self.assertFalse(re.search(pattern[4], "initramfs.img.bak"))
         self.assertEqual(len(build_stages), 1)
         self.assertEqual(live_stages[1]["options"]["destination"], {"type": "containers-storage"})
         self.assertEqual(live_stages[2], {
@@ -129,6 +143,13 @@ class IsoMetadataTests(unittest.TestCase):
                 "exclude_paths": ["/sysroot"],
             },
         })
+
+    def test_missing_boot_copy_does_not_strip_the_initramfs(self):
+        exclude = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))["exclude_live_initramfs"]
+        squash = {"type": "org.osbuild.squashfs", "options": {"exclude_paths": []}}
+        with self.assertRaisesRegex(SystemExit, "initramfs copy"):
+            exclude([squash])
+        self.assertEqual(squash["options"]["exclude_paths"], [])
 
     def test_store_is_repeatable_and_preserves_layer_data_and_lower_order(self):
         def fixture(store, names):
