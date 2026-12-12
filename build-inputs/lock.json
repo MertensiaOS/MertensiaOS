@@ -1,7 +1,7 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:1bbf77f9d2cfdcf087985f8990c6ce2dab615cc65d228d0a122deed900049b08",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:3041067c58596448b87e36713f66fde1738fe77b4cd4c21c2d6888451a7a7fd7",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:6041e4178b12d5392df1365e68254768414c59c0ec0e6b48ecb8368d0ee05ed6",
+    "base": "quay.io/fedora/fedora-bootc@sha256:5f7f7ee93e2bd444090dca2d1cf8142b234282ca35efc8cd653a939a4fdeccb5",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "fedora": 45,
     "image_builder": "ghcr.io/osbuild/image-builder@sha256:8f64487df60471e7e3d13393f054a0809efdc61ac34700f8e1e033622bc81673",
@@ -2726,26 +2726,9 @@
         "removed": []
       },
       "fedora-update": {
-        "added": [
-          "curl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
-          "libcurl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm"
-        ],
-        "packages": [
-          {
-            "file": "curl-8.21.0-13.fc45.x86_64.rpm",
-            "rpm": "curl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
-            "sha256": "4583d16fc61b629ac10a2686088c43c91b3c30fad0ac3f4252611bd8092c4498"
-          },
-          {
-            "file": "libcurl-8.21.0-13.fc45.x86_64.rpm",
-            "rpm": "libcurl\t0\t8.21.0\t13.fc45\tx86_64\tcurl-8.21.0-13.fc45.src.rpm",
-            "sha256": "ba1407ead7a4b62edc13fbf7408ba7e203957559cb90b88eedb5d9b377ad580d"
-          }
-        ],
-        "removed": [
-          "curl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm",
-          "libcurl\t0\t8.21.0\t12.fc45\tx86_64\tcurl-8.21.0-12.fc45.src.rpm"
-        ]
+        "added": [],
+        "packages": [],
+        "removed": []
       },
       "gnome-control-center-builddep": {
         "added": [
