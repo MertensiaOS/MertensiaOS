@@ -38,10 +38,11 @@ if you need help finding a project-published installer. Follow the
 
 ## Install and save the root recovery key
 
-The installer should start automatically. On a slow, software-emulated VM,
-a login prompt can appear while the installer runs on the second virtual
-terminal. Send **Ctrl+Alt+F2** to the guest and allow the window time to draw.
-The live installer does not require a username or password.
+The installer starts automatically. In a slow, software-emulated VM, the login
+manager may show a sign-in screen before the installer finishes starting.
+Wait for the installer to come forward. If the prompt persists, send
+**Ctrl+Alt+F2** to the guest to reach the second virtual terminal. The live
+installer does not require a username or password.
 
 1. Open **Install MertensiaOS** in the live session and select **Start installation**.
 2. Let the installer check the firmware, TPM and memory. Select **Choose a disk**

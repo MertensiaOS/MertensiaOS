@@ -17,6 +17,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from mertensia.ui.branding import BRANDING, load_brand_style as _load_brand_style
+from mertensia.ui.session import foreground_setup
 
 
 HELPER = "/usr/libexec/mertensia-installer-helper"
@@ -606,9 +607,13 @@ class InstallerApp(Adw.Application):
         super().__init__(application_id="org.mertensia.Installer")
 
     def do_activate(self):
-        window = self.get_active_window() or InstallerWindow(self)
+        if window := self.get_active_window():
+            window.present()
+            return
+        window = InstallerWindow(self)
         window.fullscreen()
         window.present()
+        threading.Thread(target=foreground_setup, daemon=True).start()
 
 
 def main() -> int:

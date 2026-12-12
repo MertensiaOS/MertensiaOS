@@ -17,6 +17,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from mertensia.ui.branding import BRANDING, load_brand_style
+from mertensia.ui.session import foreground_setup
 from .picker import RegionalPicker
 # Keep the regional API available to the developer previews.
 from .regions import (
@@ -395,10 +396,15 @@ class SetupApp(Adw.Application):
         if self.firstboot and MARKER.exists():
             self.quit()
             return
-        window = self.get_active_window() or SetupWindow(self, self.firstboot)
+        if window := self.get_active_window():
+            window.present()
+            return
+        window = SetupWindow(self, self.firstboot)
         if self.firstboot:
             window.fullscreen()
         window.present()
+        if self.firstboot:
+            threading.Thread(target=foreground_setup, daemon=True).start()
 
 
 def main() -> int:
