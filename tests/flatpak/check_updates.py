@@ -78,7 +78,14 @@ def check_discover(before):
     """Read the real Discover Updates page on the private display."""
     import gi
     gi.require_version("Atspi", "2.0")
-    from gi.repository import Atspi, GLib
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Atspi, GLib, Gtk
+
+    theme = Gtk.IconTheme.new()
+    theme.set_theme_name("breeze")
+    for icon in ("software-update-available-symbolic", "system-software-install-symbolic"):
+        if not theme.has_icon(icon):
+            raise AssertionError(f"Missing Plasma update icon: {icon}")
 
     def items(node):
         if node is None:

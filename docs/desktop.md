@@ -28,6 +28,9 @@ To use a different browser, install it through your app store, then open
 ## Change your wallpaper
 
 On Plasma, right-click the desktop and choose **Desktop and Wallpaper**.
+The lock screen uses a plain violet background by default. Search for
+**Screen Locking** in System Settings to change it separately.
+
 On GNOME, open **Settings → Appearance**. Choose a light or dark style, or pick a wallpaper
 such as Quiet Bloom, Petal Contours or Violet Hour.
 

@@ -58,6 +58,8 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   rpm -q gnome-software
   if [[ -f /usr/share/wayland-sessions/plasma.desktop ]]; then
     rpm -q plasma-discover plasma-discover-flatpak
+    test -f /usr/share/plasma/wallpapers/org.kde.color/contents/config/main.xml
+    test "$(kreadconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin)" = org.kde.color
     test -L /etc/systemd/user/graphical-session.target.wants/gnome-software.service
     units=$(XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify plasma-workspace.target 2>&1) || {
       echo "$units" >&2

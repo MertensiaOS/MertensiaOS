@@ -49,6 +49,18 @@ sed -i '/^\[Desktop Entry\]$/a NotShowIn=KDE;' /usr/share/applications/org.gnome
 systemctl --global add-wants graphical-session.target gnome-software.service
 test -L /etc/systemd/user/graphical-session.target.wants/gnome-software.service
 
+# Breeze lacks these two GTK icons used by Mertensia System and notifications.
+mkdir -p /usr/share/icons/hicolor/scalable/status
+for source in /usr/share/icons/Adwaita/symbolic/{status/software-update-available,legacy/system-software-install}-symbolic.svg; do
+  test -s "$source"
+  ln -s "$source" /usr/share/icons/hicolor/scalable/status/
+done
+gtk-update-icon-cache -f /usr/share/icons/hicolor
+
+# Keep the password prompt independent of the desktop image on slow VMs.
+test -f /usr/share/plasma/wallpapers/org.kde.color/contents/config/main.xml
+install -Dm0644 "$build/plasma/kscreenlockerrc" /etc/xdg/kscreenlockerrc
+
 # Reuse the same wallpaper pairs as GNOME, including dark mode variants.
 for name in quiet-bloom petal-contours violet-hour; do
   package=/usr/share/wallpapers/mertensia-$name

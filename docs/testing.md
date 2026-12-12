@@ -393,7 +393,10 @@ development media and follows a local image reference.
 Repeat the interactive checks below with the Plasma ISO. The installer and
 setup screens should use the restricted GNOME Shell session. After setup,
 sign in without selecting a session. Verify that Plasma starts, the home
-unlocks and the lock screen accepts the account password. Test Dolphin,
+unlocks and **Super+L** shows the password prompt on a plain violet
+background. Unlock with the account password. Install a Flatpak through
+Discover, reboot and launch it. Check both icons in Mertensia System's
+OS Updates view using the default Breeze theme. Test Dolphin,
 Wi-Fi, audio, suspend, a Flatpak file chooser and a saved secret after logout.
 Confirm that Mertensia Accounts opens from the launcher, **Open Discover** opens
 the Updates page, Software flags new Flatpak permissions and **Restart…** opens Plasma's confirmation
