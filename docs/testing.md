@@ -399,7 +399,7 @@ Discover, reboot and launch it. Check both icons in Mertensia System's
 OS Updates view using the default Breeze theme. Test Dolphin,
 Wi-Fi, audio, suspend, a Flatpak file chooser and a saved secret after logout.
 Confirm that Mertensia Accounts opens from the launcher, **Open Discover** opens
-the Updates page, Software flags new Flatpak permissions and **Restart…** opens Plasma's confirmation
+the Updates page, Discover flags new Flatpak permissions and **Restart…** opens Plasma's confirmation
 dialog. Cancel it once. Verify update and recovery notifications. Switch to
 GNOME through GDM and back to Plasma to test remembered session choices.
 

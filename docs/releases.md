@@ -2,12 +2,16 @@
 
 ## Plasma releases
 
-Select `plasma` in **Publish signed release** on main and enable `build_iso`
-for signed installation media. The default lock-change run publishes GNOME.
-Run the Plasma workflow for each refreshed lock to keep both editions current.
+Lock changes on `main` trigger signed releases for both GNOME and Plasma.
+Each edition must pass its own acceptance gates. GNOME waits for the Plasma
+publication job to finish so the first Plasma promotion can use the verified
+GNOME baseline before that channel advances. If either edition fails, the
+other can still publish. Dispatch a fresh run to retry an edition after
+its baseline has advanced.
+Later Plasma releases use the previous Plasma release as their baseline.
 Plasma uses `plasma-testing` and `plasma-latest` in the same trusted repository.
-Its first upgrade test starts from the verified GNOME baseline. Later tests
-use the previous Plasma release. The release artifact contains
+For signed Plasma installation media, select `plasma` in **Publish signed
+release** on `main` and enable `build_iso`. The release artifact contains
 `mertensiaos-plasma-installer.iso` and the same verification files as GNOME.
 
 ## Trust and credentials
@@ -86,8 +90,9 @@ The release workflow independently requires the installation suite.
 
 ## Automated publication
 
-Merging a changed lock generates a candidate automatically. To build a candidate
-manually, dispatch **Publish signed release** from `main`. You can override the
+Merging a changed lock generates a candidate for each edition automatically.
+To build a single candidate manually, dispatch **Publish signed release** from
+`main` and select the edition. You can override the
 version with an unused OCI tag. The default version includes the OS version, UTC
 date, workflow run number and attempt.
 
