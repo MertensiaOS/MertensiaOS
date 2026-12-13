@@ -114,10 +114,10 @@ RUN --mount=type=bind,from=skopeo-build,source=/out,target=/run/mertensia-skopeo
     gnome-shell \
     gnome-session \
     /tmp/mertensia-gnome-control-center/*.rpm \
-    --exclude=nautilus,gnome-remote-desktop,rygel,malcontent-control,evolution-ews-core \
     NetworkManager \
     xdg-desktop-portal \
     xdg-desktop-portal-gnome \
+    --exclude=nautilus,gnome-remote-desktop,rygel,malcontent-control,evolution-ews-core \
     && rm -rf /tmp/mertensia-accountsservice /tmp/mertensia-gnome-control-center && \
     python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-skopeo install /run/mertensia-skopeo/skopeo-*.rpm && \
     python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-apps install flatpak gnome-software gnome-firmware && \
