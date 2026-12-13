@@ -34,6 +34,15 @@ class UpdateTests(unittest.TestCase):
         self.status = {"booted": copy.deepcopy(DEPLOYMENT), "staged": None}
         self.recovery = {"version": 1, "event_id": "rollback-boot-a", "restored_image_digest": DIGEST}
 
+    def test_status_allows_a_cold_bootc_query_to_finish_before_systemd_timeout(self):
+        with mock.patch.object(backend, "command", return_value=json.dumps({"status": self.status})) as query:
+            self.assertEqual(backend.bootc_status(), self.status)
+        unit = Path(__file__).resolve().parents[2] / "system/config/systemd/mertensia-update-status.service"
+        deadline = next(line.split("=")[1] for line in unit.read_text().splitlines()
+                        if line.startswith("TimeoutStartSec="))
+        self.assertGreater(query.call_args.kwargs["timeout"], 15)
+        self.assertLess(query.call_args.kwargs["timeout"], int(deadline.removesuffix("s")))
+
     def test_stages_integration_update_without_apply(self):
         self.status["booted"]["image"]["image"]["image"] = "ghcr.io/example/mertensiaos-integration:next"
         after = self.status | {"staged": copy.deepcopy(DEPLOYMENT)}

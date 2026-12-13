@@ -4,9 +4,30 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
+
+
+def exclude_live_initramfs(stages):
+    """Only omit the copy that the bootloader already reads outside SquashFS."""
+    copied = []
+    for stage in stages:
+        if stage["type"] == "org.osbuild.copy":
+            for path in stage["options"]["paths"]:
+                if path["to"] == "tree:///images/pxeboot/initrd.img":
+                    copied.append(path["from"])
+        if stage["type"] != "org.osbuild.squashfs":
+            continue
+        if len(copied) != 1 or not re.fullmatch(r"input://tree/lib/modules/[^/]+/initramfs[.]img", copied[0]):
+            raise SystemExit("Expected a live initramfs copy before building SquashFS")
+        # mksquashfs applies regexes per path component, relative to the
+        # live root. Never match the offline store under var/lib/containers.
+        kernel = copied[0].split("/")[-2]
+        stage["options"]["exclude_paths"].append(f"usr/lib/modules/^{re.escape(kernel)}$/^initramfs[.]img$")
+        return
+    raise SystemExit("Expected a live SquashFS stage")
 
 
 def prepare_manifest(manifest, epoch, metadata_recipe):
@@ -23,9 +44,14 @@ def prepare_manifest(manifest, epoch, metadata_recipe):
     if len(payload_stages) != 1:
         raise SystemExit("Expected one offline payload copy stage in the ISO manifest")
     options = payload_stages[0]["options"]
-    if options["destination"]["type"] != "containers-storage":
+    if options["destination"] != {"type": "containers-storage"}:
         raise SystemExit("Unexpected destination for the ISO payload copy stage")
-    options["destination"] = {"type": "oci", "path": "/usr/lib/mertensia-installer/payload"}
+    # Keep the unpacked overlay layers so SquashFS can deduplicate their
+    # files against the live root. Normalize the store before SELinux labeling.
+    live_stages.append({
+        "type": "org.mertensia.iso-metadata",
+        "options": {"recipe": metadata_recipe, "store": True},
+    })
     # Image Builder labels its build environment. The separate root that gets
     # compressed into the live SquashFS also needs the installer's file labels.
     live_stages.append({
@@ -43,6 +69,7 @@ def prepare_manifest(manifest, epoch, metadata_recipe):
     ]
     if len(efi_pipelines) != 1:
         raise SystemExit("Expected one EFI image and disc metadata pipeline in the ISO manifest")
+    exclude_live_initramfs(efi_pipelines[0]["stages"])
     efi_pipelines[0]["stages"].append({
         "type": "org.mertensia.iso-metadata", "options": {"recipe": metadata_recipe},
     })

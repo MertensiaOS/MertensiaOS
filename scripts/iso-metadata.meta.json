@@ -1,12 +1,13 @@
 {
-  "summary": "Normalize timestamps in the installer ISO's EFI partition and disc metadata",
-  "description": ["Use SOURCE_DATE_EPOCH for the FAT directory entries and .discinfo."],
+  "summary": "Normalize installer container storage and ISO metadata",
+  "description": ["Stabilize overlay metadata or normalize the EFI filesystem and .discinfo."],
   "schema_2": {
     "options": {
       "type": "object",
       "additionalProperties": false,
       "required": ["recipe"],
       "properties": {
+        "store": {"type": "boolean"},
         "recipe": {
           "description": "Stage script digest used to invalidate the osbuild cache.",
           "type": "string",

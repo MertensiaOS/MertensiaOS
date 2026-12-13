@@ -27,6 +27,25 @@ upstream = script("check-upstream")
 
 
 class LockTests(unittest.TestCase):
+    def test_plasma_installer_skips_only_identical_dependencies_without_changing_lock(self):
+        transaction = {"added": ["kde-filesystem\t1", "other\t2"],
+                       "packages": [{"rpm": "kde-filesystem\t1"}, {"rpm": "other\t2"}]}
+        lock = {"transactions": {"installer": transaction}}
+        manifest = inputs.installer_manifest(lock, ["kde-filesystem\t1", "other\t1"])
+        self.assertEqual(manifest["transactions"]["installer"],
+                         {"added": ["other\t2"], "packages": [{"rpm": "other\t2"}]})
+        self.assertEqual(len(transaction["added"]), 2)
+
+    def test_plasma_release_never_resolves_unlocked_packages(self):
+        lock = {"inputs": json.loads(inputs.CONFIG.read_text()) |
+                {"recipe": inputs.recipe(), "payload_inventory": ["example"]}}
+        args = SimpleNamespace(kind="plasma", jobs="2", parent="parent", mode="production", no_cache=False)
+        with patch.object(inputs, "read_lock", return_value=lock), \
+             patch.object(inputs, "get_inventory", return_value=["example"]), patch.object(inputs, "build") as build:
+            with self.assertRaisesRegex(ValueError, "Refresh the input lock"):
+                inputs.normal_build(args)
+            build.assert_not_called()
+
     def test_unavailable_base_falls_back_to_the_same_manifest_at_fedora(self):
         manifest = "sha256:" + "a" * 64
         quay = f"quay.io/fedora/fedora-bootc@{manifest}"
@@ -163,6 +182,23 @@ class ChannelTests(unittest.TestCase):
                              release.PREFIX + "upgrade-baseline": f"latest@{self.stable}"},
             self.other: {release.PREFIX + "release-order": "5.1"},
         }
+
+    def test_plasma_promotes_only_to_its_own_channel(self):
+        self.configs[self.candidate].update({release.PREFIX + "desktop": "plasma",
+                                             release.PREFIX + "upgrade-baseline": f"plasma-latest@{self.stable}"})
+        with patch.object(release, "resolve", side_effect=[self.stable, self.candidate]) as resolve, \
+             patch.object(release, "labels", side_effect=self.configs.get), patch.object(release, "verify") as verify:
+            with self.assertRaisesRegex(ValueError, "desktop"):
+                release.promote("latest", self.candidate)
+            resolve.assert_not_called()
+            release.promote("latest", self.candidate, "plasma")
+            self.assertEqual([call.args[0] for call in resolve.call_args_list], ["plasma-latest", "plasma-testing"])
+            verify.assert_called_with(f"{release.REPO}@{self.candidate}", f"docker://{release.REPO}:plasma-latest")
+
+    def test_plasma_bootstrap_requires_verified_baseline(self):
+        with patch.object(release, "resolve", side_effect=[None, self.stable]), patch.object(release, "verify") as verify:
+            self.assertEqual(release.baseline("plasma"), ("latest", self.stable))
+            verify.assert_called_once_with(f"{release.REPO}@{self.stable}")
 
     def test_failed_gate_cannot_be_promoted_to_latest(self):
         with patch.object(release, "resolve", side_effect=[self.stable, self.other]), \

@@ -17,6 +17,27 @@ class DesktopUpdateTests(unittest.TestCase):
         self.state = {"record": {}, "current": True, "supported": True, "running": False,
                       "failed": False, "timer_enabled": True, "timer_active": True}
 
+    def test_application_updates_open_the_active_store_without_starting_updates(self):
+        from mertensia.updates import ui
+
+        for desktop, command in (("GNOME", ["/usr/bin/gnome-software", "--mode=updates"]),
+                                 ("KDE:Plasma", ["/usr/bin/plasma-discover", "--mode", "update"])):
+            with self.subTest(desktop=desktop), mock.patch.dict(ui.os.environ, {"XDG_CURRENT_DESKTOP": desktop}), \
+                 mock.patch.object(ui.Gio.Subprocess, "new") as launch:
+                ui.UpdatesView._open_software(None)
+                launch.assert_called_once_with(command, ui.Gio.SubprocessFlags.NONE)
+
+    def test_restart_requests_the_active_desktops_confirmation_prompt(self):
+        from mertensia.updates import ui
+
+        for desktop, service, method in (("GNOME", "org.gnome.SessionManager", "Reboot"),
+                                         ("KDE:Plasma", "org.kde.LogoutPrompt", "promptReboot")):
+            with self.subTest(desktop=desktop), mock.patch.dict(ui.os.environ, {"XDG_CURRENT_DESKTOP": desktop}), \
+                 mock.patch.object(ui.Gio, "bus_get_sync") as bus:
+                ui.UpdatesView._restart()
+                request = bus.return_value.call_sync.call_args.args
+                self.assertEqual((request[0], request[3]), (service, method))
+
     def test_empty_staged_slot_does_not_claim_the_channel_is_current(self):
         title, description, _ = client.presentation(self.state)
         self.assertEqual(title, "No update staged")

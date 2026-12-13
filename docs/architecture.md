@@ -64,10 +64,11 @@ Administrators can select a different zone per NetworkManager connection for
 trusted networks. Bootc preserves local `/etc` overrides on upgrades.
 
 Flatpak's signed Flathub remote lives in `system/config/flatpak/` and is shipped
-under `/usr/share/flatpak/`. Fedora's stock GNOME Software owns application
-updates and permission review; host-package, firmware and web-app plugins are
-excluded from the image. A user service drop-in starts it with normal GNOME
-sessions, excluding setup and the live installer. GSettings defaults enable
+under `/usr/share/flatpak/`. GNOME Software checks permissions and runs
+background updates in ordinary GNOME and Plasma sessions, excluding setup
+and the live installer. Plasma uses Discover for browsing, installing and
+manually updating Flatpaks. Its notifier and firmware backend are excluded.
+Neither store manages host packages. GSettings defaults enable
 updates and notifications while retaining user preferences. Installed Flatpaks
 live in persistent `/var/lib/flatpak` or encrypted user homes.
 

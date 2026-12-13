@@ -40,6 +40,8 @@ path.write_text(json.dumps(policy, indent=2) + "\n")
 PY
 
 (
+  # The live filesystem has no installed boot disk for bootupd to update.
+  systemctl mask bootloader-update.service
   systemctl mask greenboot-healthcheck.service greenboot-set-rollback-trigger.service \
         greenboot-success.target mertensia-boot-health-status.service \
         bootc-fetch-apply-updates.timer bootc-fetch-apply-updates.service mertensia-update-status.service && \

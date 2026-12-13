@@ -10,18 +10,17 @@ fi
 
 BUILD_MODE="${MERTENSIA_BUILD_MODE:-development}"
 BOOT_LAYOUT="${MERTENSIA_BOOT_LAYOUT:-ostree}"
-BASE_IMAGE="${MERTENSIA_PAYLOAD_IMAGE:-localhost/mertensiaos:base}"
-INSTALLER_IMAGE="${MERTENSIA_INSTALLER_IMAGE:-localhost/mertensiaos:installer}"
 BUILD_JOBS="${MERTENSIA_BUILD_JOBS:-4}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-source "$ROOT_DIR/scripts/installer-payload.sh"
 
+source "$ROOT_DIR/scripts/installer-payload.sh"
+installer_images
 case "$BUILD_MODE" in
   development)
     TARGET_IMAGE="${MERTENSIA_TARGET_IMAGE:-$BASE_IMAGE}"
     ;;
   production)
-    TARGET_IMAGE="${MERTENSIA_TARGET_IMAGE:-ghcr.io/mertensiaos/mertensiaos:latest}"
+    TARGET_IMAGE="${MERTENSIA_TARGET_IMAGE:-ghcr.io/mertensiaos/mertensiaos:${edition}latest}"
     if [[ ! "$TARGET_IMAGE" =~ ^ghcr\.io/mertensiaos/mertensiaos(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$ ]]; then
       echo "Production target must use the official MertensiaOS repository" >&2
       exit 2
@@ -50,8 +49,21 @@ if [[ "$BUILD_MODE" == production ]]; then
 elif [[ "$BOOT_LAYOUT" != sealed-composefs && "${MERTENSIA_SKIP_BASE_BUILD:-0}" != 1 ]]; then
   echo "> Building payload image: $BASE_IMAGE"
   payload_start=$SECONDS
-  python3 "$ROOT_DIR/scripts/build-inputs.py" build payload "$BASE_IMAGE" --jobs "$BUILD_JOBS"
+  parent="$BASE_IMAGE"
+  if [[ -n "$edition" ]]; then parent=localhost/mertensiaos:plasma-parent; fi
+  python3 "$ROOT_DIR/scripts/build-inputs.py" build payload "$parent" --jobs "$BUILD_JOBS"
+  if [[ -n "$edition" ]]; then
+    python3 "$ROOT_DIR/scripts/build-inputs.py" build plasma "$BASE_IMAGE" --parent "$parent"
+  fi
   echo "> Payload build: $((SECONDS - payload_start))s"
+fi
+
+if [[ -n "$edition" || "$BUILD_MODE" == production ]]; then
+  desktop=$(podman image inspect --format '{{index .Config.Labels "org.mertensiaos.desktop"}}' "$PAYLOAD_REF")
+  if [[ -n "$edition" && "$desktop" != plasma || -z "$edition" && "$desktop" == plasma ]]; then
+    echo "Payload does not match the requested desktop" >&2
+    exit 2
+  fi
 fi
 
 echo "> Building installer image"

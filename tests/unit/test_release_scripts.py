@@ -136,6 +136,20 @@ class ReleaseScriptTests(unittest.TestCase):
         if not shutil.which("bash"):
             raise unittest.SkipTest("release tests require bash")
 
+    def test_iso_editions_do_not_overwrite_each_other(self):
+        helper = ROOT / "scripts/installer-payload.sh"
+        script = 'source "$1"; installer_images || exit $?; echo "$BASE_IMAGE $INSTALLER_IMAGE $output_name"'
+        for desktop, prefix in (("gnome", ""), ("plasma", "plasma-"), ("unknown", None)):
+            with self.subTest(desktop=desktop):
+                result = subprocess.run(["bash", "-eu", "-c", script, "_", str(helper)],
+                                        env={"MERTENSIA_DESKTOP": desktop}, capture_output=True, text=True)
+                if prefix is None:
+                    self.assertEqual(result.returncode, 2)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.split(), [f"localhost/mertensiaos:{prefix}base",
+                                     f"localhost/mertensiaos:{prefix}installer", f"mertensiaos-{prefix}installer"])
+
     def test_production_iso_embeds_verified_payload_under_a_digest_derived_tag(self):
         helper = ROOT / "scripts/installer-payload.sh"
         for mode, image, expected, code in (

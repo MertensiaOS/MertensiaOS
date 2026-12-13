@@ -10,9 +10,9 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-BASE_IMAGE="${MERTENSIA_PAYLOAD_IMAGE:-localhost/mertensiaos:base}"
-INSTALLER_IMAGE="${MERTENSIA_INSTALLER_IMAGE:-localhost/mertensiaos:installer}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT_DIR/scripts/installer-payload.sh"
+installer_images
 BUILDER_IMAGE="${MERTENSIA_BUILDER_IMAGE:-$(python3 "$ROOT_DIR/scripts/build-inputs.py" get image_builder)}"
 BUILD_EPOCH="$(python3 "$ROOT_DIR/scripts/build-inputs.py" get build_epoch)"
 if [[ "${MERTENSIA_BUILD_MODE:-development}" == production ]]; then
@@ -20,8 +20,7 @@ if [[ "${MERTENSIA_BUILD_MODE:-development}" == production ]]; then
 fi
 OUTPUT_DIR="$ROOT_DIR/output/installer"
 CACHE_DIR="${MERTENSIA_ISO_CACHE_DIR:-$ROOT_DIR/.build/image-builder}"
-ISO="$OUTPUT_DIR/mertensiaos-installer.iso"
-source "$ROOT_DIR/scripts/installer-payload.sh"
+ISO="$OUTPUT_DIR/${output_name}.iso"
 PAYLOAD_REF="$(installer_payload_ref "${MERTENSIA_BUILD_MODE:-development}" "$BASE_IMAGE")"
 
 bash "$ROOT_DIR/scripts/installer-image.sh"
@@ -56,7 +55,7 @@ podman run --rm \
   --privileged \
   --security-opt label=type:unconfined_t \
   -e "MERTENSIA_OSBUILD_EPOCH=$BUILD_EPOCH" \
-  -e MERTENSIA_OSBUILD_MANIFEST=/output/mertensiaos-installer.osbuild-manifest.json \
+  -e MERTENSIA_OSBUILD_MANIFEST=/output/${output_name}.osbuild-manifest.json \
   -v "$ROOT_DIR/scripts/iso-osbuild.py:/usr/local/bin/osbuild:ro" \
   -v "$ROOT_DIR/scripts/iso-metadata.py:/usr/lib/osbuild/stages/org.mertensia.iso-metadata:ro" \
   -v "$ROOT_DIR/scripts/iso-metadata.meta.json:/usr/lib/osbuild/stages/org.mertensia.iso-metadata.meta.json:ro" \
@@ -74,7 +73,7 @@ podman run --rm \
       --bootc-installer-payload-ref "$PAYLOAD_REF" \
       --bootc-default-fs ext4 \
       --output-dir /output \
-      --output-name mertensiaos-installer \
+      --output-name "$output_name" \
       bootc-generic-iso
 
 echo "> ISO assembly: $((SECONDS - assembly_start))s"

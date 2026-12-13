@@ -17,20 +17,21 @@ Command-line entry points are `mertensia-system --page updates` and
 
 ## Application update policy
 
-Open **Software** to discover, install and update apps from Flathub. Background
-updates are enabled by default for ordinary GNOME sessions. Software uses its
-native daily checking, network and power policy; downloads may be deferred.
+Use **Discover** on Plasma or **Software** on GNOME for Flathub apps.
+GNOME Software handles background updates on both desktops, with its native
+daily checks, network and power policy. Downloads may be deferred.
 It does not run in the setup session or the live installer. User installations
 become accessible when their encrypted home is unlocked at login.
 
 Updates with unchanged or reduced permissions can install automatically. An
 update requesting additional permissions remains pending and is marked
 accordingly. Open the app's update details to review the new access before
-manually updating it. Software uses its upstream permission comparison and
-descriptions. MertensiaOS relies on Software for both permission comparison
-and app updates.
+manually updating it. Discover compares permissions independently and may
+show different results. For the background updater's classification on Plasma,
+open `gnome-software --mode=updates`. The Plasma edition omits the Discover notifier and its unattended
+update scheduler to avoid a second automatic update path.
 
-Stock Software does not require opening these details before a manual update.
+Neither store requires opening these details before a manual update.
 **Update All** can approve pending permission changes, so inspect flagged apps
 first. Portal prompts and local permission overrides are separate Flatpak
 features.

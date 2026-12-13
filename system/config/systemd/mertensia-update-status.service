@@ -8,7 +8,7 @@ ConditionVirtualization=!container
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/mertensia-update status
-TimeoutStartSec=30s
+TimeoutStartSec=90s
 
 [Install]
 WantedBy=greenboot-success.target bootc-status-updated.target

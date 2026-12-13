@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import gi
@@ -16,6 +17,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from mertensia.ui.branding import BRANDING, load_brand_style as _load_brand_style
+from mertensia.ui.session import foreground_setup
 
 
 HELPER = "/usr/libexec/mertensia-installer-helper"
@@ -42,6 +44,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(str(BRANDING / "icons"))
         self.fullscreen()
         self.process: subprocess.Popen[str] | None = None
+        self.deployment_timer = None
         self.disks: list[dict] = []
         self.recovery_key = ""
         self.last_phase = "Starting installation"
@@ -503,11 +506,26 @@ class InstallerWindow(Adw.ApplicationWindow):
         if not terminal_event:
             GLib.idle_add(self._event, {"event": "error", "message": f"The installer stopped without reporting completion (exit {code})."})
 
+    def _deployment_tick(self, started: float) -> bool:
+        minutes, seconds = divmod(int(time.monotonic() - started), 60)
+        self.progress.pulse()
+        self.progress.set_text(f"Time elapsed: {minutes}:{seconds:02d}")
+        return GLib.SOURCE_CONTINUE
+
     def _event(self, data: dict) -> bool:
         event = data.get("event")
+        if self.deployment_timer is not None and event in ("phase", "recovery-key", "complete", "error"):
+            GLib.source_remove(self.deployment_timer)
+            self.deployment_timer = None
         if event == "phase":
             self.last_phase = data.get("message", "Installing…")
             self.progress_label.set_text(self.last_phase)
+            # bootc reports no fractional progress during the longest step.
+            if data.get("id") == "install":
+                started = time.monotonic()
+                self._deployment_tick(started)
+                self.deployment_timer = GLib.timeout_add_seconds(1, self._deployment_tick, started)
+                return False
             fraction = max(0.0, min(1.0, float(data.get("progress", 0))))
             self.progress.set_fraction(fraction)
             self.progress.set_text(f"{fraction:.0%} complete")
@@ -589,9 +607,13 @@ class InstallerApp(Adw.Application):
         super().__init__(application_id="org.mertensia.Installer")
 
     def do_activate(self):
-        window = self.get_active_window() or InstallerWindow(self)
+        if window := self.get_active_window():
+            window.present()
+            return
+        window = InstallerWindow(self)
         window.fullscreen()
         window.present()
+        threading.Thread(target=foreground_setup, daemon=True).start()
 
 
 def main() -> int:

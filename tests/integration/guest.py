@@ -467,7 +467,11 @@ def login_checks(password, *, check_wrong_password=False):
         time.sleep(1)
     require(Path("/var/lib/mertensia/firstboot-complete").exists(), "first-boot marker is absent")
     require(Path("/var/lib/mertensia/setup-account-disabled").exists(), "setup account retirement did not finish")
-    require("AutomaticLoginEnable=False" in Path("/etc/gdm/custom.conf").read_text(), "setup autologin remains enabled")
+    gdm = Path("/etc/gdm/custom.conf").read_text()
+    require("AutomaticLoginEnable=False" in gdm, "setup autologin remains enabled")
+    if Path("/usr/share/wayland-sessions/plasma.desktop").is_file():
+        require("FallbackSession=plasma" in gdm, "setup did not select Plasma")
+        require(Path("/usr/bin/startplasma-wayland").is_file(), "missing Plasma session launcher")
     # AccountsService used to count all shadow entries (including system
     # accounts) toward its 50-user homed enumeration limit. Exercise the real
     # daemon above that boundary, even if the base image has fewer entries.

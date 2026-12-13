@@ -13,3 +13,14 @@ installer_payload_ref() {
     printf '%s\n' "$image"
   fi
 }
+
+# Resolve both tags together so the assembler uses the images just built.
+installer_images() {
+  case "${MERTENSIA_DESKTOP:-gnome}" in
+    gnome) edition=""; output_name=mertensiaos-installer ;;
+    plasma) edition=plasma-; output_name=mertensiaos-plasma-installer ;;
+    *) echo "MERTENSIA_DESKTOP must be gnome or plasma" >&2; return 2 ;;
+  esac
+  BASE_IMAGE="${MERTENSIA_PAYLOAD_IMAGE:-localhost/mertensiaos:${edition}base}"
+  INSTALLER_IMAGE="${MERTENSIA_INSTALLER_IMAGE:-localhost/mertensiaos:${edition}installer}"
+}
