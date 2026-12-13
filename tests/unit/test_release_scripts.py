@@ -500,6 +500,17 @@ class ReleaseScriptTests(unittest.TestCase):
         events = workflow.get("on", workflow.get(True, {}))
         self.assertEqual(events["push"]["paths"], ["build-inputs/lock.json"])
         self.assertIn("workflow_dispatch", events)
+        self.assertEqual(events["workflow_dispatch"]["inputs"]["desktop"]["options"], ["gnome", "plasma"])
+        acceptance = workflow["jobs"]["acceptance"]
+        self.assertEqual(
+            acceptance["strategy"]["matrix"]["desktop"],
+            "${{ github.event_name == 'push' && fromJSON('[\"gnome\",\"plasma\"]') || "
+            "fromJSON(format('[\"{0}\"]', inputs.desktop)) }}",
+        )
+        fixture = next(step for step in steps if step.get("id") == "fixture")
+        self.assertIn('fixture_tag="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$DESKTOP-$mode"', fixture["run"])
+        candidate = next(step for step in steps if step.get("id") == "candidate")
+        self.assertTrue(candidate["env"]["CANDIDATE_VERSION"].endswith("-${{ matrix.desktop }}"))
 
     def test_payload_validation_rejects_host_update_plugins(self):
         payload = self.payload_fixture()
@@ -693,10 +704,8 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertEqual(workflow["on"]["workflow_dispatch"]["inputs"]["version"]["required"], "false")
         steps = workflow["jobs"]["release"]["steps"]
         resolve = next(step for step in workflow["jobs"]["acceptance"]["steps"] if step.get("id") == "version")
-        publish = next(step for step in steps if step.get("id") == "publish")
         upload = next(step for step in steps if step.get("name") == "Save installer and signed checksums")
-        self.assertEqual(publish["env"]["RELEASE_VERSION"], "${{ needs.acceptance.outputs.version }}")
-        self.assertEqual(upload["with"]["name"], "mertensiaos-${{ needs.acceptance.outputs.version }}")
+        self.assertEqual(upload["with"]["name"], "mertensiaos-${{ env.RELEASE_VERSION }}")
 
         date = self.bin / "date"
         date.write_text('#!/bin/bash\n[[ "$*" == "-u +%Y%m%d" ]] && printf "20261123\\n"\n')
@@ -706,18 +715,21 @@ class ReleaseScriptTests(unittest.TestCase):
                           if line.startswith("VERSION_ID="))
         output = self.work / "github-output"
 
-        for override, attempt, expected in (
-            ("", "1", f"{version_id}.20261123.12.1"),
-            ("", "2", f"{version_id}.20261123.12.2"),
-            ("45.20261123.1", "1", "45.20261123.1"),
-            ("testing", "1", None),
-            ("45.1\nversion=latest", "1", None),
+        for desktop, override, attempt, expected in (
+            ("gnome", "", "1", f"{version_id}.20261123.12.1"),
+            ("plasma", "", "2", f"plasma-{version_id}.20261123.12.2"),
+            ("gnome", "45.20261123.1", "1", "45.20261123.1"),
+            ("plasma", "45.20261123.1", "1", "plasma-45.20261123.1"),
+            ("gnome", "testing", "1", None),
+            ("plasma", "latest", "1", None),
+            ("gnome", "45.1\nversion=latest", "1", None),
         ):
-            with self.subTest(override=override, attempt=attempt):
+            with self.subTest(desktop=desktop, override=override, attempt=attempt):
                 output.unlink(missing_ok=True)
                 result = subprocess.run(
                     ["bash", "-e", "-c", resolve["run"]], cwd=ROOT,
                     env=self.environment | {
+                        "DESKTOP": desktop,
                         "VERSION_OVERRIDE": override,
                         "GITHUB_RUN_NUMBER": "12",
                         "GITHUB_RUN_ATTEMPT": attempt,
@@ -734,8 +746,16 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_release_gates_and_publishes_the_rechunked_payload(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
         job = workflow["jobs"]["release"]
+        plasma = workflow["jobs"]["release_plasma"]
         acceptance = workflow["jobs"]["acceptance"]
-        self.assertEqual(job["needs"], "acceptance")
+        self.assertEqual(plasma["needs"], "acceptance")
+        self.assertEqual(job["needs"], ["acceptance", "release_plasma"])
+        self.assertIn("needs.acceptance.result == 'success'", job["if"])
+        self.assertIn("github.event_name == 'push' && needs.release_plasma.result == 'success'", job["if"])
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.desktop == 'gnome'", job["if"])
+        self.assertIn("github.event_name == 'push' || inputs.desktop == 'plasma'", plasma["if"])
+        self.assertEqual(job["steps"], plasma["steps"])
+        self.assertEqual(job["permissions"], plasma["permissions"])
         self.assertEqual(job["permissions"]["id-token"], "write")
         self.assertNotIn("id-token", acceptance["permissions"])
         steps = acceptance["steps"] + job["steps"]
@@ -754,8 +774,19 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("--base-image localhost/mertensiaos:release", gate["run"])
         self.assertIn("scripts/publish-image.sh localhost/mertensiaos:release ", publish["run"])
         self.assertIn("scripts/publish-image.sh --candidate ", candidate["run"])
-        self.assertEqual(acceptance["outputs"]["digest"], "${{ steps.candidate.outputs.digest }}")
-        self.assertEqual(publish["env"]["TESTED_DIGEST"], "${{ needs.acceptance.outputs.digest }}")
+        for desktop, publisher in (("gnome", job), ("plasma", plasma)):
+            self.assertEqual(publisher["env"]["DESKTOP"], desktop)
+            for field, step_id, output, variable in (
+                ("version", "version", "version", "RELEASE_VERSION"),
+                ("digest", "candidate", "digest", "TESTED_DIGEST"),
+                ("public_key", "fixture_key", "public_key", "TEST_PUBLIC_KEY"),
+            ):
+                key = f"{desktop}_{field}"
+                self.assertEqual(
+                    acceptance["outputs"][key],
+                    f"${{{{ matrix.desktop == '{desktop}' && steps.{step_id}.outputs.{output} || '' }}}}",
+                )
+                self.assertEqual(publisher["env"][variable], f"${{{{ needs.acceptance.outputs.{key} }}}}")
         self.assertEqual(acceptance["permissions"]["actions"], "read")
         self.assertIn('-f branch=main -f event=push -f "head_sha=$GITHUB_SHA"', checks["run"])
         production_gate = next(step for step in steps if "--production-upgrade-from" in step.get("run", ""))
@@ -764,8 +795,9 @@ class ReleaseScriptTests(unittest.TestCase):
         latest = next(step for step in steps if "release-channel.py latest" in step.get("run", ""))
         installer = [step for step in steps if step.get("if") == "inputs.build_iso"]
         self.assertEqual(len(installer), 3)
+        self.assertIn("sha256sum --check SHA256SUMS", installer[1]["run"])
         self.assertEqual(testing["env"]["RELEASE_DIGEST"], latest["env"]["RELEASE_DIGEST"])
-        self.assertEqual(set(workflow["jobs"]), {"acceptance", "release"})
+        self.assertEqual(set(workflow["jobs"]), {"acceptance", "release_plasma", "release"})
         order = [steps.index(step) for step in
                  (build, rechunk, checks, login, fixture, gate, candidate, production_gate, publish, *installer, testing, latest)]
         self.assertEqual(order, sorted(order))
