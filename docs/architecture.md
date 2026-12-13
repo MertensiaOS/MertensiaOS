@@ -1,7 +1,14 @@
 # Codebase architecture
 
-MertensiaOS builds an installed bootc desktop payload, then derives a disposable
-live installer from it. Application source, image configuration and developer
+The root Containerfile builds a common Fedora bootc image. GDM handles
+encrypted-home login and depends on GNOME Shell, which also runs the restricted
+installer and first boot. Shell requires Settings (patched to redirect Users)
+and the GNOME portal. GNOME Software provides permission-aware Flatpak updates
+on both desktops. Plasma hides its launcher and uses Discover for interaction.
+
+Containerfile.gnome and Containerfile.plasma independently extend that image.
+The build checks the common RPM inventory before adding either desktop and
+derives the disposable live installer from the selected payload. Application source, image configuration and developer
 tooling live in separate directories:
 
 ```text

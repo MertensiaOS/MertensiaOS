@@ -27,6 +27,33 @@ upstream = script("check-upstream")
 
 
 class LockTests(unittest.TestCase):
+    def test_common_inventory_excludes_edition_apps(self):
+        manifest = inputs.read_lock()["inputs"]
+        self.assertEqual(manifest["recipe"], inputs.recipe())
+        names = {row.split("\t")[0] for row in manifest["common_inventory"]}
+        self.assertTrue({"gdm", "gnome-shell", "gnome-software", "oo7-daemon", "flatpak"} <= names)
+        self.assertFalse(names & {"nautilus", "ptyxis", "gnome-text-editor", "plasma-desktop", "dolphin"})
+        self.assertTrue({"nautilus", "ptyxis", "gnome-text-editor"} <=
+                        {row.split("\t")[0] for row in manifest["payload_inventory"]})
+
+    def test_each_edition_builds_only_from_verified_common_image(self):
+        for kind, edition in (("payload", "gnome"), ("plasma", "plasma")):
+            with self.subTest(kind=kind):
+                lock = inputs.read_lock()
+                lock["inputs"]["plasma_inventory"] = ["plasma"]
+                args = SimpleNamespace(kind=kind, jobs="2", parent=None, mode="production", no_cache=False,
+                                       image="localhost/test:edition", label=["example=value"], snapshot=None)
+                with patch.object(inputs, "read_lock", return_value=lock), patch.object(inputs, "acquire"), \
+                     patch.object(inputs, "verify_snapshot"), patch.object(inputs, "build") as build, \
+                     patch.object(inputs, "get_inventory", side_effect=[lock["inputs"]["common_inventory"],
+                                                                        lock["inputs"][kind + "_inventory"]]):
+                    inputs.normal_build(args)
+                base, final = build.call_args_list
+                self.assertEqual(base.args[:3], ("common", args.image + "-common", None))
+                self.assertEqual(final.args[:3], (edition, args.image, base.args[1]))
+                self.assertIn("example=value", final.kwargs["args"])
+
+
     def test_plasma_installer_skips_only_identical_dependencies_without_changing_lock(self):
         transaction = {"added": ["kde-filesystem\t1", "other\t2"],
                        "packages": [{"rpm": "kde-filesystem\t1"}, {"rpm": "other\t2"}]}

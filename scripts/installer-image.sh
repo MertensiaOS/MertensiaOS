@@ -49,12 +49,9 @@ if [[ "$BUILD_MODE" == production ]]; then
 elif [[ "$BOOT_LAYOUT" != sealed-composefs && "${MERTENSIA_SKIP_BASE_BUILD:-0}" != 1 ]]; then
   echo "> Building payload image: $BASE_IMAGE"
   payload_start=$SECONDS
-  parent="$BASE_IMAGE"
-  if [[ -n "$edition" ]]; then parent=localhost/mertensiaos:plasma-parent; fi
-  python3 "$ROOT_DIR/scripts/build-inputs.py" build payload "$parent" --jobs "$BUILD_JOBS"
-  if [[ -n "$edition" ]]; then
-    python3 "$ROOT_DIR/scripts/build-inputs.py" build plasma "$BASE_IMAGE" --parent "$parent"
-  fi
+  kind=payload
+  if [[ -n "$edition" ]]; then kind=plasma; fi
+  python3 "$ROOT_DIR/scripts/build-inputs.py" build "$kind" "$BASE_IMAGE" --jobs "$BUILD_JOBS"
   echo "> Payload build: $((SECONDS - payload_start))s"
 fi
 

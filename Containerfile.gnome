@@ -1,0 +1,13 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG RPM_INPUT_MODE=locked
+LABEL org.mertensiaos.desktop=gnome
+RUN --mount=type=bind,source=scripts,target=/run/gnome-build,ro \
+    python3 /run/gnome-build/locked-rpms.py "$RPM_INPUT_MODE" gnome install \
+      nautilus ptyxis gnome-text-editor gnome-remote-desktop rygel malcontent-control evolution-ews-core \
+    && dnf clean all \
+    && rm -rf /run/dnf /run/tuned /run/selinux-policy /var/lib/dnf/repos \
+    && python3 /run/gnome-build/locked-rpms.py clean-state \
+    && find /var/log -type f -delete \
+    && python3 /run/gnome-build/check-desktop-policy.py
+RUN bootc container lint --fatal-warnings --no-truncate

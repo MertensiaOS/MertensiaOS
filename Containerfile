@@ -110,7 +110,7 @@ RUN --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/
     gnome-shell \
     gnome-session \
     /tmp/mertensia-gnome-control-center/*.rpm \
-    nautilus \
+    --exclude=nautilus,gnome-remote-desktop,rygel,malcontent-control,evolution-ews-core \
     NetworkManager \
     xdg-desktop-portal \
     xdg-desktop-portal-gnome \
@@ -134,8 +134,6 @@ RUN --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/
     python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-apps install \
     flatpak \
     gnome-software \
-    ptyxis \
-    gnome-text-editor \
     gnome-firmware
 
 
@@ -152,4 +150,3 @@ RUN --mount=type=bind,from=payload-files,target=/run/mertensia-files,ro \
 
 ## Application edits reuse the configured OS and initramfs.
 COPY --from=payload-applications / /
-RUN bootc container lint --fatal-warnings --no-truncate
