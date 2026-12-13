@@ -750,10 +750,10 @@ class ReleaseScriptTests(unittest.TestCase):
         acceptance = workflow["jobs"]["acceptance"]
         self.assertEqual(plasma["needs"], "acceptance")
         self.assertEqual(job["needs"], ["acceptance", "release_plasma"])
-        self.assertIn("needs.acceptance.result == 'success'", job["if"])
-        self.assertIn("github.event_name == 'push' && needs.release_plasma.result == 'success'", job["if"])
-        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.desktop == 'gnome'", job["if"])
-        self.assertIn("github.event_name == 'push' || inputs.desktop == 'plasma'", plasma["if"])
+        accepted = acceptance["steps"][-1]
+        self.assertEqual(accepted["id"], "accepted")
+        self.assertNotIn("if", accepted)
+        self.assertEqual(accepted["run"], 'echo "ready=true" >> "$GITHUB_OUTPUT"')
         self.assertEqual(job["steps"], plasma["steps"])
         self.assertEqual(job["permissions"], plasma["permissions"])
         self.assertEqual(job["permissions"]["id-token"], "write")
@@ -776,6 +776,12 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("scripts/publish-image.sh --candidate ", candidate["run"])
         for desktop, publisher in (("gnome", job), ("plasma", plasma)):
             self.assertEqual(publisher["env"]["DESKTOP"], desktop)
+            self.assertIn("!cancelled() && github.ref == 'refs/heads/main'", publisher["if"])
+            self.assertIn(f"needs.acceptance.outputs.{desktop}_ready == 'true'", publisher["if"])
+            self.assertEqual(
+                acceptance["outputs"][f"{desktop}_ready"],
+                f"${{{{ matrix.desktop == '{desktop}' && steps.accepted.outputs.ready || '' }}}}",
+            )
             for field, step_id, output, variable in (
                 ("version", "version", "version", "RELEASE_VERSION"),
                 ("digest", "candidate", "digest", "TESTED_DIGEST"),

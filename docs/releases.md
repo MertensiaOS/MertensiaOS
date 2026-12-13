@@ -3,8 +3,11 @@
 ## Plasma releases
 
 Lock changes on `main` trigger signed releases for both GNOME and Plasma.
-Both editions must pass acceptance. Plasma publishes first so its initial
-promotion can use the verified GNOME baseline before that channel advances.
+Each edition must pass its own acceptance gates. GNOME waits for the Plasma
+publication job to finish so the first Plasma promotion can use the verified
+GNOME baseline before that channel advances. If either edition fails, the
+other can still publish. Dispatch a fresh run to retry an edition after
+its baseline has advanced.
 Later Plasma releases use the previous Plasma release as their baseline.
 Plasma uses `plasma-testing` and `plasma-latest` in the same trusted repository.
 For signed Plasma installation media, select `plasma` in **Publish signed

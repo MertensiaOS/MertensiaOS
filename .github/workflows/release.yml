@@ -38,9 +38,11 @@ jobs:
       packages: write
     runs-on: ubuntu-24.04
     outputs:
+      gnome_ready: ${{ matrix.desktop == 'gnome' && steps.accepted.outputs.ready || '' }}
       gnome_version: ${{ matrix.desktop == 'gnome' && steps.version.outputs.version || '' }}
       gnome_digest: ${{ matrix.desktop == 'gnome' && steps.candidate.outputs.digest || '' }}
       gnome_public_key: ${{ matrix.desktop == 'gnome' && steps.fixture_key.outputs.public_key || '' }}
+      plasma_ready: ${{ matrix.desktop == 'plasma' && steps.accepted.outputs.ready || '' }}
       plasma_version: ${{ matrix.desktop == 'plasma' && steps.version.outputs.version || '' }}
       plasma_digest: ${{ matrix.desktop == 'plasma' && steps.candidate.outputs.digest || '' }}
       plasma_public_key: ${{ matrix.desktop == 'plasma' && steps.fixture_key.outputs.public_key || '' }}
@@ -204,9 +206,14 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/release-fixture.key"
           sudo rm -f /root/.docker/config.json
+      - name: Record successful edition acceptance
+        id: accepted
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
   release_plasma:
     needs: acceptance
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.desktop == 'plasma')
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.acceptance.outputs.plasma_ready == 'true'
     env:
       DESKTOP: plasma
       RELEASE_VERSION: ${{ needs.acceptance.outputs.plasma_version }}
@@ -293,9 +300,8 @@ jobs:
     # The first Plasma release promotes against GNOME's existing stable baseline.
     needs: [acceptance, release_plasma]
     if: >-
-      !cancelled() && github.ref == 'refs/heads/main' && needs.acceptance.result == 'success' &&
-      ((github.event_name == 'push' && needs.release_plasma.result == 'success') ||
-      (github.event_name == 'workflow_dispatch' && inputs.desktop == 'gnome'))
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.acceptance.outputs.gnome_ready == 'true'
     env:
       DESKTOP: gnome
       RELEASE_VERSION: ${{ needs.acceptance.outputs.gnome_version }}
