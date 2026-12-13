@@ -72,15 +72,12 @@ jobs:
         env:
           BASELINE: ${{ steps.baseline.outputs.channel }}@${{ steps.baseline.outputs.digest }}
         run: |
-          sudo python3 scripts/build-inputs.py build payload localhost/mertensiaos:release-unpacked \
+          kind=payload
+          if [[ "$DESKTOP" == plasma ]]; then kind=plasma; fi
+          sudo python3 scripts/build-inputs.py build "$kind" localhost/mertensiaos:release-unpacked --mode production \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.mertensiaos.release-order=$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             --label "org.mertensiaos.upgrade-baseline=$BASELINE"
-          if [[ "$DESKTOP" == plasma ]]; then
-            sudo python3 scripts/build-inputs.py build plasma localhost/mertensiaos:plasma-release \
-              --parent localhost/mertensiaos:release-unpacked --mode production
-            sudo podman tag localhost/mertensiaos:plasma-release localhost/mertensiaos:release-unpacked
-          fi
       - name: Rechunk and validate release payload
         run: sudo bash scripts/rechunk-image.sh localhost/mertensiaos:release-unpacked localhost/mertensiaos:release
       # Main push CI runs independently while the runner prepares the local payload.

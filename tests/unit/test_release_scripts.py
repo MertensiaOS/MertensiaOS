@@ -120,7 +120,7 @@ elif command == "getent":
 elif command == "gsettings":
     print("false" if args[-1] == "refresh-when-metered" else "true")
 elif command == "rpm":
-    if args in (["-q", "chromium"], ["-q", "brave-browser"]):
+    if args in (["-q", "chromium"], ["-q", "brave-browser"], ["-q", "plasma-desktop"]):
         sys.exit(1)
     print("1.fc45.mertensia1" if args[-1] == "skopeo" else "gnome-software-51.0-1.fc45.x86_64")
 elif command == "plymouth-set-default-theme":
@@ -496,7 +496,7 @@ class ReleaseScriptTests(unittest.TestCase):
         workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
         steps = workflow["jobs"]["acceptance"]["steps"]
         build = next(step["run"] for step in steps if step.get("name") == "Build clean release payload")
-        self.assertIn("scripts/build-inputs.py build payload", build)
+        self.assertIn("scripts/build-inputs.py build \"$kind\"", build)
         events = workflow.get("on", workflow.get(True, {}))
         self.assertEqual(events["push"]["paths"], ["build-inputs/lock.json"])
         self.assertIn("workflow_dispatch", events)
@@ -739,7 +739,7 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertEqual(job["permissions"]["id-token"], "write")
         self.assertNotIn("id-token", acceptance["permissions"])
         steps = acceptance["steps"] + job["steps"]
-        build = next(step for step in steps if "scripts/build-inputs.py build payload" in step.get("run", ""))
+        build = next(step for step in steps if "scripts/build-inputs.py build \"$kind\"" in step.get("run", ""))
         rechunk = next(step for step in steps if "scripts/rechunk-image.sh" in step.get("run", ""))
         checks = next(step for step in steps if "/actions/workflows/ci.yml/runs" in step.get("run", ""))
         login = next(step for step in steps if "podman login" in step.get("run", ""))
@@ -747,7 +747,7 @@ class ReleaseScriptTests(unittest.TestCase):
         gate = next(step for step in steps if "scripts/test-iso.sh" in step.get("run", ""))
         candidate = next(step for step in steps if step.get("id") == "candidate")
         publish = next(step for step in steps if step.get("id") == "publish")
-        self.assertIn("build payload localhost/mertensiaos:release-unpacked", build["run"])
+        self.assertIn("build \"$kind\" localhost/mertensiaos:release-unpacked --mode production", build["run"])
         self.assertEqual(shlex.split(rechunk["run"])[-2:],
                          ["localhost/mertensiaos:release-unpacked", "localhost/mertensiaos:release"])
         self.assertIn("BASE_IMAGE=localhost/mertensiaos:release", fixture["run"])

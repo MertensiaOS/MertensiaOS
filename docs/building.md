@@ -130,14 +130,15 @@ sudo env MERTENSIA_DESKTOP=plasma bash scripts/iso-image.sh
 
 The result is `output/installer/mertensiaos-plasma-installer.iso`. The default
 GNOME ISO, its checksum cache and its local image tags stay separate. Both
-editions use the same installer and first-boot session. Plasma adds a Wayland
-desktop, Discover, Dolphin, Konsole, Kate, Spectacle, Gwenview, Okular and Ark on top of
-the GNOME payload. GDM still handles encrypted-home login.
+editions use the same installer and first-boot session. The build selects one
+of two sibling images above the common Fedora bootc base. GNOME adds Nautilus,
+Ptyxis and Text Editor. Plasma adds Discover, Dolphin, Konsole, Kate, Spectacle,
+Gwenview, Okular and Ark. Both installers include their desktop offline.
 
 Until the first input refresh containing Plasma lands, the development build
 needs network access to resolve and verify additional Fedora RPMs. The signed
 release workflow requires the combined lock. Subsequent refreshes record the
-extra transaction and both final inventories in the same retained bundle.
+edition transactions and all three inventories in the same retained bundle.
 
 Test the built payload with the normal installer and recovery harness.
 

@@ -57,7 +57,13 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   test -L /etc/systemd/user/gnome-session.target.wants/gnome-software.service
   rpm -q gnome-software
   if [[ -f /usr/share/wayland-sessions/plasma.desktop ]]; then
-    rpm -q plasma-discover plasma-discover-flatpak
+    rpm -q plasma-discover plasma-discover-flatpak plasma-desktop dolphin konsole kate xdg-desktop-portal-kde
+    for package in nautilus ptyxis gnome-text-editor gnome-remote-desktop rygel; do
+      if rpm -q "$package" >/dev/null; then
+        echo "Unexpected GNOME package on Plasma: $package" >&2
+        exit 1
+      fi
+    done
     test -f /usr/share/plasma/wallpapers/org.kde.color/contents/config/main.xml
     test "$(kreadconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin)" = org.kde.color
     test -L /etc/systemd/user/graphical-session.target.wants/gnome-software.service
@@ -78,6 +84,12 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
     done
     if rpm -q plasma-discover-notifier >/dev/null; then
       echo "Discover must not schedule unattended updates" >&2
+      exit 1
+    fi
+  else
+    rpm -q nautilus ptyxis gnome-text-editor
+    if rpm -q plasma-desktop >/dev/null; then
+      echo "Unexpected Plasma desktop on GNOME" >&2
       exit 1
     fi
   fi

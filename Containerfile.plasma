@@ -1,5 +1,4 @@
-# Add Plasma to the verified desktop. GDM, setup, oo7 and the Flatpak update
-# service stay shared with GNOME.
+# Plasma edition of the common login and setup image.
 ARG BASE_IMAGE
 FROM scratch AS plasma-files
 COPY scripts/locked-rpms.py scripts/check-desktop-policy.py scripts/configure-plasma.sh /

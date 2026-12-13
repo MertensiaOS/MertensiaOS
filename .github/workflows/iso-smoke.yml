@@ -52,25 +52,33 @@ jobs:
         run: |
           args=(--build --work-dir "$RUNNER_TEMP/mertensia-iso-test" --junit "$RUNNER_TEMP/mertensia-iso-test/junit.xml")
           if [[ "$GRAPHICAL_BOOT" == true ]]; then args+=(--graphical-boot); fi
+          kind=payload
+          image=localhost/mertensiaos:base
           if [[ "$DESKTOP" == plasma ]]; then
-            sudo python3 scripts/build-inputs.py build payload localhost/mertensiaos:plasma-parent
-            sudo python3 scripts/build-inputs.py build plasma localhost/mertensiaos:plasma-base --parent localhost/mertensiaos:plasma-parent
-            sudo bash scripts/validate-image.sh localhost/mertensiaos:plasma-base
-            sudo bash scripts/test-flatpak-updates.sh localhost/mertensiaos:plasma-base
-            args+=(--base-image localhost/mertensiaos:plasma-base)
+            kind=plasma
+            image=localhost/mertensiaos:plasma-base
+          fi
+          sudo python3 scripts/build-inputs.py build "$kind" "$image"
+          sudo bash scripts/validate-image.sh "$image"
+          sudo podman run --rm --network=none --entrypoint rpm "$image" -qa | sort > "$RUNNER_TEMP/inventory.txt"
+          args+=(--base-image "$image")
+          if [[ "$DESKTOP" == plasma ]]; then
+            sudo bash scripts/test-flatpak-updates.sh "$image"
           elif [[ -n "$BASELINE_IMAGE" || -n "$CANDIDATE_IMAGE" ]]; then
             [[ -n "$BASELINE_IMAGE" && -n "$CANDIDATE_IMAGE" ]]
-            sudo python3 scripts/build-inputs.py build payload localhost/mertensiaos:upgrade-test
-            args+=(--base-image localhost/mertensiaos:upgrade-test --require-upgrade
-              --production-upgrade-from "$BASELINE_IMAGE" --upgrade-image "$CANDIDATE_IMAGE")
+            args+=(--require-upgrade --production-upgrade-from "$BASELINE_IMAGE" --upgrade-image "$CANDIDATE_IMAGE")
           fi
           sudo bash scripts/test-iso.sh "${args[@]}"
-      - name: Assemble uninstrumented Plasma development ISO
-        if: matrix.desktop == 'plasma' && github.event_name != 'push'
+      - name: Assemble and measure uninstrumented development ISO
+        if: github.event_name != 'push'
+        env:
+          MERTENSIA_DESKTOP: ${{ matrix.desktop }}
         run: |
-          sudo env MERTENSIA_DESKTOP=plasma MERTENSIA_SKIP_BASE_BUILD=1 bash scripts/iso-image.sh
+          sudo env MERTENSIA_DESKTOP="$MERTENSIA_DESKTOP" MERTENSIA_SKIP_BASE_BUILD=1 bash scripts/iso-image.sh
           cd output/installer
-          sha256sum mertensiaos-plasma-installer.iso > "$RUNNER_TEMP/SHA256SUMS"
+          stat -c '%n %s bytes' *.iso | tee -a "$GITHUB_STEP_SUMMARY"
+          wc -l < "$RUNNER_TEMP/inventory.txt" | awk '{print $1 " installed RPMs"}' >> "$GITHUB_STEP_SUMMARY"
+          sha256sum *.iso > "$RUNNER_TEMP/SHA256SUMS"
           sudo cp "$RUNNER_TEMP/SHA256SUMS" .
       - name: Save Plasma development media
         if: matrix.desktop == 'plasma' && github.event_name != 'push'
@@ -89,6 +97,7 @@ jobs:
         with:
           name: iso-test-diagnostics-${{ matrix.desktop }}
           path: |
+            ${{ runner.temp }}/inventory.txt
             ${{ runner.temp }}/mertensia-iso-test/result.json
             ${{ runner.temp }}/mertensia-iso-test/junit.xml
             ${{ runner.temp }}/mertensia-iso-test/*.log
