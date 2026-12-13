@@ -103,7 +103,11 @@ COPY --from=accountsservice-build /out/ /tmp/mertensia-accountsservice/
 COPY --from=gnome-control-center-build /out/ /tmp/mertensia-gnome-control-center/
 COPY --from=accountsservice-build /pam-out/pam_mertensia_password.so /usr/lib64/security/pam_mertensia_password.so
 
-RUN --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/run/locked-rpms.py,ro \
+# Keep separately verified transactions in one layer so the offline payload
+# stores only the final RPM database and caches. Brave's repo is build-only.
+RUN --mount=type=bind,from=skopeo-build,source=/out,target=/run/mertensia-skopeo,ro \
+    --mount=type=bind,from=payload-files,source=/system/config/brave/brave-core.asc,target=/run/mertensia-brave.asc,ro \
+    --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/run/locked-rpms.py,ro \
     python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-desktop install \
     gdm \
     /tmp/mertensia-accountsservice/*.rpm \
@@ -114,11 +118,10 @@ RUN --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/
     NetworkManager \
     xdg-desktop-portal \
     xdg-desktop-portal-gnome \
-    && rm -rf /tmp/mertensia-accountsservice /tmp/mertensia-gnome-control-center
-
-RUN --mount=type=bind,from=skopeo-build,source=/out,target=/run/mertensia-skopeo,ro \
-    --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/run/locked-rpms.py,ro \
-    python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-skopeo install /run/mertensia-skopeo/skopeo-*.rpm
+    && rm -rf /tmp/mertensia-accountsservice /tmp/mertensia-gnome-control-center && \
+    python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-skopeo install /run/mertensia-skopeo/skopeo-*.rpm && \
+    python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-apps install flatpak gnome-software gnome-firmware && \
+    python3 /run/locked-rpms.py "$RPM_INPUT_MODE" brave install brave-origin
 
 RUN authselect select local with-systemd-homed with-group-merging --force --nobackup && \
     authselect check && \
@@ -129,18 +132,6 @@ RUN authselect select local with-systemd-homed with-group-merging --force --noba
 RUN systemctl enable NetworkManager.service && \
     systemctl enable gdm.service && \
     systemctl set-default graphical.target
-
-RUN --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/run/locked-rpms.py,ro \
-    python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-apps install \
-    flatpak \
-    gnome-software \
-    gnome-firmware
-
-
-# Only the image build uses Brave's repository. Installed systems use bootc.
-RUN --mount=type=bind,from=payload-files,source=/system/config/brave/brave-core.asc,target=/run/mertensia-brave.asc,ro \
-    --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/run/locked-rpms.py,ro \
-    python3 /run/locked-rpms.py "$RPM_INPUT_MODE" brave install brave-origin
 
 RUN --mount=type=bind,from=payload-files,target=/run/mertensia-files,ro \
     --mount=type=bind,from=payload-build-scripts,target=/run/mertensia-build,ro \
