@@ -1,7 +1,7 @@
 {
-  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:3e62f2b148e2b0728e84edc26c966a42b1c61dd691f8e4a7dbcd5fe4e336b83e",
+  "bundle": "ghcr.io/mertensiaos/mertensiaos-integration@sha256:92f75173e87266711c423d7b37b910f6632c350c63d62dd936e18f40102ebabc",
   "inputs": {
-    "base": "quay.io/fedora/fedora-bootc@sha256:d52b063e324c9b7b7158cb244fd86862f4abe243ab9d07a1e9b919d804994739",
+    "base": "quay.io/fedora/fedora-bootc@sha256:057ffd11f16249e44cdb78540b3fdf1b5ef14b96f4c091c22dd1bf1c49e10db9",
     "chunkah": "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523",
     "common_inventory": [
       "7zip\t0\t26.06\t1.fc45\tx86_64\t7zip-26.06-1.fc45.src.rpm",
@@ -5167,9 +5167,9 @@
           "openblas-srpm-macros\t0\t2\t22.fc45\tnoarch\topenblas-srpm-macros-2-22.fc45.src.rpm",
           "package-notes-srpm-macros\t0\t0.20\t2.fc45\tnoarch\tpackage-notes-0.20-2.fc45.src.rpm",
           "pam-devel\t0\t1.7.2\t4.fc45\tx86_64\tpam-1.7.2-4.fc45.src.rpm",
-          "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
+          "patch\t0\t2.8.1\t1.fc45\tx86_64\tpatch-2.8.1-1.fc45.src.rpm",
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
-          "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
+          "pyproject-srpm-macros\t0\t1.24.2\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.2-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.12.1\t1.fc45\tnoarch\tqt6-6.12.1-1.fc45.src.rpm",
@@ -5410,9 +5410,9 @@
             "sha256": "0308a3969d3523f3f22f1399709db6c1d57421d823a2dc75aa3c83b47b055c00"
           },
           {
-            "file": "patch-2.8-6.fc45.x86_64.rpm",
-            "rpm": "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
-            "sha256": "64bd5fa8135b2f810398bfc4a5e8459d359143ff84293600bc347815e93828bc"
+            "file": "patch-2.8.1-1.fc45.x86_64.rpm",
+            "rpm": "patch\t0\t2.8.1\t1.fc45\tx86_64\tpatch-2.8.1-1.fc45.src.rpm",
+            "sha256": "9c05f126a991154e452ccb01009287e14a7745004d75d718d12dc5075bb5c9c6"
           },
           {
             "file": "perl-srpm-macros-1-65.fc45.noarch.rpm",
@@ -5420,9 +5420,9 @@
             "sha256": "195951557bb5f64fb4b0b91ce20fe5c4bdfbacedeaabae1405c1086b20febb27"
           },
           {
-            "file": "pyproject-srpm-macros-1.24.1-1.fc45.noarch.rpm",
-            "rpm": "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
-            "sha256": "7bfea30f6f66794762c02a856f733ba674bae23a653a0d1c7b66080226c1d11c"
+            "file": "pyproject-srpm-macros-1.24.2-1.fc45.noarch.rpm",
+            "rpm": "pyproject-srpm-macros\t0\t1.24.2\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.2-1.fc45.src.rpm",
+            "sha256": "0b2730179d09cb96864e5f7d68b1908cb743ac6acbfb3fbd07b4a6f9cd658fb2"
           },
           {
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
@@ -5597,89 +5597,9 @@
         "removed": []
       },
       "fedora-update": {
-        "added": [
-          "expat\t0\t2.11.0\t1.fc45\tx86_64\texpat-2.11.0-1.fc45.src.rpm",
-          "nspr\t0\t4.41.0\t2.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-          "nss\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-          "nss-softokn\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-          "nss-softokn-freebl\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-          "nss-sysinit\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-          "nss-util\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-          "openssl\t1\t4.0.4\t1.fc45\tx86_64\topenssl-4.0.4-1.fc45.src.rpm",
-          "openssl-libs\t1\t4.0.4\t1.fc45\tx86_64\topenssl-4.0.4-1.fc45.src.rpm",
-          "vim-data\t2\t9.2.1514\t1.fc45\tnoarch\tvim-9.2.1514-1.fc45.src.rpm",
-          "vim-minimal\t2\t9.2.1514\t1.fc45\tx86_64\tvim-9.2.1514-1.fc45.src.rpm"
-        ],
-        "packages": [
-          {
-            "file": "expat-2.11.0-1.fc45.x86_64.rpm",
-            "rpm": "expat\t0\t2.11.0\t1.fc45\tx86_64\texpat-2.11.0-1.fc45.src.rpm",
-            "sha256": "888a75230fa9e994ea189cf24162a9158f1f717a68e19b33412f59333711ae36"
-          },
-          {
-            "file": "nspr-4.41.0-2.fc45.x86_64.rpm",
-            "rpm": "nspr\t0\t4.41.0\t2.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-            "sha256": "3c1615f014e3e4b3173d422760a05d224e3727bf8607e2ad891de0c185ba2fa4"
-          },
-          {
-            "file": "nss-3.135.0-1.fc45.x86_64.rpm",
-            "rpm": "nss\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-            "sha256": "3615467f6ebfd9702e614ed906ec77f390fd1abd7c299ab2483c3f7f94ebee2f"
-          },
-          {
-            "file": "nss-softokn-3.135.0-1.fc45.x86_64.rpm",
-            "rpm": "nss-softokn\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-            "sha256": "4598ecb02a695a319f698150a9d40bd471ef797602769c06b5f0b52c91da0535"
-          },
-          {
-            "file": "nss-softokn-freebl-3.135.0-1.fc45.x86_64.rpm",
-            "rpm": "nss-softokn-freebl\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-            "sha256": "9d3b9e341604f484052e0837902193bdf2fa821a64df898f23842b04ade5cd0a"
-          },
-          {
-            "file": "nss-sysinit-3.135.0-1.fc45.x86_64.rpm",
-            "rpm": "nss-sysinit\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-            "sha256": "b3a9bd258887de338742b9a11708bb41a5fed9c47b3b7bc9ccd4cdd88e424baa"
-          },
-          {
-            "file": "nss-util-3.135.0-1.fc45.x86_64.rpm",
-            "rpm": "nss-util\t0\t3.135.0\t1.fc45\tx86_64\tnss-3.135.0-1.fc45.src.rpm",
-            "sha256": "889b70843983dad4d9e78778ffb5fa6c2b5ad7c85df45028b5d0a6d6a34332e3"
-          },
-          {
-            "file": "openssl-4.0.4-1.fc45.x86_64.rpm",
-            "rpm": "openssl\t1\t4.0.4\t1.fc45\tx86_64\topenssl-4.0.4-1.fc45.src.rpm",
-            "sha256": "c3113f9875acea5e8468655672e21d71bb741563d8ea26057e6fdfc37eaebaab"
-          },
-          {
-            "file": "openssl-libs-4.0.4-1.fc45.x86_64.rpm",
-            "rpm": "openssl-libs\t1\t4.0.4\t1.fc45\tx86_64\topenssl-4.0.4-1.fc45.src.rpm",
-            "sha256": "2a53ee1ebea1b4e38e3f92c0094766d17a83112c60e9e8b5c4c77aef5b243992"
-          },
-          {
-            "file": "vim-data-9.2.1514-1.fc45.noarch.rpm",
-            "rpm": "vim-data\t2\t9.2.1514\t1.fc45\tnoarch\tvim-9.2.1514-1.fc45.src.rpm",
-            "sha256": "79dd179f1d4cf656fd86d5afeac4904c7971758382ced0724a7aa7e193c5e4b3"
-          },
-          {
-            "file": "vim-minimal-9.2.1514-1.fc45.x86_64.rpm",
-            "rpm": "vim-minimal\t2\t9.2.1514\t1.fc45\tx86_64\tvim-9.2.1514-1.fc45.src.rpm",
-            "sha256": "ce160a68b6559c842dc03a08e2ea3ce44f9146a7dc1dee4554f331c036ad4cb4"
-          }
-        ],
-        "removed": [
-          "expat\t0\t2.9.0\t1.fc45\tx86_64\texpat-2.9.0-1.fc45.src.rpm",
-          "nspr\t0\t4.41.0\t1.fc45\tx86_64\tnss-3.134.0-1.fc45.src.rpm",
-          "nss\t0\t3.134.0\t1.fc45\tx86_64\tnss-3.134.0-1.fc45.src.rpm",
-          "nss-softokn\t0\t3.134.0\t1.fc45\tx86_64\tnss-3.134.0-1.fc45.src.rpm",
-          "nss-softokn-freebl\t0\t3.134.0\t1.fc45\tx86_64\tnss-3.134.0-1.fc45.src.rpm",
-          "nss-sysinit\t0\t3.134.0\t1.fc45\tx86_64\tnss-3.134.0-1.fc45.src.rpm",
-          "nss-util\t0\t3.134.0\t1.fc45\tx86_64\tnss-3.134.0-1.fc45.src.rpm",
-          "openssl\t1\t4.0.3\t1.fc45\tx86_64\topenssl-4.0.3-1.fc45.src.rpm",
-          "openssl-libs\t1\t4.0.3\t1.fc45\tx86_64\topenssl-4.0.3-1.fc45.src.rpm",
-          "vim-data\t2\t9.2.1302\t3.fc45\tnoarch\tvim-9.2.1302-3.fc45.src.rpm",
-          "vim-minimal\t2\t9.2.1302\t3.fc45\tx86_64\tvim-9.2.1302-3.fc45.src.rpm"
-        ]
+        "added": [],
+        "packages": [],
+        "removed": []
       },
       "gnome": {
         "added": [
@@ -9041,9 +8961,9 @@
           "ocaml-srpm-macros\t0\t11\t4.fc45\tnoarch\tocaml-srpm-macros-11-4.fc45.src.rpm",
           "openblas-srpm-macros\t0\t2\t22.fc45\tnoarch\topenblas-srpm-macros-2-22.fc45.src.rpm",
           "package-notes-srpm-macros\t0\t0.20\t2.fc45\tnoarch\tpackage-notes-0.20-2.fc45.src.rpm",
-          "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
+          "patch\t0\t2.8.1\t1.fc45\tx86_64\tpatch-2.8.1-1.fc45.src.rpm",
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
-          "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
+          "pyproject-srpm-macros\t0\t1.24.2\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.2-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.12.1\t1.fc45\tnoarch\tqt6-6.12.1-1.fc45.src.rpm",
@@ -9224,9 +9144,9 @@
             "sha256": "a12f25c672e269eebdf363ebd1568826995e8d6079339ce9e96c5469d39b43c2"
           },
           {
-            "file": "patch-2.8-6.fc45.x86_64.rpm",
-            "rpm": "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
-            "sha256": "64bd5fa8135b2f810398bfc4a5e8459d359143ff84293600bc347815e93828bc"
+            "file": "patch-2.8.1-1.fc45.x86_64.rpm",
+            "rpm": "patch\t0\t2.8.1\t1.fc45\tx86_64\tpatch-2.8.1-1.fc45.src.rpm",
+            "sha256": "9c05f126a991154e452ccb01009287e14a7745004d75d718d12dc5075bb5c9c6"
           },
           {
             "file": "perl-srpm-macros-1-65.fc45.noarch.rpm",
@@ -9234,9 +9154,9 @@
             "sha256": "195951557bb5f64fb4b0b91ce20fe5c4bdfbacedeaabae1405c1086b20febb27"
           },
           {
-            "file": "pyproject-srpm-macros-1.24.1-1.fc45.noarch.rpm",
-            "rpm": "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
-            "sha256": "7bfea30f6f66794762c02a856f733ba674bae23a653a0d1c7b66080226c1d11c"
+            "file": "pyproject-srpm-macros-1.24.2-1.fc45.noarch.rpm",
+            "rpm": "pyproject-srpm-macros\t0\t1.24.2\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.2-1.fc45.src.rpm",
+            "sha256": "0b2730179d09cb96864e5f7d68b1908cb743ac6acbfb3fbd07b4a6f9cd658fb2"
           },
           {
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
@@ -16194,9 +16114,9 @@
           "ocaml-srpm-macros\t0\t11\t4.fc45\tnoarch\tocaml-srpm-macros-11-4.fc45.src.rpm",
           "openblas-srpm-macros\t0\t2\t22.fc45\tnoarch\topenblas-srpm-macros-2-22.fc45.src.rpm",
           "package-notes-srpm-macros\t0\t0.20\t2.fc45\tnoarch\tpackage-notes-0.20-2.fc45.src.rpm",
-          "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
+          "patch\t0\t2.8.1\t1.fc45\tx86_64\tpatch-2.8.1-1.fc45.src.rpm",
           "perl-srpm-macros\t0\t1\t65.fc45\tnoarch\tperl-srpm-macros-1-65.fc45.src.rpm",
-          "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
+          "pyproject-srpm-macros\t0\t1.24.2\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.2-1.fc45.src.rpm",
           "python-srpm-macros\t0\t3.15\t2.fc45\tnoarch\tpython-rpm-macros-3.15-2.fc45.src.rpm",
           "qt5-srpm-macros\t0\t5.15.18\t3.fc45\tnoarch\tqt5-5.15.18-3.fc45.src.rpm",
           "qt6-srpm-macros\t0\t6.12.1\t1.fc45\tnoarch\tqt6-6.12.1-1.fc45.src.rpm",
@@ -16377,9 +16297,9 @@
             "sha256": "a12f25c672e269eebdf363ebd1568826995e8d6079339ce9e96c5469d39b43c2"
           },
           {
-            "file": "patch-2.8-6.fc45.x86_64.rpm",
-            "rpm": "patch\t0\t2.8\t6.fc45\tx86_64\tpatch-2.8-6.fc45.src.rpm",
-            "sha256": "64bd5fa8135b2f810398bfc4a5e8459d359143ff84293600bc347815e93828bc"
+            "file": "patch-2.8.1-1.fc45.x86_64.rpm",
+            "rpm": "patch\t0\t2.8.1\t1.fc45\tx86_64\tpatch-2.8.1-1.fc45.src.rpm",
+            "sha256": "9c05f126a991154e452ccb01009287e14a7745004d75d718d12dc5075bb5c9c6"
           },
           {
             "file": "perl-srpm-macros-1-65.fc45.noarch.rpm",
@@ -16387,9 +16307,9 @@
             "sha256": "195951557bb5f64fb4b0b91ce20fe5c4bdfbacedeaabae1405c1086b20febb27"
           },
           {
-            "file": "pyproject-srpm-macros-1.24.1-1.fc45.noarch.rpm",
-            "rpm": "pyproject-srpm-macros\t0\t1.24.1\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.1-1.fc45.src.rpm",
-            "sha256": "7bfea30f6f66794762c02a856f733ba674bae23a653a0d1c7b66080226c1d11c"
+            "file": "pyproject-srpm-macros-1.24.2-1.fc45.noarch.rpm",
+            "rpm": "pyproject-srpm-macros\t0\t1.24.2\t1.fc45\tnoarch\tpyproject-rpm-macros-1.24.2-1.fc45.src.rpm",
+            "sha256": "0b2730179d09cb96864e5f7d68b1908cb743ac6acbfb3fbd07b4a6f9cd658fb2"
           },
           {
             "file": "python-srpm-macros-3.15-2.fc45.noarch.rpm",
