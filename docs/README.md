@@ -8,7 +8,7 @@ anything you want to keep before starting.
 ## Use your desktop
 
 - [Use the desktop](desktop.md) to install apps, choose a browser and
-  personalize GNOME.
+  personalize GNOME or Plasma.
 - [Manage accounts](accounts.md) to add someone to the computer, change your
   password or back up your files.
 - [Update your system and apps](updates.md) to check for downloads, review new
@@ -30,9 +30,3 @@ privately.
   [boot health](boot-health.md) and [Brave Origin packaging](brave.md).
 - [Branding and previews](../branding/README.md), the [boot splash](plymouth.md)
   and [third-party licenses](../THIRD_PARTY.md).
-
-## Build measurements
-
-[ISO build performance](build-performance.md) and [Chunkah layers](chunkah.md)
-record development measurements. See [testing](testing.md) for how to check
-which tests ran for a release.
