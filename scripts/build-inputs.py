@@ -6,21 +6,27 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+AUDIT = runpy.run_path(str(ROOT / "scripts/audit-distribution.py"))
 CONFIG = ROOT / "build-inputs/config.json"
 LOCK = ROOT / "build-inputs/lock.json"
 REPOSITORY = "ghcr.io/mertensiaos/mertensiaos-integration"
 TRANSACTIONS = {
     *(f"{name}-{step}" for name in ("accountsservice", "gnome-control-center", "skopeo")
       for step in ("tools", "source", "builddep")),
-    "fedora-update", "payload-core", "payload-desktop", "payload-skopeo", "payload-apps", "gnome", "brave", "installer",
+    "identity", "plasma-tools", "fedora-update", "payload-core", "payload-desktop", "payload-skopeo",
+    "payload-apps", "gnome", "brave", "installer",
 }
-RECIPE = ("Containerfile", "Containerfile.gnome", "Containerfile.plasma", "Containerfile.installer", "scripts/locked-rpms.py",
+RECIPE = ("Containerfile.identity", "scripts/configure-identity.sh",
+          "system/config/identity/os-release", "system/config/identity/system-release",
+          "Containerfile", "Containerfile.gnome", "Containerfile.plasma", "Containerfile.installer", "scripts/locked-rpms.py",
+          "scripts/build-plasma-defaults.sh", "system/config/plasma/mertensia-plasma.spec",
           "scripts/build-accountsservice.sh", "scripts/build-gnome-control-center.sh", "scripts/build-skopeo.sh")
 RPM_QUERY = "%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n"
 BUILD_EPOCH = "946684800"  # 2000-01-01 UTC, representable by ISO boot filesystems.
@@ -55,28 +61,46 @@ def input_id(lock):
     return digest(canonical(lock["inputs"]))
 
 
+def check_inputs(inputs):
+    for transaction in inputs["transactions"].values():
+        AUDIT["check_packages"](item["rpm"] for item in transaction["packages"])
+        AUDIT["check_packages"](transaction["added"])
+    for key in ("common_inventory", "payload_inventory", "plasma_inventory"):
+        rows = inputs[key]
+        AUDIT["check_packages"](rows)
+        if not AUDIT["REQUIRED"] <= {row.split("\t")[0] for row in rows}:
+            raise ValueError(f"Missing compatibility packages in {key}")
+
+
 def read_lock(path=LOCK):
     lock = json.loads(path.read_bytes())
-    expected = TRANSACTIONS | {"plasma"} if "plasma_inventory" in lock["inputs"] else TRANSACTIONS
+    expected = TRANSACTIONS | {"plasma"}
     if lock["schema"] != 1 or set(lock["inputs"]["transactions"]) != expected:
         raise ValueError("Incomplete or unsupported build-input lock")
-    if not re.fullmatch(re.escape(REPOSITORY) + r"@sha256:[a-f0-9]{64}", lock["bundle"]):
+    if lock["bundle"] != "local" and not re.fullmatch(re.escape(REPOSITORY) + r"@sha256:[a-f0-9]{64}", lock["bundle"]):
         raise ValueError("Build-input bundle must use an immutable digest in the official repository")
     inputs = lock["inputs"]
+    check_inputs(inputs)
     if not re.fullmatch(r"quay\.io/fedora/fedora-bootc@sha256:[a-f0-9]{64}", inputs["base"]):
         raise ValueError("Invalid Fedora bootc pin")
     return lock
 
 
 def verify_snapshot(lock, directory):
+    expected = set()
     for name, transaction in lock["inputs"]["transactions"].items():
         for item in transaction["packages"]:
             filename = item["file"]
             if not re.fullmatch(r"[a-zA-Z0-9_+.~^%-]+\.rpm", filename):
                 raise ValueError(f"Invalid locked RPM filename: {filename}")
             rpm = directory / name / filename
-            if rpm.is_symlink() or checksum(rpm) != item["sha256"]:
+            expected.add(rpm)
+            if rpm.parent.is_symlink() or rpm.is_symlink() or checksum(rpm) != item["sha256"]:
                 raise ValueError(f"Locked RPM checksum mismatch: {rpm}")
+
+    extras = set(directory.rglob("*.rpm")) - expected
+    if extras:
+        raise ValueError(f"Unlisted RPM in snapshot: {next(iter(extras))}")
 
 
 def acquire(lock, directory):
@@ -86,6 +110,7 @@ def acquire(lock, directory):
         run("podman", "pull", image)
     else:
         cached.check_returncode()
+    AUDIT["audit_bundle"](image, lock["inputs"]["transactions"])
     container = output("podman", "create", "--entrypoint", "/unused", image)
     try:
         run("podman", "cp", f"{container}:/rpms/.", str(directory))
@@ -138,7 +163,13 @@ def build(kind, image, parent, snapshot, lock, *, refresh=False, args=()):
     options += ["--volume", f"{snapshot.resolve()}:/var/mnt:{mode}"]
     if kind == "common":
         base = pull_base(lock["inputs"]["base"])
+        # The three private compiler stages still use Fedora's build environment.
+        # No desktop layer may inherit the original release files or OSTree store.
+        identity = image + "-identity"
         options += ["--build-arg", f"FEDORA_BASE={base}"]
+        run(*podman, "build", *options, "--squash-all", "--unsetlabel", "ostree.commit",
+            "--unsetlabel", "ostree.final-diffid", "-f", "Containerfile.identity", "-t", identity, ".")
+        options += ["--build-arg", f"IDENTITY_BASE={identity}"]
         containerfile = "Containerfile"
     else:
         options += ["--build-arg", f"BASE_IMAGE={parent}"]
@@ -163,20 +194,21 @@ def normal_build(args):
     config = json.loads(CONFIG.read_text())
     if any(lock["inputs"][name] != config[name] for name in config):
         raise ValueError("Configure tool/Fedora updates through the lock refresh")
-    has_plasma = "plasma_inventory" in lock["inputs"]
     if lock["inputs"]["recipe"] != recipe():
         raise ValueError("RPM build recipe changed; refresh build-inputs/lock.json")
+    if "plasma_inventory" not in lock["inputs"]:
+        raise ValueError("Refresh the input lock before building Plasma")
+    if lock["bundle"] == "local" and args.mode != "development":
+        raise ValueError("Retain the draft RPM bundle before a production build")
     options = ["--jobs", args.jobs, "--pull=missing"]
     if args.no_cache:
         options.append("--no-cache")
-    if args.kind == "plasma" and not has_plasma and args.mode != "development":
-        raise ValueError("Refresh the input lock before releasing Plasma")
     if args.kind == "installer":
         source = args.source or args.parent
         if args.mode == "production":
             for image in dict.fromkeys((args.parent, source)):
                 observed = output("podman", "image", "inspect", "--format",
-                                  '{{index .Config.Labels "org.mertensiaos.input-lock"}}', image)
+                                  '{{index .Config.Labels "io.github.mertensiaos.input-lock"}}', image)
                 if observed != input_id(lock):
                     raise ValueError("Production payload and installer must use the same build-input lock")
         size = output("podman", "image", "inspect", "--format", "{{.Size}}", source)
@@ -186,20 +218,15 @@ def normal_build(args):
                     "--build-arg", f"TARGET_IMAGE={args.target or args.parent}", "--build-arg", f"BUILD_MODE={args.mode}"]
     with tempfile.TemporaryDirectory(prefix="mertensia-rpms-") as work:
         directory = Path(work) / "rpms"
-        if args.snapshot:
-            shutil.copytree(args.snapshot, directory)
+        snapshot = args.snapshot
+        if lock["bundle"] == "local" and not snapshot:
+            snapshot = ROOT / ".build" / "local-rpms"
+        if snapshot:
+            verify_snapshot(lock, snapshot)
+            shutil.copytree(snapshot, directory)
         else:
             directory.mkdir()
             acquire(lock, directory)
-        # The existing retained bundle predates the GNOME transaction.
-        # Repartition its signed files before verifying every checksum.
-        if not (directory / "gnome").exists():
-            (directory / "gnome").mkdir()
-            moved = {item["file"] for item in lock["inputs"]["transactions"]["gnome"]["packages"]}
-            for old in ("payload-desktop", "payload-apps"):
-                for path in (directory / old).glob("*.rpm"):
-                    if path.name in moved:
-                        path.rename(directory / "gnome" / path.name)
         verify_snapshot(lock, directory)
         manifest = lock["inputs"]
         if args.kind == "installer":
@@ -221,10 +248,6 @@ def normal_build(args):
                 raise ValueError("Common package inventory differs from the build-input lock")
             if kind == "payload":
                 kind = "gnome"
-            elif not has_plasma:
-                # Development bootstrap until the first combined retention.
-                build(kind, args.image, parent, directory, lock, refresh=True, args=options)
-                return
         options += [item for label in args.label for item in ("--label", label)]
         build(kind, args.image, parent, directory, lock, args=options)
     if args.kind in ("payload", "plasma") and get_inventory(args.image) != lock["inputs"][args.kind + "_inventory"]:
@@ -247,6 +270,7 @@ def collect(snapshot, draft, config, base, common, payload, plasma):
     lock["inputs"]["common_inventory"] = get_inventory(common)
     lock["inputs"]["payload_inventory"] = get_inventory(payload)
     lock["inputs"]["plasma_inventory"] = get_inventory(plasma)
+    check_inputs(lock["inputs"])
     verify_snapshot(lock, snapshot)
     draft.write_bytes(canonical(lock))
 
@@ -277,7 +301,9 @@ def retained_digest(tag):
     raise ValueError(f"Unable to check the retained bundle: {result.stderr.strip()}")
 
 
-def publish_bundle(lock, args, tag):
+def build_bundle(lock, snapshot, local):
+    check_inputs(lock["inputs"])
+    verify_snapshot(lock, snapshot)
     with tempfile.TemporaryDirectory(prefix="mertensia-bundle-") as work:
         context = Path(work) / "image"
         context.mkdir()
@@ -293,27 +319,50 @@ def publish_bundle(lock, args, tag):
                 if previous:
                     os.link(previous, path)
                 else:
-                    shutil.copyfile(args.snapshot / name / item["file"], path)
+                    shutil.copyfile(snapshot / name / item["file"], path)
                     os.utime(path, (0, 0))
                     files[item["sha256"]] = path
             os.utime(group, (0, 0))
             if transaction["packages"]:
                 lines.append(f"COPY {name}/ /rpms/{name}/")
         (context / "Containerfile").write_text("\n".join(lines) + "\n")
-        local = "localhost/mertensiaos:input-bundle"
         run("podman", "build", "--network=none", "--timestamp=0", "-t", local, str(context))
+        image = output("podman", "image", "inspect", "--format", "{{.Id}}", local)
+        AUDIT["audit_bundle"](image, lock["inputs"]["transactions"])
+        return image
+
+
+def publish_bundle(lock, args, tag):
+    image = build_bundle(lock, args.snapshot, "localhost/mertensiaos:input-bundle")
+    with tempfile.TemporaryDirectory(prefix="mertensia-push-") as work:
         result = Path(work) / "digest"
-        run("podman", "push", "--digestfile", str(result), local, f"docker://{tag}")
+        run("podman", "push", "--digestfile", str(result), image, f"docker://{tag}")
         return result.read_text().strip()
+
+
+def stage(args):
+    # An unpublished draft can only be replayed from verified local files.
+    lock = json.loads(args.draft.read_text())
+    check_inputs(lock["inputs"])
+    verify_snapshot(lock, args.snapshot)
+    if lock["inputs"]["recipe"] != recipe():
+        raise ValueError("RPM build recipe changed since refresh")
+    temporary = LOCK.with_suffix(".tmp")
+    temporary.write_bytes(canonical(lock | {"bundle": "local"}))
+    read_lock(temporary)
+    temporary.replace(LOCK)
 
 
 def retain(args):
     lock = json.loads(args.draft.read_text())
     if LOCK.exists():
         previous = read_lock()
-        if previous["inputs"] == lock["inputs"]:
+        if previous.get("bundle") != "local" and previous["inputs"] == lock["inputs"]:
             print("Build inputs are unchanged")
             return
+    check_inputs(lock["inputs"])
+    if lock["inputs"]["recipe"] != recipe():
+        raise ValueError("RPM build recipe changed since refresh")
     verify_snapshot(lock, args.snapshot)
     tag = f"{REPOSITORY}:lock-{input_id(lock)}"
     retained = retained_digest(tag) or publish_bundle(lock, args, tag)
@@ -346,7 +395,7 @@ def main():
     build_parser.add_argument("--jobs", default="2")
     build_parser.add_argument("--no-cache", action="store_true", help="rebuild every container layer")
     build_parser.add_argument("--label", action="append", default=[])
-    for action in ("refresh", "retain"):
+    for action in ("refresh", "stage", "retain"):
         command = commands.add_parser(action)
         command.add_argument("snapshot", type=Path)
         command.add_argument("draft", type=Path)
@@ -366,11 +415,15 @@ def main():
             normal_build(args)
         elif args.action == "refresh":
             refresh(args)
+        elif args.action == "stage":
+            stage(args)
         elif args.action == "retain":
             retain(args)
         elif args.action == "revision":
             print(input_id(read_lock()))
         elif args.action == "check-retention":
+            if read_lock()["bundle"] == "local":
+                raise ValueError("Draft RPMs have not been retained")
             run("skopeo", "inspect", "--raw", "--no-creds", f"docker://{read_lock()['bundle']}")
         elif args.name == "build_epoch":
             print(BUILD_EPOCH)

@@ -3,10 +3,14 @@ Upstream: https://github.com/podman-container-tools/container-libs/pull/625
 Commit: c1722185b93932fa47fcae94956117b670a2da90
 
 diff --git a/vendor/go.podman.io/image/v5/signature/fulcio_cert.go b/vendor/go.podman.io/image/v5/signature/fulcio_cert.go
-index 203ed2ca5b..3ac774bf47 100644
 --- a/vendor/go.podman.io/image/v5/signature/fulcio_cert.go
 +++ b/vendor/go.podman.io/image/v5/signature/fulcio_cert.go
-@@ -21,14 +21,15 @@ type fulcioTrustRoot struct {
+@@ -1,3 +1,4 @@
++// Modified by MertensiaOS on 2026-11-22. Notice added 2026-12-15.
+ package signature
+ 
+ import (
+@@ -21,14 +22,15 @@ type fulcioTrustRoot struct {
  	caCertificates *x509.CertPool
  	oidcIssuer     string
  	subjectEmail   string
@@ -24,7 +28,7 @@ index 203ed2ca5b..3ac774bf47 100644
  	}
  	return nil
  }
-@@ -85,6 +86,31 @@ func fulcioIssuerInCertificate(untrustedCertificate *x509.Certificate) (string,
+@@ -85,6 +87,31 @@ func fulcioIssuerInCertificate(untrustedCertificate *x509.Certificate) (string,
  	}
  }
  
@@ -56,7 +60,7 @@ index 203ed2ca5b..3ac774bf47 100644
  func (f *fulcioTrustRoot) verifyFulcioCertificateAtTime(relevantTime time.Time, untrustedCertificateBytes []byte, untrustedIntermediateChainBytes []byte) (crypto.PublicKey, error) {
  	// == Verify the certificate is correctly signed
  	var untrustedIntermediatePool *x509.CertPool // = nil
-@@ -164,15 +190,30 @@ func (f *fulcioTrustRoot) verifyFulcioCertificateAtTime(relevantTime time.Time,
+@@ -164,15 +191,30 @@ func (f *fulcioTrustRoot) verifyFulcioCertificateAtTime(relevantTime time.Time,
  		return nil, internal.NewInvalidSignatureError(fmt.Sprintf("Unexpected Fulcio OIDC issuer %q", oidcIssuer))
  	}
  
@@ -95,10 +99,14 @@ index 203ed2ca5b..3ac774bf47 100644
  	// - OtherName values in SAN (CAN be issued by Fulcio)
  	// - Various values about GitHub workflows (CAN be issued by Fulcio)
 diff --git a/vendor/go.podman.io/image/v5/signature/policy_config_sigstore.go b/vendor/go.podman.io/image/v5/signature/policy_config_sigstore.go
-index 87fb455581..ded67c7249 100644
 --- a/vendor/go.podman.io/image/v5/signature/policy_config_sigstore.go
 +++ b/vendor/go.podman.io/image/v5/signature/policy_config_sigstore.go
-@@ -384,6 +384,18 @@ func PRSigstoreSignedFulcioWithSubjectEmail(subjectEmail string) PRSigstoreSigne
+@@ -1,3 +1,4 @@
++// Modified by MertensiaOS on 2026-11-22. Notice added 2026-12-15.
+ package signature
+ 
+ import (
+@@ -384,6 +385,18 @@ func PRSigstoreSignedFulcioWithSubjectEmail(subjectEmail string) PRSigstoreSigne
  	}
  }
  
@@ -117,7 +125,7 @@ index 87fb455581..ded67c7249 100644
  // newPRSigstoreSignedFulcio is NewPRSigstoreSignedFulcio, except it returns the private type
  func newPRSigstoreSignedFulcio(options ...PRSigstoreSignedFulcioOption) (*prSigstoreSignedFulcio, error) {
  	res := prSigstoreSignedFulcio{}
-@@ -402,8 +414,8 @@ func newPRSigstoreSignedFulcio(options ...PRSigstoreSignedFulcioOption) (*prSigs
+@@ -402,8 +415,8 @@ func newPRSigstoreSignedFulcio(options ...PRSigstoreSignedFulcioOption) (*prSigs
  	if res.OIDCIssuer == "" {
  		return nil, InvalidPolicyFormatError("oidcIssuer not specified")
  	}
@@ -128,7 +136,7 @@ index 87fb455581..ded67c7249 100644
  	}
  
  	return &res, nil
-@@ -420,7 +432,7 @@ var _ json.Unmarshaler = (*prSigstoreSignedFulcio)(nil)
+@@ -420,7 +433,7 @@ var _ json.Unmarshaler = (*prSigstoreSignedFulcio)(nil)
  func (f *prSigstoreSignedFulcio) UnmarshalJSON(data []byte) error {
  	*f = prSigstoreSignedFulcio{}
  	var tmp prSigstoreSignedFulcio
@@ -137,7 +145,7 @@ index 87fb455581..ded67c7249 100644
  	if err := internal.ParanoidUnmarshalJSONObject(data, func(key string) any {
  		switch key {
  		case "caPath":
-@@ -435,6 +447,9 @@ func (f *prSigstoreSignedFulcio) UnmarshalJSON(data []byte) error {
+@@ -435,6 +448,9 @@ func (f *prSigstoreSignedFulcio) UnmarshalJSON(data []byte) error {
  		case "subjectEmail":
  			gotSubjectEmail = true
  			return &tmp.SubjectEmail
@@ -147,7 +155,7 @@ index 87fb455581..ded67c7249 100644
  		default:
  			return nil
  		}
-@@ -455,6 +470,9 @@ func (f *prSigstoreSignedFulcio) UnmarshalJSON(data []byte) error {
+@@ -455,6 +471,9 @@ func (f *prSigstoreSignedFulcio) UnmarshalJSON(data []byte) error {
  	if gotSubjectEmail {
  		opts = append(opts, PRSigstoreSignedFulcioWithSubjectEmail(tmp.SubjectEmail))
  	}
@@ -158,10 +166,14 @@ index 87fb455581..ded67c7249 100644
  	res, err := newPRSigstoreSignedFulcio(opts...)
  	if err != nil {
 diff --git a/vendor/go.podman.io/image/v5/signature/policy_eval_sigstore.go b/vendor/go.podman.io/image/v5/signature/policy_eval_sigstore.go
-index 7069506b81..b52e8acac4 100644
 --- a/vendor/go.podman.io/image/v5/signature/policy_eval_sigstore.go
 +++ b/vendor/go.podman.io/image/v5/signature/policy_eval_sigstore.go
-@@ -90,6 +90,7 @@ func (f *prSigstoreSignedFulcio) prepareTrustRoot() (*fulcioTrustRoot, error) {
+@@ -1,3 +1,4 @@
++// Modified by MertensiaOS on 2026-11-22. Notice added 2026-12-15.
+ // Policy evaluation for prSigstoreSigned.
+ 
+ package signature
+@@ -90,6 +91,7 @@ func (f *prSigstoreSignedFulcio) prepareTrustRoot() (*fulcioTrustRoot, error) {
  		caCertificates: certs,
  		oidcIssuer:     f.OIDCIssuer,
  		subjectEmail:   f.SubjectEmail,
@@ -170,10 +182,14 @@ index 7069506b81..b52e8acac4 100644
  	if err := fulcio.validate(); err != nil {
  		return nil, err
 diff --git a/vendor/go.podman.io/image/v5/signature/policy_types.go b/vendor/go.podman.io/image/v5/signature/policy_types.go
-index 2d107ed450..c47d659ce5 100644
 --- a/vendor/go.podman.io/image/v5/signature/policy_types.go
 +++ b/vendor/go.podman.io/image/v5/signature/policy_types.go
-@@ -167,7 +167,13 @@ type prSigstoreSignedFulcio struct {
+@@ -1,3 +1,4 @@
++// Modified by MertensiaOS on 2026-11-22. Notice added 2026-12-15.
+ // Note: Consider the API unstable until the code supports at least three different image formats or transports.
+ 
+ // This defines types used to represent a signature verification policy in memory.
+@@ -167,7 +168,13 @@ type prSigstoreSignedFulcio struct {
  	// OIDCIssuer specifies the expected OIDC issuer, recorded by Fulcio into the generated certificates.
  	OIDCIssuer string `json:"oidcIssuer,omitempty"`
  	// SubjectEmail specifies the expected email address of the authenticated OIDC identity, recorded by Fulcio into the generated certificates.
@@ -190,7 +206,12 @@ index 2d107ed450..c47d659ce5 100644
 diff --git a/cmd/skopeo/main.go b/cmd/skopeo/main.go
 --- a/cmd/skopeo/main.go
 +++ b/cmd/skopeo/main.go
-@@ -175,6 +175,14 @@ func (opts *globalOptions) getPolicyContext() (*signature.PolicyContext, error) {
+@@ -1,3 +1,4 @@
++// Modified by MertensiaOS on 2026-11-22. Notice added 2026-12-15.
+ package main
+ 
+ import (
+@@ -175,6 +176,14 @@ func (opts *globalOptions) getPolicyContext() (*signature.PolicyContext, error) {
  		if err != nil {
  			return nil, err
  		}

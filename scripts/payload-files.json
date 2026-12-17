@@ -1,5 +1,9 @@
 [
   [
+    "system/licenses",
+    "/usr/share/licenses/mertensiaos"
+  ],
+  [
     "system/config/pam.d/mertensia-password",
     "/usr/lib/pam.d/mertensia-password"
   ],

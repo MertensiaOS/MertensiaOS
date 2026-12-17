@@ -1,7 +1,7 @@
 # Building MertensiaOS
 
 Build on Linux x86_64 using Python 3.11 or newer and rootful Podman. The container
-build uses a digest-pinned Fedora base and a retained RPM bundle. The ISO builder
+build uses a digest-pinned Fedora® base and a retained RPM bundle. The ISO builder
 needs privileged container execution, loop devices and access to
 `/var/lib/containers/storage`. Install host tools with
 `sudo dnf install podman python3`. Build artifacts belong under `output/` and are
@@ -26,7 +26,7 @@ compiler and PAM headers stay in the build stage. oo7 and its PAM module are
 explicit payload dependencies; image checks require the service and all three
 modules. See [testing](testing.md) for native PAM and keyring acceptance checks.
 
-Skopeo is rebuilt from Fedora's source RPM with support for matching the
+Skopeo is rebuilt from the Fedora source RPM with support for matching the
 GitHub release workflow's Fulcio certificate identity. The RPM has a
 `.mertensia1` release suffix. Skopeo uses the workflow-aware policy for bootc
 pulls, while Podman reads the stock-format default-deny policy. Recheck the
@@ -51,18 +51,18 @@ This unencrypted development disk exercises bootc's deployment backend. A VM
 using Secure Boot can use the existing Fedora shim and GRUB chain. The separate
 initramfs and root digest still need a signed UKI for boot-time authentication.
 
-The payload rebuilds Fedora's AccountsService source RPM in a separate build
+The payload rebuilds the Fedora AccountsService source RPM in a separate build
 stage with `system/patches/accountsservice-homed-enumeration.patch`. Upstream 26.27.3
 counts system accounts in `/etc/shadow` toward the 50-user homed enumeration
 limit, hiding all encrypted-home users on this image. The patch counts the
-enumerated users instead. Both daemon and client RPMs retain Fedora's packaging
+enumerated users instead. Both daemon and client RPMs retain Fedora packaging
 with a `.mertensia2` release suffix. A second hunk rejects AccountsService's
 traditional `CreateUser` operation when the image's
 `/usr/share/mertensia/homed-accounts-only` marker exists. This prevents callers
 from bypassing encrypted-home creation after unlocking GNOME Settings. Review
 the enumeration hunk once Fedora ships that fix; retain the creation guard.
 
-GNOME Settings is rebuilt from Fedora's source RPM in a separate stage with
+GNOME Settings is rebuilt from the Fedora source RPM in a separate stage with
 `system/patches/gnome-control-center-mertensia-accounts.patch` and the launcher
 code in `system/gnome/`. Its System page opens Mertensia System's Accounts and
 OS Updates views; Application Updates opens GNOME Software. GNOME's native Users
@@ -214,8 +214,8 @@ Use a systemd-boot binary that supports the BLS `uki` field. bootc writes
 that field in the installed entry for the sealed deployment.
 
 For an opt-in installer test, label the sealed payload
-`org.mertensiaos.boot-layout=sealed-composefs` and put the base64-encoded DER
-owner certificate in `org.mertensiaos.mok-certificate`. Build the ISO with
+`io.github.mertensiaos.boot-layout=sealed-composefs` and put the base64-encoded DER
+owner certificate in `io.github.mertensiaos.mok-certificate`. Build the ISO with
 `MERTENSIA_BOOT_LAYOUT=sealed-composefs` and set
 `MERTENSIA_INSTALLER_BASE_IMAGE` to the matching unsplit image with the kernel
 and initramfs needed for live boot. The installer writes Fedora shim,
@@ -274,8 +274,8 @@ and recovery through the release ISO.
 ## Build-input lock
 
 [`build-inputs/lock.json`](../build-inputs/lock.json) pins the Fedora bootc x86_64
-manifest shared by all payload stages, Chunkah, Image Builder, and a retained
-GHCR bundle. It records each Fedora and Brave binary RPM and transitive dependency,
+manifest shared by all payload stages, Chunkah, Image Builder, and the RPM
+inputs. A retained lock also pins a GHCR bundle. It records each Fedora and Brave binary RPM and transitive dependency,
 each installer RPM, and the source RPMs and build dependencies for AccountsService,
 GNOME Settings and Skopeo. Transactions include the expected installed changes.
 The payload inventory includes packages inherited from Fedora bootc.
@@ -299,9 +299,26 @@ sudo python3 scripts/build-inputs.py retain .build/refresh .build/proposed-input
 git diff -- build-inputs/
 ```
 
+For local review without publishing, refresh into `.build/local-rpms` and use
+`python3 scripts/build-inputs.py stage .build/local-rpms .build/proposed-inputs.json`
+instead of `retain`. The staged lock says `"bundle": "local"`. Development builds
+read this snapshot or an explicit `--snapshot` and verify the same hashes and
+signatures. The RPM files are ignored by Git. Another checkout needs the matching
+snapshot or a new refresh. For local-only locks, payload CI and ISO smoke jobs
+resolve and stage a fresh development snapshot on each runner. These jobs test
+the recipe against current packages and can differ from the original snapshot.
+Retained locks always use the pinned bundle. Production builds require `retain` with the matching
+draft and snapshot. Never replace the local marker with an older bundle digest.
+
+The identity base image is flattened after removing the inherited OSTree object store.
+This prevents the original release files from surviving beneath the MertensiaOS
+files. Release rechunking still splits the resulting filesystem for updates.
+The installer and release checks inspect each Podman overlay layer. Run
+`sudo python3 scripts/audit-distribution.py IMAGE` for a separate check.
+
 The retained `lock-*` tags in `mertensiaos-integration` keep the exact upstream RPM
 bytes available to older commits. Configure retention for disposable `run-*` tags
-separately and keep `lock-*` tags referenced in Git. For local replay, pass
+separately. Review older bundles for superseded branding and codecs before reuse. For local replay, pass
 `--snapshot /path/to/retained-rpms` to the build wrapper. The same checks apply.
 
 ## Comparing independent builds
@@ -365,3 +382,8 @@ sudo bash scripts/validate-image.sh localhost/mertensiaos:base
 All `COPY` inputs must be tracked in Git. Commit source, configuration, branding
 and tests together; do not commit `output/`, local container stores, private
 signing keys or credentials.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

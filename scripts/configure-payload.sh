@@ -99,12 +99,6 @@ python3 /run/mertensia-build/check-desktop-policy.py
 )
 
 (
-  ln -sfn ../usr/lib/mertensiaos-release /etc/system-release && \
-      ln -sfn ../usr/lib/mertensiaos-release /etc/redhat-release && \
-      ln -sfn ../usr/lib/mertensiaos-release /etc/fedora-release
-)
-
-(
   kernel="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)" && \
       test -n "$kernel" && \
       mkdir -p "$(realpath /root)" && \

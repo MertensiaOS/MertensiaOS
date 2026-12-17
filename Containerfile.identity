@@ -1,0 +1,12 @@
+# Flatten only this small, sanitized stage before deriving desktop images.
+ARG FEDORA_BASE
+FROM ${FEDORA_BASE}
+ARG RPM_INPUT_MODE=locked
+ARG SOURCE_DATE_EPOCH=946684800
+ARG INPUT_LOCK_REVISION
+LABEL io.github.mertensiaos.input-lock="${INPUT_LOCK_REVISION}"
+RUN --mount=type=bind,source=scripts,target=/run/identity-build,ro \
+    --mount=type=bind,source=system/config/identity,target=/run/identity,ro \
+    python3 /run/identity-build/locked-rpms.py "$RPM_INPUT_MODE" identity install --allowerasing generic-release generic-logos noopenh264 && \
+    python3 /run/identity-build/locked-rpms.py "$RPM_INPUT_MODE" fedora-update upgrade && \
+    bash /run/identity-build/configure-identity.sh

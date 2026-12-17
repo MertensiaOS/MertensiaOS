@@ -1,0 +1,8 @@
+sha256:ac56f784f4f3b9b7cb0f27dac74589261c559e7855cda0d586ab23e83cc9e44a usr/share/fedora-logos/fedora_logo.svg
+sha256:12949011218262452915d33f25205e3189abb3a2b6ffa8d89205591fd559a0aa usr/lib64/libopenh264.so.2.6.0
+sha256:608f9a733c93f058d98260cf175c3d0b39e36a3f1cee3ea3d0ac632e7d2ad934 usr/share/fedora-logos/fedora_logo.svg
+sha256:94d1bcbdb611af48db320b880a354133491de640d79b271edbf208e40e5008b1 usr/lib64/libopenh264.so.2.6.0
+sha256:34919ca3957e15b46bb02a1543c2ff8a7d9600b9d62c313e7615a6ac834754df rpms/gnome-control-center-builddep/openh264-2.6.0-3.fc45.x86_64.rpm
+sha256:81aa3da49c64d18b6d7aeb631dbdccf83846ac0a10b9c947fe784a4341993fae rpms/payload-core/fedora-logos-42.0.1-6.fc45.noarch.rpm
+sha256:81aa3da49c64d18b6d7aeb631dbdccf83846ac0a10b9c947fe784a4341993fae rpms/payload-core/openh264-2.6.0-3.fc45.x86_64.rpm
+sha256:4b33d2299b5be05b71648b68c22448a40d491c9bf4b668dab186713994723da6 rpms/plasma/plasma-lookandfeel-fedora-6.8.4-2.fc45.noarch.rpm

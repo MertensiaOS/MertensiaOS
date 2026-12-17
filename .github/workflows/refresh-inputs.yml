@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '17 */4 * * *'
   workflow_dispatch:
+env:
+  SOURCE_BASE_URL: ${{ vars.SOURCE_BASE_URL }}
+  SOURCE_INDEX_SHA256: ${{ vars.SOURCE_INDEX_SHA256 }}
 permissions:
   contents: read
   actions: read
@@ -20,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: sudo apt-get update && sudo apt-get install -y podman skopeo python3-rpm
+      - run: sudo apt-get update && sudo apt-get install -y podman skopeo rpm rpm2cpio cpio python3-brotli python3-rpm
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.4
@@ -37,7 +40,9 @@ jobs:
           sudo podman run --rm --network=none --entrypoint /usr/bin/rpm localhost/mertensiaos:published-inventory \
             -qa --qf $'%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n' \
             | awk -F '\t' '$1 != "gpg-pubkey"' | sort > "$RUNNER_TEMP/published-rpms"
-          python3 scripts/build-inputs.py check-retention >/dev/null
+          if [[ "$(jq -r .bundle build-inputs/lock.json)" != local ]]; then
+            python3 scripts/build-inputs.py check-retention >/dev/null
+          fi
       - name: Check upstream tools
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -72,8 +77,23 @@ jobs:
           auth="$RUNNER_TEMP/input-auth.json"
           trap 'sudo rm -f "$auth"' EXIT
           printf '%s' "$GHCR_TOKEN" | sudo podman login --authfile "$auth" ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          # Scope the draft to this runner. Restore the prior lock before retain
+          # so its comparison and anonymous readback still run unchanged.
+          cp build-inputs/lock.json "$RUNNER_TEMP/original-lock.json"
+          sudo python3 scripts/build-inputs.py stage "$RUNNER_TEMP/build-rpms" "$RUNNER_TEMP/inputs.json"
+          sudo /usr/bin/python3 scripts/check-brave.py "$RUNNER_TEMP/build-rpms/brave"
+          version="lock-$(python3 scripts/build-inputs.py revision)"
+          export REGISTRY_AUTH_FILE="$auth"
+          sudo --preserve-env=REGISTRY_AUTH_FILE,GITHUB_STEP_SUMMARY,SOURCE_BASE_URL,SOURCE_INDEX_SHA256,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
+            bash scripts/publish-evidence.sh lock gnome "$version" localhost/mertensiaos:input-refresh localhost/mertensiaos:installer-input-refresh
+          sudo --preserve-env=REGISTRY_AUTH_FILE,GITHUB_STEP_SUMMARY,SOURCE_BASE_URL,SOURCE_INDEX_SHA256,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
+            bash scripts/publish-evidence.sh lock plasma "$version" localhost/mertensiaos:plasma-input-refresh
+          sudo cp "$RUNNER_TEMP/original-lock.json" build-inputs/lock.json
           sudo env "REGISTRY_AUTH_FILE=$auth" python3 scripts/build-inputs.py retain "$RUNNER_TEMP/build-rpms" "$RUNNER_TEMP/inputs.json"
           sudo chown "$(id -u):$(id -g)" build-inputs/lock.json
+          retained=$(jq -er .bundle build-inputs/lock.json)
+          [[ "$retained" =~ ^ghcr.io/mertensiaos/mertensiaos-integration@sha256:[a-f0-9]{64}$ ]]
+          printf 'Retained %s as `%s`\n' "$version" "$retained" >> "$GITHUB_STEP_SUMMARY"
       - name: Create dependency refresh installation token
         id: refresh-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

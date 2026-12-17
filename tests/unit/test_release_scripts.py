@@ -62,7 +62,17 @@ elif command == "podman":
         if os.environ.get("FAKE_LOCAL_INSPECT_FAIL") == "1":
             print("local image unavailable", file=sys.stderr)
             sys.exit(1)
+        if "--format" not in args:
+            print(json.dumps([{"GraphDriver": {"Name": "overlay", "Data": {"UpperDir": str(Path(os.environ["FAKE_TOOL_LOG"]).parent)}},
+                               "RootFS": {"Layers": ["one"]}}]))
+            sys.exit(0)
         print(resolve_local(args[-1]))
+    if args[0] == "run" and "/usr/bin/rpm" in args:
+        if "-qa" in args:
+            print("generic-release\ngeneric-release-common\ngeneric-logos\nnoopenh264")
+        if "--whatprovides" in args:
+            print("noopenh264")
+        sys.exit(0)
     if args[0] == "run" and "/usr/bin/skopeo" in args:
         if os.environ.get("FAKE_POLICY_VERIFY_FAIL") == "1":
             print("image rejected by signature policy", file=sys.stderr)
@@ -367,7 +377,7 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(self.calls("cosign", "verify")), 1)
         self.assertIn("-integration@", self.calls("cosign", "verify")[0]["args"][-1])
-        self.assertIn("/usr/bin/skopeo", self.calls("podman", "run")[1]["args"])
+        self.assertIn("/usr/bin/skopeo", self.calls("podman", "run")[-1]["args"])
         self.assert_no_promotion()
 
     def test_signing_failure_prevents_verification_and_promotion(self):
@@ -399,7 +409,7 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("--new-bundle-format=false", signing["args"])
         self.assertIn("--use-signing-config=false", signing["args"])
         self.assertNotIn("--key", signing["args"])
-        native_verification = self.calls("podman", "run")[1]
+        native_verification = self.calls("podman", "run")[-1]
         self.assertIn("/usr/bin/skopeo", native_verification["args"])
         self.assertIn(LOCAL_IMAGE_ID, native_verification["args"])
         self.assertIn(f"docker://{IMMUTABLE_IMAGE}", native_verification["args"])
@@ -436,7 +446,8 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.work / "local-tag").read_text(), RETAGGED_IMAGE_ID)
         inspection = self.calls("podman", "image")
-        self.assertEqual(len(inspection), 1)
+        self.assertEqual(len(inspection), 2)
+        self.assertEqual(inspection[1]["args"][-1], LOCAL_IMAGE_ID)
         self.assertEqual(inspection[0]["args"][-1], "localhost/mertensia:release")
         validation = self.calls("podman", "run")[0]
         push = self.calls("podman", "push")[0]

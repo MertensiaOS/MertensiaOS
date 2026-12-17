@@ -11,8 +11,10 @@ RUN systemctl mask greenboot-healthcheck.service greenboot-set-rollback-trigger.
       bootc-fetch-apply-updates.timer bootc-fetch-apply-updates.service mertensia-update-status.service && \
     rm -f /etc/xdg/autostart/org.mertensia.BootHealth.desktop
 
-RUN dnf -y install qemu-guest-agent && \
-    dnf clean all
+RUN test -s /usr/share/dnf5/libdnf.conf.d/90-mertensia.conf && \
+    rpm -V noopenh264 generic-logos && \
+    dnf -y install qemu-guest-agent && \
+    dnf clean all && rpm -V noopenh264 generic-logos
 
 RUN useradd \
       -m \

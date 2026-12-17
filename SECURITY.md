@@ -24,7 +24,7 @@ with the reporter. Use the private advisory conversation for follow-up details.
 
 Reports about the installer, account helpers, encrypted homes, authorization,
 boot/recovery behavior, update trust and build/release tooling are relevant.
-For a bundled Fedora or other upstream component, identify that component and
+For a bundled Fedora® or other upstream component, identify that component and
 version so maintainers can distinguish an upstream issue from an image
 configuration or integration issue.
 
@@ -37,3 +37,8 @@ security fixes through signed OS updates. Flatpak apps update separately. See
 [release signature verification](docs/releases.md#verification).
 
 Ordinary bugs and usage questions belong in the [support channels](SUPPORT.md).
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

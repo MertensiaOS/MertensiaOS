@@ -154,7 +154,7 @@ The core run asserts:
    and sees the disposable test disk. The integration ISO uses the production
    osbuild wrapper, which labels the live root filesystem before SquashFS
    compression. The installer image includes a compatibility rule for the
-   Fedora `install_t` transition. The live probe and completed installation both
+   Fedora® `install_t` transition. The live probe and completed installation both
    require SELinux enforcement, as do the installed-system checks.
 2. The actual installation completes its recovery confirmation, removes the
    temporary key and cleans up target mounts/mappings.
@@ -462,3 +462,8 @@ Record the tested image digest, firmware/TPM versions and pass/fail results.
 Automated PAM success does not establish that a full GNOME desktop session starts
 correctly. The forced recovery boot tests the real initramfs prompt through the
 serial console; verify the production image's graphical recovery prompt manually.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

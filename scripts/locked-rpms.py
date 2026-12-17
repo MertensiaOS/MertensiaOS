@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Capture or replay one RPM transaction inside the pinned Fedora container."""
+import fnmatch
 import hashlib
 import json
 import os
@@ -14,6 +15,21 @@ LOCK = Path("/var/mnt")
 GPG = Path("/usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-$release-x86_64")
 BRAVE_KEY = "/run/mertensia-brave.asc"
 QUERY = "%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n"
+
+
+# Apply to every solver invocation, including build dependencies and weak deps.
+EXCLUDES = ("openh264*,mozilla-openh264*,gstreamer1-plugin-openh264*,fedora-logos*,"
+            "fedora-remix-logos*,fedora-release*,plasma-lookandfeel-fedora")
+SOLVER = ["--disable-repo=fedora-cisco-openh264", "--exclude=" + EXCLUDES]
+
+
+def check_packages(rows):
+    for row in rows:
+        name, *fields = row.split("\t")
+        source = fields[-1].rsplit("-", 2)[0] if fields else ""
+        if any(fnmatch.fnmatchcase(value, pattern) for value in (name, source)
+               for pattern in EXCLUDES.split(",")):
+            raise ValueError(f"Forbidden distribution package: {row}")
 
 
 def output(*args):
@@ -67,10 +83,17 @@ def main():
     source = action == "source"
     destination = Path(args.pop(0)) if source else None
     before = inventory()
+    # A global exclude also protects installed packages from removal in DNF5.
+    # Allow the inherited identity to be erased only during the initial swap.
+    solver = SOLVER
+    if name == "identity":
+        solver = [option.replace("fedora-release*,", "") for option in SOLVER]
+        shutil.copytree("/usr/share/licenses/fedora-release-common",
+                        "/usr/share/licenses/mertensiaos/upstream-release")
     if mode == "refresh":
         directory.mkdir()
         if source:
-            subprocess.run(["dnf", "--setopt=skip_if_unavailable=False", "download", "--source",
+            subprocess.run(["dnf", *solver, "--setopt=skip_if_unavailable=False", "download", "--source",
                             "--destdir", str(directory), *args], check=True)
         else:
             # Use a per-stage cache. Start every transaction with no cached RPMs.
@@ -80,7 +103,7 @@ def main():
             brave = ["--best", "--repofrompath=brave-browser,https://brave-browser-rpm-release.s3.brave.com/$basearch",
                      "--setopt=brave-browser.gpgcheck=1", f"--setopt=brave-browser.gpgkey=file://{BRAVE_KEY}",
                      "--setopt=brave-browser.includepkgs=brave-origin,brave-keyring"] if name == "brave" else []
-            subprocess.run(["dnf", "-y", "--setopt=skip_if_unavailable=False", "--setopt=keepcache=True",
+            subprocess.run(["dnf", "-y", *solver, "--setopt=skip_if_unavailable=False", "--setopt=keepcache=True",
                             *brave, action, *args], check=True)
             for path in cache.rglob("*.rpm"):
                 shutil.move(path, directory / path.name)
@@ -92,6 +115,7 @@ def main():
         if any(describe(path) != item for path, item in zip(paths, packages)):
             raise SystemExit(f"Locked RPM mismatch in {name}")
 
+    check_packages(item["rpm"] for item in packages)
     fedora = []
     brave = []
     for item in packages:
@@ -120,12 +144,19 @@ def main():
             logs.mkdir()
             try:
                 subprocess.run(["dnf", "-y", "--disablerepo=*", "--setopt=localpkg_gpgcheck=False",
-                                f"--setopt=logdir={logs}", "install", *map(str, paths), *local], check=True)
+                                f"--setopt=logdir={logs}", "install",
+                                *(["--allowerasing"] if name == "identity" else []), *map(str, paths), *local], check=True)
             finally:
                 shutil.rmtree(logs)
             clean_transaction_state()
 
+    if name == "identity":
+        Path("/usr/share/dnf5/libdnf.conf.d/90-mertensia.conf").write_text(
+            f"[main]\nexcludepkgs={EXCLUDES}\n")
+        Path("/etc/dnf/repos.override.d/90-mertensia.repo").write_text(
+            "[fedora-cisco-openh264]\nenabled=0\n")
     after = inventory()
+    check_packages(set(after) - set(before))
     # Only record the delta, so independent upstream changes do not churn every transaction.
     delta = {"packages": packages, "added": sorted(set(after) - set(before)),
              "removed": sorted(set(before) - set(after))}

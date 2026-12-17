@@ -1,5 +1,9 @@
 # Shared desktop and installer branding
 
+See the [artwork and launch rights review](RIGHTS.md) for sources, credits,
+unresolved permissions and the [preliminary name search](RIGHTS.md#name-search).
+Both reviewed launch videos have open branding issues.
+
 GDM shows no distribution logo. The payload installs a GSettings schema override
 with an empty `org.gnome.login-screen.logo`, compiled with the other GNOME
 defaults during the image build. The live installer inherits this setting.
@@ -12,9 +16,9 @@ desktop default for both themes. These are ordinary GSettings defaults, so an
 existing user's chosen background takes precedence. The live installer inherits
 the same artwork and defaults from the system image.
 
-The original light Quiet Bloom, dark Petal Contours and dark Violet Hour SVGs
-come from the supplied `MertensiaOS-wallpaper-proposals-4K.zip` (23 September
-2026). `wallpapers/` keeps those three masters unchanged alongside their
+The project records the light Quiet Bloom, dark Petal Contours and dark Violet
+Hour SVGs as supplied in `MertensiaOS-wallpaper-proposals-4K.zip` (23 September
+2026). `wallpapers/` keeps those three masters alongside their
 complementary theme variants. The variants change the artwork palette while
 retaining the original geometry; the contour flower remains decorative artwork.
 
@@ -29,7 +33,7 @@ follows [GNOME's background guidance](https://developer.gnome.org/hig/reference/
 ## Shared artwork
 
 The [Quiet Bloom Plymouth theme](../docs/plymouth.md) reuses the same bloom and
-palette for system boot and the installer ISO. Regenerate its project-owned PNGs
+palette for system boot and the installer ISO. Regenerate the four local PNGs
 with `python3 scripts/generate-plymouth-assets.py` (requires `python3-cairo`,
 `python3-gobject`, and `librsvg2`). The SVG masters remain unchanged.
 `bash scripts/test-plymouth.sh localhost/mertensiaos:base /tmp/plymouth-preview`
@@ -37,9 +41,9 @@ captures the real native theme and synthetic prompts in an isolated container,
 including small, HiDPI and mixed-resolution displays. The output directory must
 be new. The Plymouth guide distinguishes these previews from real VM boot tests.
 
-Quiet Bloom v1.0, from the supplied MertensiaOS brand identity kit (23 September 2026).
-The SVG masters, variable Figtree font, SIL Open Font License, and `brand-tokens.json`
-are copied unchanged from the kit. Soft Bloom B remains the kit's working master.
+The original import records the two Soft Bloom SVGs, variable Figtree font,
+font license and `brand-tokens.json` as supplied with the Quiet Bloom v1.0
+identity kit (23 September 2026). Soft Bloom B is the working master.
 
 `installer.css` adapts the visual reference to GTK rather than using the kit's web
 CSS. The installer reads light/dark semantic colors from `brand-tokens.json`, follows
@@ -52,7 +56,9 @@ shares the artwork, tokens, and stylesheets with the desktop under
 `/usr/share/mertensia/branding`.
 Running the Python frontend directly uses this source directory's branding; the
 font falls back to the system sans-serif unless Figtree is installed or configured
-in fontconfig. Font license: `fonts/OFL.txt`.
+in fontconfig. [Figtree](https://github.com/erikdkennedy/figtree) is copyright
+2022 The Figtree Project Authors. Keep the [SIL Open Font License 1.1](fonts/OFL.txt)
+and copyright notice with the font.
 
 The custom 24px symbolic icons use filled paths with approximately 2px outlines.
 Keep strokes expanded to paths: GTK's symbolic recoloring can discard SVG stroke

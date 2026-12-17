@@ -27,6 +27,53 @@ upstream = script("check-upstream")
 
 
 class LockTests(unittest.TestCase):
+    def test_distribution_policy_covers_build_dependencies_and_inherited_packages(self):
+        manifest = inputs.read_lock()["inputs"]
+        inputs.check_inputs(manifest)
+        for name in ("openh264", "mozilla-openh264", "fedora-logos", "fedora-release-identity-basic",
+                     "fedora-release-notes", "plasma-lookandfeel-fedora", "other\topenh264-2.6-1.src.rpm"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                inputs.AUDIT["check_packages"]([name])
+        inputs.AUDIT["check_packages"](["noopenh264", "fedora-repos", "fedora-gpg-keys"])
+        manifest["transactions"]["gnome-control-center-builddep"]["packages"].append({"rpm": "openh264"})
+        with self.assertRaisesRegex(ValueError, "openh264"):
+            inputs.check_inputs(manifest)
+
+    def test_hidden_layer_assets_must_match_compatibility_rpm_bytes(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for name in ("usr/lib64/libopenh264.so.2.6.0", "usr/share/pixmaps/fedora-logo.png"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"replacement")
+                allowed = {"/" + name: inputs.checksum(path)}
+                inputs.AUDIT["audit_layer"](root, allowed)
+                path.write_bytes(b"original")
+                with self.assertRaisesRegex(ValueError, "Unexpected distribution asset"):
+                    inputs.AUDIT["audit_layer"](root, allowed)
+                path.unlink()
+
+    def test_bundle_cannot_hide_extra_rpms_under_whiteouts(self):
+        audit = script("audit-distribution")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            good = root / "current/rpms/core/noopenh264.rpm"
+            good.parent.mkdir(parents=True)
+            good.write_bytes(b"stub")
+            tx = {"core": {"packages": [{"file": good.name, "sha256": inputs.checksum(good)}]}}
+            old = root / "old/rpms/core/openh264.rpm"
+            old.parent.mkdir(parents=True)
+            with patch.object(audit, "layers", return_value=[root / "current", root / "old"]):
+                audit.audit_bundle("test", tx)
+                old.write_bytes(b"codec")
+                with self.assertRaisesRegex(ValueError, "Unexpected or modified"):
+                    audit.audit_bundle("test", tx)
+
+    def test_staged_lock_cannot_build_for_production(self):
+        lock = inputs.read_lock() | {"bundle": "local"}
+        with patch.object(inputs, "read_lock", return_value=lock), self.assertRaisesRegex(ValueError, "Retain"):
+            inputs.normal_build(SimpleNamespace(mode="production"))
+
     def test_common_inventory_excludes_edition_apps(self):
         manifest = inputs.read_lock()["inputs"]
         self.assertEqual(manifest["recipe"], inputs.recipe())
@@ -40,7 +87,7 @@ class LockTests(unittest.TestCase):
         for kind, edition in (("payload", "gnome"), ("plasma", "plasma")):
             with self.subTest(kind=kind):
                 lock = inputs.read_lock()
-                lock["inputs"]["plasma_inventory"] = ["plasma"]
+                lock["bundle"] = "retained"
                 args = SimpleNamespace(kind=kind, jobs="2", parent=None, mode="production", no_cache=False,
                                        image="localhost/test:edition", label=["example=value"], snapshot=None)
                 with patch.object(inputs, "read_lock", return_value=lock), patch.object(inputs, "acquire"), \
@@ -103,6 +150,9 @@ class LockTests(unittest.TestCase):
                 inputs.verify_snapshot(lock, root)
             rpm.write_bytes(data)
             inputs.verify_snapshot(lock, root)
+            (root / "hidden.rpm").write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "Unlisted RPM"):
+                inputs.verify_snapshot(lock, root)
 
     def test_build_recipe_drift_stops_before_materializing_artifacts(self):
         lock = {"inputs": json.loads(inputs.CONFIG.read_text()) | {"recipe": {}}}

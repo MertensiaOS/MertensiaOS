@@ -75,8 +75,15 @@ for name in quiet-bloom petal-contours violet-hour; do
     ln -s "$source" "$package/contents/$directory/3840x2160.png"
   done
 done
-defaults=/usr/share/plasma/look-and-feel/org.fedoraproject.fedora.desktop/contents/defaults
-sed -i 's/^Image=Fedora$/Image=mertensia-quiet-bloom/' "$defaults"
+# kde-settings-plasma also installs launcher setup scripts for the three
+# absent Fedora themes and a dangling alias for their wallpaper.
+rm -rf /usr/share/plasma/look-and-feel/org.fedoraproject.fedora{,dark,light}.desktop
+rm -f /usr/share/wallpapers/Fedora
+profile=/usr/share/kde-settings/kde-profile/default/xdg
+sed -i 's/^LookAndFeelPackage=.*/LookAndFeelPackage=org.kde.breeze.desktop/' "$profile/kdeglobals"
+sed -i 's|/wallpapers/Fedora/|/wallpapers/mertensia-quiet-bloom/|g' "$profile/kscreenlockerrc"
+defaults=/usr/share/plasma/look-and-feel/org.kde.breeze.desktop/contents/defaults
+sed -i 's/^Image=Next$/Image=mertensia-quiet-bloom/' "$defaults"
 grep -Fxq Image=mertensia-quiet-bloom "$defaults"
 
 python3 "$build/check-desktop-policy.py"
