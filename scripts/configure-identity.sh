@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# selinux-policy-targeted updates install stock modules under /var, while
+# Fedora bootc reads /etc. Keep other priorities and rebuild before flattening.
+if [[ -d /var/lib/selinux/targeted/active/modules/100 ]]; then
+    grep -Fxq 'store-root=/etc/selinux' /etc/selinux/semanage.conf
+    rm -rf /etc/selinux/targeted/active/modules/100
+    mv /var/lib/selinux/targeted/active/modules/100 /etc/selinux/targeted/active/modules/
+    semodule -n -B -s targeted
+    rm -rf /var/lib/selinux/targeted
+fi
+
 install -m0644 /run/identity/os-release /usr/lib/os-release
 install -m0644 /run/identity/system-release /usr/lib/mertensiaos-release
 # The upstream OSTree object store contains copies of the original release

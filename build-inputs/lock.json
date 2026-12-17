@@ -4174,7 +4174,7 @@
       "scripts/build-gnome-control-center.sh": "5f2b312f51e1e59b20d2a51bac624543894dfacb73418694eba312772bb98f2f",
       "scripts/build-plasma-defaults.sh": "18a60e7f243762bd247958a995d78101b132582f5b9192b58d983d26742b0d04",
       "scripts/build-skopeo.sh": "799fcf133d801122301f8546f1e25fce58290ebd83fe9455a9fe341527000fe1",
-      "scripts/configure-identity.sh": "a8a36357d75f81b09e51f3bebf6aaf59346a42757e66962481104324ac18e9ac",
+      "scripts/configure-identity.sh": "2dcd83b3edbdf7a1bad5b58aaa0236b0aa58ce89c1b25e193ab0dd7096014b60",
       "scripts/locked-rpms.py": "266125aa19c66603e686f2586f241c973bef89571dac6bf3da38c4bdb5576f6a",
       "system/config/identity/os-release": "8d3db5457210c106f4146e277bf5d955ed8693802eee358185fa11cc3595eb66",
       "system/config/identity/system-release": "25b50083baddda9a52db8c818e000fcfae0bea05a9b4086e79dc67b6dfad9d1e",
