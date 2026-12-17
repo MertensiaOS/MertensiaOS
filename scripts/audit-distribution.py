@@ -93,7 +93,8 @@ def audit_image(image):
     missing = REQUIRED - {row.split("\t")[0] for row in rows}
     if missing:
         raise ValueError(f"Missing distribution packages: {sorted(missing)}")
-    output(*command, "-V", "generic-logos", "noopenh264")
+    # Chunkah normalizes modification times when repacking the payload.
+    subprocess.run([*command, "-V", "--nomtime", "generic-logos", "noopenh264"], check=True)
     provider = output(*command, "-q", "--whatprovides", "libopenh264.so.8()(64bit)", "--qf", "%{NAME}")
     if provider != "noopenh264":
         raise ValueError(f"Unexpected OpenH264 ABI provider: {provider}")
