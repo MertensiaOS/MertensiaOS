@@ -45,6 +45,8 @@ RUN bash /build/build-skopeo.sh "$RPM_INPUT_MODE"
 ## Stage file inputs on an empty filesystem to avoid diffing the full OS for each COPY.
 FROM scratch AS payload-files
 COPY system /system
+COPY LICENSE /LICENSE
+COPY LICENSES /LICENSES
 COPY branding /branding
 
 FROM scratch AS payload-applications

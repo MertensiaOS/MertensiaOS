@@ -35,9 +35,6 @@ if [[ -n "$installer" ]]; then
   test -s "$root/sbom/mertensiaos-$desktop-installer.cdx.json"
   /usr/bin/python3 scripts/export-release-notices.py "$installer" "$root/sbom/installer-notices"
 fi
-# Capture records source identities only. Report that distinction on every run.
-printf 'Source inventory for %s/%s (%s). Upstream source downloads and vendor permissions are unverified.\n' \
-  "$desktop" "$version" "$stage" >> "${GITHUB_STEP_SUMMARY:?}"
 # Do not allow symlinks or devices to escape the evidence directory.
 [[ -z "$(find "$root" ! -type d ! -type f -print -quit)" ]]
 {

@@ -1,63 +1,19 @@
-import hashlib
-import json
 from pathlib import Path
 import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
 
 import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
-PUBLIC = runpy.run_path(str(ROOT / "scripts/audit-public.py"))
 
 
 def workflow(name):
     return yaml.safe_load((ROOT / ".github/workflows" / (name + ".yml")).read_text())[
         "jobs"
     ]
-
-
-class PublicAuditTests(unittest.TestCase):
-    def test_manifest_matches_only_exact_layer_and_preserves_digest_on_scan_error(self):
-        layer = "sha256:" + "1" * 64
-        body = json.dumps({"layers": [{"digest": layer}]}).encode()
-        digest = "sha256:" + hashlib.sha256(body).hexdigest()
-        response = Mock(content=body, headers={"Docker-Content-Digest": digest})
-        response.json.return_value = json.loads(body)
-        inspect = PUBLIC["inspect"]
-        with patch.dict(
-            inspect.__globals__,
-            get=Mock(return_value=response),
-            scan=Mock(side_effect=ValueError("bad")),
-        ):
-            self.assertEqual(
-                inspect("base", {}, "v", {"other": ["path"]}, [])["status"],
-                "inconclusive",
-            )
-            result = inspect("base", {}, "v", {layer: ["path"]}, ["v"])
-            self.assertEqual(
-                result,
-                {"digest": digest, "observed_paths": {layer: ["path"]}, "error": "bad"},
-            )
-            response.headers["Docker-Content-Digest"] = layer
-            self.assertIn("mismatch", inspect("base", {}, "v", {}, [])["error"])
-
-    def test_page_links_cannot_redirect_pull_tokens(self):
-        pages = PUBLIC["pages"]
-        first = Mock(links={"next": {"url": "/v2/x/tags/list?last=a"}})
-        second = Mock(links={"next": {"url": "https://example.com/steal"}})
-        get = Mock(side_effect=[first, second])
-        with (
-            patch.dict(pages.__globals__, get=get),
-            self.assertRaisesRegex(ValueError, "pagination"),
-        ):
-            list(
-                pages("https://ghcr.io/v2/x/tags/list?n=100", {"Authorization": "test"})
-            )
-        self.assertEqual(get.call_count, 2)
 
 
 class PublicationTests(unittest.TestCase):

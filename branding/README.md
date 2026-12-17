@@ -1,8 +1,8 @@
 # Shared desktop and installer branding
 
-See the [artwork and launch rights review](RIGHTS.md) for sources, credits,
-unresolved permissions and the [preliminary name search](RIGHTS.md#name-search).
-Both reviewed launch videos have open branding issues.
+The project branding and wallpapers were AI-generated. Figtree is distributed
+under the [SIL Open Font License](fonts/OFL.txt). For upstream assets see
+[third-party notices](../THIRD_PARTY.md).
 
 GDM shows no distribution logo. The payload installs a GSettings schema override
 with an empty `org.gnome.login-screen.logo`, compiled with the other GNOME

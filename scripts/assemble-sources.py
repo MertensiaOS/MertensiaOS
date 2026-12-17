@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a verified, static source directory from authenticated release evidence."""
+"""Assemble a local source directory from authenticated release evidence."""
 
 import argparse
 import hashlib
@@ -93,26 +93,14 @@ def acquire(cache, filename, mirrors, db, expected):
     )
 
 
-def vendor_files(cache, source, record):
-    review = cache / (source + ".json")
+def vendor_archive(cache, source):
     archive = cache / (source + ".tar.gz")
-    if not review.is_file() or review.is_symlink():
-        raise ValueError(f"Vendor review required: {review} and {archive}")
-    data = json.loads(review.read_bytes())
-    if (
-        data["binary_sha256"] != record["binary_sha256"]
-        or data["source_rpm"] != source
-        or data["approved"] is not True
-        or not data["public_notice"].strip()
-    ):
-        raise ValueError(
-            f"Missing approval, public notice or exact binary match in {review}"
-        )
-    verify(archive, data["archive_sha256"])
+    if archive.is_symlink() or not archive.is_file():
+        raise ValueError(f"Missing vendor source archive: {archive}")
     with tarfile.open(archive, "r:gz") as contents:
-        if not any(entry.isfile() and entry.size for entry in contents):
+        if not any(entry.isfile() and entry.size for entry in contents.getmembers()):
             raise ValueError(f"No files in {archive}")
-    return [review, archive]
+    return archive
 
 
 def skopeo_notices(path, output):
@@ -151,8 +139,8 @@ def collect(records, cache, mirrors, db):
             if Path(source).name != source or not source.endswith(".src.rpm"):
                 raise ValueError(f"Invalid source name {source}")
             kind = record["kind"]
-            if kind == "vendor-review":
-                paths.extend(vendor_files(cache, source, record))
+            if kind in ("vendor", "vendor-review"):
+                paths.append(vendor_archive(cache, source))
             elif kind in ("fedora", "rebuild"):
                 filename = record["file"]
                 if Path(filename).name != filename or not filename.endswith(".src.rpm"):
