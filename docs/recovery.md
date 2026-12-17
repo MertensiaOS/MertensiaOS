@@ -37,8 +37,8 @@ were changed, use trusted recovery media before entering the key.
 
 ## Interrupted installation
 
-If you can erase the target disk again, restart from the installation media
-and [reinstall MertensiaOS](installation.md#install-and-save-the-root-recovery-key).
+If you can erase the target disk again, restart from the installation media and
+[reinstall MertensiaOS](installation.md#install-and-save-the-root-recovery-key).
 Check the disk model, capacity and device path before confirming. **Reinstalling
 erases the selected disk again.** Save the new recovery key when prompted.
 
@@ -52,8 +52,8 @@ the live session. See [support](../SUPPORT.md) before sharing the report.
 ### Optional advanced recovery
 
 On the **Installation stopped** screen, read **What to do next**. The report
-tells you whether you can finish installation or only recover the key. Use
-the command shown under **Error details**.
+tells you whether you can finish installation or only recover the key. Use the
+command shown under **Error details**.
 
 Use only the command offered by the installer, with the exact disk path from its
 report. Never delete temporary key files or change their permissions.
