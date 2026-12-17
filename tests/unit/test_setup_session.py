@@ -17,11 +17,14 @@ class SetupSessionTests(unittest.TestCase):
                 loginctl.reset_mock()
                 loginctl.side_effect = ["c7", "greeter", ""]
                 session.foreground_setup()
-                self.assertEqual(loginctl.call_args_list, [
-                    call("show-seat", "seat0", "-p", "ActiveSession", "--value"),
-                    call("show-session", "c7", "-p", "Class", "--value"),
-                    call("activate"),
-                ])
+                self.assertEqual(
+                    loginctl.call_args_list,
+                    [
+                        call("show-seat", "seat0", "-p", "ActiveSession", "--value"),
+                        call("show-session", "c7", "-p", "Class", "--value"),
+                        call("activate"),
+                    ],
+                )
 
     def test_normal_user_never_switches(self, user, loginctl):
         user.return_value.pw_name = "alice"
@@ -30,7 +33,11 @@ class SetupSessionTests(unittest.TestCase):
 
     def test_leave_other_sessions_and_empty_seats_alone(self, user, loginctl):
         user.return_value.pw_name = "mertensia-setup"
-        for results in ([""], ["2", "user"], ["c3", subprocess.TimeoutExpired("loginctl", 10)]):
+        for results in (
+            [""],
+            ["2", "user"],
+            ["c3", subprocess.TimeoutExpired("loginctl", 10)],
+        ):
             loginctl.reset_mock()
             loginctl.side_effect = results
             session.foreground_setup()

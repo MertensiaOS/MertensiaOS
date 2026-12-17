@@ -38,7 +38,9 @@ ACCOUNT = "integration_admin"
 SECOND_ACCOUNT = "integration_user"
 ROOT_PARTITION = "/dev/vda3"
 HEALTH_UNIT = "greenboot-healthcheck.service"
-HEALTH_FAILURE = Path("/etc/greenboot/check/required.d/00-mertensia-integration-local.sh")
+HEALTH_FAILURE = Path(
+    "/etc/greenboot/check/required.d/00-mertensia-integration-local.sh"
+)
 EVENT = Path("/var/lib/mertensia/boot-health/recovery.json")
 TEST_STATE = Path("/var/lib/mertensia-integration")
 
@@ -50,25 +52,41 @@ def require(condition, message):
 
 def run(argv, *, input_text=None, timeout=180):
     result = subprocess.run(
-        argv, input=input_text, text=True, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, timeout=timeout,
+        argv,
+        input=input_text,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=timeout,
     )
     if result.returncode:
         # Never include stdin (passwords/recovery keys) in diagnostics.
-        raise RuntimeError(f"{Path(argv[0]).name} exited {result.returncode}: {result.stderr[-4000:]}")
+        raise RuntimeError(
+            f"{Path(argv[0]).name} exited {result.returncode}: {result.stderr[-4000:]}"
+        )
     return result.stdout.strip()
 
 
 def guard_guest():
     require(os.geteuid() == 0, "the integration agent requires guest root")
-    require(GUARD.read_bytes() in {TOKEN, TOKEN + b"\0"}, "dedicated QEMU integration opt-in is absent")
-    require(run(["systemd-detect-virt", "--vm"]) in {"qemu", "kvm"}, "guest is not QEMU")
-    observed_serial = run(["lsblk", "-dnro", "SERIAL", DISK])
-    require(observed_serial == SERIAL,
-            f"test disk serial does not match (expected {SERIAL}, received {observed_serial})")
-    disks = json.loads(run(["lsblk", "--json", "-d", "-o", "PATH,TYPE,RO"]))["blockdevices"]
     require(
-        {disk["path"] for disk in disks if disk["type"] == "disk" and not disk["ro"]} == {DISK},
+        GUARD.read_bytes() in {TOKEN, TOKEN + b"\0"},
+        "dedicated QEMU integration opt-in is absent",
+    )
+    require(
+        run(["systemd-detect-virt", "--vm"]) in {"qemu", "kvm"}, "guest is not QEMU"
+    )
+    observed_serial = run(["lsblk", "-dnro", "SERIAL", DISK])
+    require(
+        observed_serial == SERIAL,
+        f"test disk serial does not match (expected {SERIAL}, received {observed_serial})",
+    )
+    disks = json.loads(run(["lsblk", "--json", "-d", "-o", "PATH,TYPE,RO"]))[
+        "blockdevices"
+    ]
+    require(
+        {disk["path"] for disk in disks if disk["type"] == "disk" and not disk["ro"]}
+        == {DISK},
         "guest must contain exactly one writable disk",
     )
 
@@ -82,12 +100,18 @@ def role():
 def wait_for_gdm(timeout=180):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        result = subprocess.run(["systemctl", "is-active", "gdm.service"],
-                                text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        result = subprocess.run(
+            ["systemctl", "is-active", "gdm.service"],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
         if result.returncode == 0:
             return
         time.sleep(1)
-    raise RuntimeError("GDM did not become active within the installed-system readiness timeout")
+    raise RuntimeError(
+        "GDM did not become active within the installed-system readiness timeout"
+    )
 
 
 def status():
@@ -101,12 +125,18 @@ def boot_identity():
     image = booted.get("image", {})
     digest = image.get("imageDigest") or booted.get("ostree", {}).get("checksum")
     require(bool(digest), "bootc status has no deployment identity")
-    return {"digest": digest, "image": image.get("image", {}).get("image", ""), "status": data}
+    return {
+        "digest": digest,
+        "image": image.get("image", {}).get("image", ""),
+        "status": data,
+    }
 
 
 def secure_boot():
     values = list(Path("/sys/firmware/efi/efivars").glob("SecureBoot-*"))
-    return bool(values) and all(len(path.read_bytes()) >= 5 and path.read_bytes()[4] == 1 for path in values)
+    return bool(values) and all(
+        len(path.read_bytes()) >= 5 and path.read_bytes()[4] == 1 for path in values
+    )
 
 
 def live_probe():
@@ -114,27 +144,60 @@ def live_probe():
     enforce = Path("/sys/fs/selinux/enforce")
     selinux_enforcing = enforce.is_file() and enforce.read_text().strip() == "1"
     require(selinux_enforcing, "live installer SELinux is not enforcing")
-    for unit in (HEALTH_UNIT, "greenboot-set-rollback-trigger.service", "mertensia-boot-health-status.service",
-                 "bootc-fetch-apply-updates.timer", "bootc-fetch-apply-updates.service", "mertensia-update-status.service"):
-        masked = subprocess.run(["systemctl", "is-enabled", unit], text=True, capture_output=True, timeout=10)
-        require(masked.stdout.strip() == "masked", f"live installer did not mask {unit}")
+    for unit in (
+        HEALTH_UNIT,
+        "greenboot-set-rollback-trigger.service",
+        "mertensia-boot-health-status.service",
+        "bootc-fetch-apply-updates.timer",
+        "bootc-fetch-apply-updates.service",
+        "mertensia-update-status.service",
+    ):
+        masked = subprocess.run(
+            ["systemctl", "is-enabled", unit],
+            text=True,
+            capture_output=True,
+            timeout=10,
+        )
+        require(
+            masked.stdout.strip() == "masked", f"live installer did not mask {unit}"
+        )
     rows = run(["/usr/libexec/mertensia-installer-helper", "probe"]).splitlines()
     result = json.loads(rows[-1])
     require(result.get("ok") is True, f"installer requirements failed: {result}")
-    listed = json.loads(run(["/usr/libexec/mertensia-installer-helper", "list-disks"]).splitlines()[-1])
-    require(any(disk["path"] == DISK for disk in listed["disks"]), "installer cannot select the test disk")
-    return {"requirements": result, "test_disk_visible": True, "selinux_enforcing": selinux_enforcing}
+    listed = json.loads(
+        run(["/usr/libexec/mertensia-installer-helper", "list-disks"]).splitlines()[-1]
+    )
+    require(
+        any(disk["path"] == DISK for disk in listed["disks"]),
+        "installer cannot select the test disk",
+    )
+    return {
+        "requirements": result,
+        "test_disk_visible": True,
+        "selinux_enforcing": selinux_enforcing,
+    }
 
 
 def install(send):
     live_probe()
-    listed = json.loads(run(["/usr/libexec/mertensia-installer-helper", "list-disks"]).splitlines()[-1])
+    listed = json.loads(
+        run(["/usr/libexec/mertensia-installer-helper", "list-disks"]).splitlines()[-1]
+    )
     disk = next(disk for disk in listed["disks"] if disk["path"] == DISK)
     process = subprocess.Popen(
-        ["/usr/libexec/mertensia-installer-helper", "install", "--disk", DISK,
-         "--expected-disk", json.dumps(disk)],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, bufsize=1,
+        [
+            "/usr/libexec/mertensia-installer-helper",
+            "install",
+            "--disk",
+            DISK,
+            "--expected-disk",
+            json.dumps(disk),
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
     )
     recovery = None
     complete = False
@@ -153,19 +216,42 @@ def install(send):
                 send({"type": "progress", "event": event})
                 complete = complete or event.get("event") == "complete"
         code = process.wait(timeout=180)
-        require(code == 0 and complete and recovery is not None, "installer did not complete its recovery handshake")
-        require(Path("/sys/fs/selinux/enforce").read_text().strip() == "1",
-                "SELinux enforcement changed during installation")
+        require(
+            code == 0 and complete and recovery is not None,
+            "installer did not complete its recovery handshake",
+        )
+        require(
+            Path("/sys/fs/selinux/enforce").read_text().strip() == "1",
+            "SELinux enforcement changed during installation",
+        )
         # Success must include cleanup, rather than merely an installed filesystem.
-        require(not Path("/dev/mapper/mertensia-root").exists(), "installer left its root mapping open")
+        require(
+            not Path("/dev/mapper/mertensia-root").exists(),
+            "installer left its root mapping open",
+        )
+
         def mounted(node):
-            return any(node.get("mountpoints") or []) or any(mounted(child) for child in node.get("children", []))
+            return any(node.get("mountpoints") or []) or any(
+                mounted(child) for child in node.get("children", [])
+            )
 
         layout = json.loads(run(["lsblk", "--json", "-o", "PATH,MOUNTPOINTS", DISK]))
-        require(not any(mounted(node) for node in layout["blockdevices"]), "installer left a test partition mounted")
-        metadata = json.loads(run(["cryptsetup", "luksDump", "--dump-json-metadata", ROOT_PARTITION]))
-        require(len(metadata["keyslots"]) == 2, "installed volume retains an unexpected encryption keyslot")
-        return {"installed": True, "recovery_key_received": True, "target_cleaned_up": True}
+        require(
+            not any(mounted(node) for node in layout["blockdevices"]),
+            "installer left a test partition mounted",
+        )
+        metadata = json.loads(
+            run(["cryptsetup", "luksDump", "--dump-json-metadata", ROOT_PARTITION])
+        )
+        require(
+            len(metadata["keyslots"]) == 2,
+            "installed volume retains an unexpected encryption keyslot",
+        )
+        return {
+            "installed": True,
+            "recovery_key_received": True,
+            "target_cleaned_up": True,
+        }
     finally:
         if process.poll() is None:
             process.kill()
@@ -174,63 +260,143 @@ def install(send):
 
 def check_tpm_unlock(result, *, expect_tpm):
     if expect_tpm:
-        require(result.returncode == 0, f"TPM unlock returned {result.returncode}: {result.stderr[-2000:]}")
+        require(
+            result.returncode == 0,
+            f"TPM unlock returned {result.returncode}: {result.stderr[-2000:]}",
+        )
         return
     # Replacing the TPM can fail while loading the sealed key, before a
     # passphrase is available. libcryptsetup reports that as exit 1 rather
     # than the exit 2 used for an incorrect passphrase. Require the specific
     # key rejection diagnostic so missing plugins/devices or other failures
     # cannot satisfy this negative test.
-    rejected = result.returncode in {1, 2} and any(message in result.stderr for message in (
-        "TPM key integrity check failed",
-        "Failed to unseal secret using TPM2: State not recoverable",
-    ))
-    require(rejected, f"Expected TPM key rejection, got exit {result.returncode}: {result.stderr[-2000:]}")
+    rejected = result.returncode in {1, 2} and any(
+        message in result.stderr
+        for message in (
+            "TPM key integrity check failed",
+            "Failed to unseal secret using TPM2: State not recoverable",
+        )
+    )
+    require(
+        rejected,
+        f"Expected TPM key rejection, got exit {result.returncode}: {result.stderr[-2000:]}",
+    )
 
 
 def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
     require(role() == "payload", "installed test payload is not booted")
     require(secure_boot(), "Secure Boot is disabled in the installed system")
-    require(Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists(), "TPM disappeared after installation")
+    require(
+        Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists(),
+        "TPM disappeared after installation",
+    )
     source = ""
     # OSTree can expose / through composefs; its physical encrypted filesystem
     # remains mounted at /sysroot. Verify the backing mount in either layout.
     for target in ("/sysroot", "/"):
-        result = subprocess.run(["findmnt", "--nofsroot", "-nro", "SOURCE", target],
-                                text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        result = subprocess.run(
+            ["findmnt", "--nofsroot", "-nro", "SOURCE", target],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
         if result.returncode == 0 and result.stdout.strip().startswith("/dev/mapper/"):
             source = result.stdout.strip()
             break
-    require(source.startswith("/dev/mapper/"), "root was not unlocked into an encrypted mapping")
+    require(
+        source.startswith("/dev/mapper/"),
+        "root was not unlocked into an encrypted mapping",
+    )
     mapping = source.removeprefix("/dev/mapper/")
     mapped = run(["cryptsetup", "status", mapping])
-    require(ROOT_PARTITION in mapped, "root mapping does not use the disposable test disk")
+    require(
+        ROOT_PARTITION in mapped, "root mapping does not use the disposable test disk"
+    )
     features = run(["tune2fs", "-l", source])
-    require(any(line.startswith("Filesystem features:") and "verity" in line.split()
-                for line in features.splitlines()), "encrypted root filesystem lacks fs-verity support")
-    require(Path("/sys/fs/selinux/enforce").read_text().strip() == "1", "installed SELinux is not enforcing")
+    require(
+        any(
+            line.startswith("Filesystem features:") and "verity" in line.split()
+            for line in features.splitlines()
+        ),
+        "encrypted root filesystem lacks fs-verity support",
+    )
+    require(
+        Path("/sys/fs/selinux/enforce").read_text().strip() == "1",
+        "installed SELinux is not enforcing",
+    )
     if expect_offline:
-        require(run(["nmcli", "networking"]).strip() == "disabled", "networking did not remain disabled across the offline boot")
-    require("tpm2-device=auto" in Path("/etc/crypttab").read_text(), "installed crypttab lacks TPM unlock")
-    token = subprocess.run(["cryptsetup", "open", "--test-passphrase", "--token-only", "--token-type", "systemd-tpm2", ROOT_PARTITION],
-                           text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
+        require(
+            run(["nmcli", "networking"]).strip() == "disabled",
+            "networking did not remain disabled across the offline boot",
+        )
+    require(
+        "tpm2-device=auto" in Path("/etc/crypttab").read_text(),
+        "installed crypttab lacks TPM unlock",
+    )
+    token = subprocess.run(
+        [
+            "cryptsetup",
+            "open",
+            "--test-passphrase",
+            "--token-only",
+            "--token-type",
+            "systemd-tpm2",
+            ROOT_PARTITION,
+        ],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=180,
+    )
     check_tpm_unlock(token, expect_tpm=expect_tpm)
-    with tempfile.NamedTemporaryFile(mode="w", dir="/run", prefix="integration-recovery-") as key:
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir="/run", prefix="integration-recovery-"
+    ) as key:
         os.fchmod(key.fileno(), 0o600)
         key.write(recovery_key)
         key.flush()
-        run(["cryptsetup", "open", "--test-passphrase", "--disable-external-tokens", "--key-file", key.name, ROOT_PARTITION])
+        run(
+            [
+                "cryptsetup",
+                "open",
+                "--test-passphrase",
+                "--disable-external-tokens",
+                "--key-file",
+                key.name,
+                ROOT_PARTITION,
+            ]
+        )
     wait_for_gdm()
     health = boot_health()
-    require(health["healthy"], "installed system did not pass Greenboot: " + json.dumps(health))
-    require(run(["systemctl", "is-active", "firewalld.service"]) == "active", "firewalld did not start at boot")
-    require(run(["firewall-cmd", "--get-default-zone"]) == "mertensia-public", "unexpected runtime firewall zone")
-    require(run(["firewall-cmd", "--list-services"]) == "dhcpv6-client", "unexpected services in the default firewall zone")
+    require(
+        health["healthy"],
+        "installed system did not pass Greenboot: " + json.dumps(health),
+    )
+    require(
+        run(["systemctl", "is-active", "firewalld.service"]) == "active",
+        "firewalld did not start at boot",
+    )
+    require(
+        run(["firewall-cmd", "--get-default-zone"]) == "mertensia-public",
+        "unexpected runtime firewall zone",
+    )
+    require(
+        run(["firewall-cmd", "--list-services"]) == "dhcpv6-client",
+        "unexpected services in the default firewall zone",
+    )
     run(["nft", "list", "table", "inet", "firewalld"])
-    return {"secure_boot": True, "selinux_enforcing": True, "firewall_active": True, "tpm_unlock": expect_tpm,
-            "root_fsverity_supported": True,
-            "recovery_key_unlock": True, "gdm_active": True, "greenboot_healthy": True,
-            "offline_checked": expect_offline, **boot_identity()}
+    return {
+        "secure_boot": True,
+        "selinux_enforcing": True,
+        "firewall_active": True,
+        "tpm_unlock": expect_tpm,
+        "root_fsverity_supported": True,
+        "recovery_key_unlock": True,
+        "gdm_active": True,
+        "greenboot_healthy": True,
+        "offline_checked": expect_offline,
+        **boot_identity(),
+    }
 
 
 def health_fixture():
@@ -255,23 +421,65 @@ def boot_health():
     require(role() == "payload", "health inspection requires the installed test system")
     deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
-        output = run(["systemctl", "show", HEALTH_UNIT, "--property=ActiveState,Result"], timeout=10)
+        output = run(
+            ["systemctl", "show", HEALTH_UNIT, "--property=ActiveState,Result"],
+            timeout=10,
+        )
         state = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
         if state.get("ActiveState") in {"active", "failed"}:
-            messages = run(["journalctl", "-b", "-u", HEALTH_UNIT, "--no-pager", "-o", "cat", "-n", "200"], timeout=10)
-            healthy = state["ActiveState"] == "active" and state.get("Result") == "success"
+            messages = run(
+                [
+                    "journalctl",
+                    "-b",
+                    "-u",
+                    HEALTH_UNIT,
+                    "--no-pager",
+                    "-o",
+                    "cat",
+                    "-n",
+                    "200",
+                ],
+                timeout=10,
+            )
+            healthy = (
+                state["ActiveState"] == "active" and state.get("Result") == "success"
+            )
             if healthy:
-                fragment = Path("/usr/lib/bootupd/grub2-static/configs.d/08_greenboot.cfg").read_text().strip()
+                fragment = (
+                    Path("/usr/lib/bootupd/grub2-static/configs.d/08_greenboot.cfg")
+                    .read_text()
+                    .strip()
+                )
                 config = Path("/boot/grub2/grub.cfg").read_text()
-                require(fragment in config, "installed GRUB configuration lacks the packaged Greenboot fragment")
-                require("grubenv" in config, "installed GRUB does not load the persistent environment")
-                environment = run(["grub2-editenv", "/boot/grub2/grubenv", "list"], timeout=10)
-                require("boot_success=1" in environment.splitlines(), "Greenboot did not set boot success")
-                require(not any(line.startswith("boot_counter=") for line in environment.splitlines()),
-                        "healthy boot retained the retry counter")
-            return {"healthy": healthy, "manual_intervention": "manual intervention" in messages.lower(),
-                    "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-                    "journal": messages, **boot_identity()}
+                require(
+                    fragment in config,
+                    "installed GRUB configuration lacks the packaged Greenboot fragment",
+                )
+                require(
+                    "grubenv" in config,
+                    "installed GRUB does not load the persistent environment",
+                )
+                environment = run(
+                    ["grub2-editenv", "/boot/grub2/grubenv", "list"], timeout=10
+                )
+                require(
+                    "boot_success=1" in environment.splitlines(),
+                    "Greenboot did not set boot success",
+                )
+                require(
+                    not any(
+                        line.startswith("boot_counter=")
+                        for line in environment.splitlines()
+                    ),
+                    "healthy boot retained the retry counter",
+                )
+            return {
+                "healthy": healthy,
+                "manual_intervention": "manual intervention" in messages.lower(),
+                "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+                "journal": messages,
+                **boot_identity(),
+            }
         time.sleep(1)
     raise RuntimeError("Greenboot did not settle within 180 seconds")
 
@@ -284,19 +492,32 @@ def recovery_event():
         if EVENT.exists():
             event = json.loads(EVENT.read_text())
             if event.get("boot_id") == health["boot_id"]:
-                require(event.get("restored_image_digest") == health["digest"], "recovery event names the wrong image")
-                require(EVENT.stat().st_mode & 0o777 == 0o644, "recovery event is not readable by the desktop")
+                require(
+                    event.get("restored_image_digest") == health["digest"],
+                    "recovery event names the wrong image",
+                )
+                require(
+                    EVENT.stat().st_mode & 0o777 == 0o644,
+                    "recovery event is not readable by the desktop",
+                )
                 return event
         time.sleep(1)
-    raise RuntimeError("successful fallback did not publish a current-boot recovery event")
+    raise RuntimeError(
+        "successful fallback did not publish a current-boot recovery event"
+    )
 
 
 def set_local_health_failure(enabled):
-    require(role() == "payload" and isinstance(enabled, bool), "invalid health failure request")
+    require(
+        role() == "payload" and isinstance(enabled, bool),
+        "invalid health failure request",
+    )
     if enabled:
         require(not HEALTH_FAILURE.exists(), "local health fixture already exists")
         HEALTH_FAILURE.parent.mkdir(parents=True, exist_ok=True)
-        HEALTH_FAILURE.write_text("#!/usr/bin/bash\necho 'Injected integration failure in every deployment'\nexit 1\n")
+        HEALTH_FAILURE.write_text(
+            "#!/usr/bin/bash\necho 'Injected integration failure in every deployment'\nexit 1\n"
+        )
         HEALTH_FAILURE.chmod(0o755)
     else:
         HEALTH_FAILURE.unlink(missing_ok=True)
@@ -305,7 +526,11 @@ def set_local_health_failure(enabled):
 
 @contextmanager
 def writable_mount(mountpoint, *, bind=False):
-    options = run(["findmnt", "-nro", "OPTIONS", "--mountpoint", mountpoint]).strip().split(",")
+    options = (
+        run(["findmnt", "-nro", "OPTIONS", "--mountpoint", mountpoint])
+        .strip()
+        .split(",")
+    )
     readonly = "ro" in options
     remount = "remount,bind" if bind else "remount"
     if readonly:
@@ -322,33 +547,52 @@ def stage_grub_failure(image):
     result = stage_upgrade(image)
     staged = status()["status"]["staged"]
     checksum = staged["ostree"]["checksum"]
-    require(isinstance(checksum, str) and re.fullmatch(r"[a-f0-9]{64}", checksum), "invalid staged checksum")
+    require(
+        isinstance(checksum, str) and re.fullmatch(r"[a-f0-9]{64}", checksum),
+        "invalid staged checksum",
+    )
     # Use upstream arming before explicit finalization, just as its shutdown
     # service does. This lets the fixed test operation alter the resulting BLS.
     run(["/usr/libexec/greenboot/greenboot", "set-rollback-trigger"])
     run(["ostree", "admin", "finalize-staged"], timeout=180)
+
     def deployment_checksum(path):
         for line in path.read_text().splitlines():
             if line.startswith("options "):
-                for option in shlex.split(line[len("options "):]):
+                for option in shlex.split(line[len("options ") :]):
                     if option.startswith("ostree=/ostree/"):
-                        target = (Path("/sysroot") / option.removeprefix("ostree=/")).resolve()
+                        target = (
+                            Path("/sysroot") / option.removeprefix("ostree=/")
+                        ).resolve()
                         return target.name.partition(".")[0]
         return None
 
-    entries = [path for path in Path("/boot/loader/entries").glob("*.conf")
-               if deployment_checksum(path) == checksum]
+    entries = [
+        path
+        for path in Path("/boot/loader/entries").glob("*.conf")
+        if deployment_checksum(path) == checksum
+    ]
     require(len(entries) == 1, "could not uniquely identify the staged test BLS entry")
     entry = entries[0]
     text = entry.read_text()
-    require(any(line.startswith("linux ") for line in text.splitlines()), "staged BLS has no linux directive")
+    require(
+        any(line.startswith("linux ") for line in text.splitlines()),
+        "staged BLS has no linux directive",
+    )
     TEST_STATE.mkdir(mode=0o700, exist_ok=True)
     backup = TEST_STATE / "grub-entry.json"
     require(not backup.exists(), "a GRUB failure fixture is already pending")
     backup.write_text(json.dumps({"name": entry.name, "text": text}))
     with writable_mount("/boot"):
-        entry.write_text("\n".join("linux /mertensia-integration-missing-kernel" if line.startswith("linux ") else line
-                                   for line in text.splitlines()) + "\n")
+        entry.write_text(
+            "\n".join(
+                "linux /mertensia-integration-missing-kernel"
+                if line.startswith("linux ")
+                else line
+                for line in text.splitlines()
+            )
+            + "\n"
+        )
     return result | {"grub_failure_staged": True}
 
 
@@ -356,41 +600,68 @@ def restore_grub_entry():
     backup = TEST_STATE / "grub-entry.json"
     value = json.loads(backup.read_text())
     require(Path(value["name"]).name == value["name"], "invalid test BLS backup")
-    linux = next(line for line in value["text"].splitlines() if line.startswith("linux "))
+    linux = next(
+        line for line in value["text"].splitlines() if line.startswith("linux ")
+    )
     with writable_mount("/boot"):
         for path in Path("/boot/loader/entries").glob("*.conf"):
             text = path.read_text()
             if "linux /mertensia-integration-missing-kernel" in text:
-                path.write_text(text.replace("linux /mertensia-integration-missing-kernel", linux))
+                path.write_text(
+                    text.replace("linux /mertensia-integration-missing-kernel", linux)
+                )
     backup.unlink()
     return {"grub_entry_restored": True}
 
 
 def account_request(user, password, *, firstboot):
-    data = {"username": user, "real_name": "Integration Test", "password": password,
-            "firstboot": firstboot, "admin": firstboot}
+    data = {
+        "username": user,
+        "real_name": "Integration Test",
+        "password": password,
+        "firstboot": firstboot,
+        "admin": firstboot,
+    }
     if firstboot:
-        data.update(hostname="mertensia-integration", locale="en_US.UTF-8", timezone="UTC", keymap="us")
+        data.update(
+            hostname="mertensia-integration",
+            locale="en_US.UTF-8",
+            timezone="UTC",
+            keymap="us",
+        )
     caller = "mertensia-setup" if firstboot else ACCOUNT
     environment = os.environ.copy()
     # This root-only test fixture exercises the real helper's caller/lifecycle
     # handling. GUI polkit authorization remains a separate manual UI check.
     environment["PKEXEC_UID"] = str(pwd.getpwnam(caller).pw_uid)
     result = subprocess.run(
-        ["/usr/libexec/mertensia-accounts-helper"], input=json.dumps(data) + "\n",
-        text=True, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300,
+        ["/usr/libexec/mertensia-accounts-helper"],
+        input=json.dumps(data) + "\n",
+        text=True,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=300,
     )
     reply = json.loads(result.stdout.splitlines()[-1])
-    require(result.returncode == 0 and reply.get("ok") is True, f"account helper failed: {reply}")
+    require(
+        result.returncode == 0 and reply.get("ok") is True,
+        f"account helper failed: {reply}",
+    )
     return reply
 
 
 def create_accounts(password):
     require(role() == "payload", "accounts must be created in the installed payload")
     first = account_request(ACCOUNT, password, firstboot=True)
-    require(first.get("firstboot") is True, "initial request was not handled as first boot")
+    require(
+        first.get("firstboot") is True, "initial request was not handled as first boot"
+    )
     second = account_request(SECOND_ACCOUNT, password, firstboot=False)
-    require(second.get("firstboot") is False, "additional account used first-boot privileges")
+    require(
+        second.get("firstboot") is False,
+        "additional account used first-boot privileges",
+    )
     return {"initial_admin_created": True, "additional_user_created": True}
 
 
@@ -406,8 +677,11 @@ def pam_authenticate(user, password, *, expect_success=True):
         _fields_ = [("text", ctypes.c_char_p), ("code", ctypes.c_int)]
 
     callback_type = ctypes.CFUNCTYPE(
-        ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.POINTER(Message)),
-        ctypes.POINTER(ctypes.POINTER(Response)), ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.POINTER(Message)),
+        ctypes.POINTER(ctypes.POINTER(Response)),
+        ctypes.c_void_p,
     )
     libc.calloc.argtypes = [ctypes.c_size_t, ctypes.c_size_t]
     libc.calloc.restype = ctypes.c_void_p
@@ -425,10 +699,14 @@ def pam_authenticate(user, password, *, expect_success=True):
             style = messages[index].contents.style
             if style in {1, 2}:  # PAM_PROMPT_ECHO_OFF / PAM_PROMPT_ECHO_ON
                 value = password if style == 1 else user
-                result[index].text = ctypes.cast(libc.strdup(value.encode()), ctypes.c_char_p)
+                result[index].text = ctypes.cast(
+                    libc.strdup(value.encode()), ctypes.c_char_p
+                )
             elif style not in {3, 4}:  # PAM_ERROR_MSG / PAM_TEXT_INFO
                 for allocated in range(index):
-                    raw = ctypes.cast(ctypes.byref(result[allocated]), ctypes.POINTER(ctypes.c_void_p))[0]
+                    raw = ctypes.cast(
+                        ctypes.byref(result[allocated]), ctypes.POINTER(ctypes.c_void_p)
+                    )[0]
                     if raw:
                         libc.free(raw)
                 libc.free(pointer)
@@ -439,18 +717,28 @@ def pam_authenticate(user, password, *, expect_success=True):
     class Conversation(ctypes.Structure):
         _fields_ = [("callback", callback_type), ("data", ctypes.c_void_p)]
 
-    pam.pam_start.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(Conversation), ctypes.POINTER(ctypes.c_void_p)]
+    pam.pam_start.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.POINTER(Conversation),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
     pam.pam_authenticate.argtypes = [ctypes.c_void_p, ctypes.c_int]
     pam.pam_acct_mgmt.argtypes = [ctypes.c_void_p, ctypes.c_int]
     pam.pam_end.argtypes = [ctypes.c_void_p, ctypes.c_int]
     handle = ctypes.c_void_p()
     conv = Conversation(conversation, None)
-    code = pam.pam_start(b"gdm-password", user.encode(), ctypes.byref(conv), ctypes.byref(handle))
+    code = pam.pam_start(
+        b"gdm-password", user.encode(), ctypes.byref(conv), ctypes.byref(handle)
+    )
     require(code == 0, f"PAM initialization failed ({code})")
     try:
         code = pam.pam_authenticate(handle, 0)
         if not expect_success:
-            require(code in {7, 11}, f"wrong password did not produce a PAM authentication rejection for {user} ({code})")
+            require(
+                code in {7, 11},
+                f"wrong password did not produce a PAM authentication rejection for {user} ({code})",
+            )
             return
         require(code == 0, f"GDM PAM authentication failed for {user} ({code})")
         code = pam.pam_acct_mgmt(handle, 0)
@@ -463,15 +751,27 @@ def login_checks(password, *, check_wrong_password=False):
     import dbus
 
     deadline = time.monotonic() + 90
-    while not Path("/var/lib/mertensia/setup-account-disabled").exists() and time.monotonic() < deadline:
+    while (
+        not Path("/var/lib/mertensia/setup-account-disabled").exists()
+        and time.monotonic() < deadline
+    ):
         time.sleep(1)
-    require(Path("/var/lib/mertensia/firstboot-complete").exists(), "first-boot marker is absent")
-    require(Path("/var/lib/mertensia/setup-account-disabled").exists(), "setup account retirement did not finish")
+    require(
+        Path("/var/lib/mertensia/firstboot-complete").exists(),
+        "first-boot marker is absent",
+    )
+    require(
+        Path("/var/lib/mertensia/setup-account-disabled").exists(),
+        "setup account retirement did not finish",
+    )
     gdm = Path("/etc/gdm/custom.conf").read_text()
     require("AutomaticLoginEnable=False" in gdm, "setup autologin remains enabled")
     if Path("/usr/share/wayland-sessions/plasma.desktop").is_file():
         require("FallbackSession=plasma" in gdm, "setup did not select Plasma")
-        require(Path("/usr/bin/startplasma-wayland").is_file(), "missing Plasma session launcher")
+        require(
+            Path("/usr/bin/startplasma-wayland").is_file(),
+            "missing Plasma session launcher",
+        )
     # AccountsService used to count all shadow entries (including system
     # accounts) toward its 50-user homed enumeration limit. Exercise the real
     # daemon above that boundary, even if the base image has fewer entries.
@@ -482,40 +782,79 @@ def login_checks(password, *, check_wrong_password=False):
         try:
             pwd.getpwnam(name)
         except KeyError:
-            run(["useradd", "--system", "--no-create-home", "--shell", "/usr/sbin/nologin", name])
-    require(len(Path("/etc/shadow").read_text().splitlines()) >= 64, "shadow enumeration fixture is incomplete")
+            run(
+                [
+                    "useradd",
+                    "--system",
+                    "--no-create-home",
+                    "--shell",
+                    "/usr/sbin/nologin",
+                    name,
+                ]
+            )
+    require(
+        len(Path("/etc/shadow").read_text().splitlines()) >= 64,
+        "shadow enumeration fixture is incomplete",
+    )
     run(["systemctl", "restart", "accounts-daemon.service"])
     run(["systemctl", "start", "mertensia-login-users.service"])
     bus = dbus.SystemBus()
-    manager = dbus.Interface(bus.get_object("org.freedesktop.Accounts", "/org/freedesktop/Accounts"), "org.freedesktop.Accounts")
+    manager = dbus.Interface(
+        bus.get_object("org.freedesktop.Accounts", "/org/freedesktop/Accounts"),
+        "org.freedesktop.Accounts",
+    )
     # Even privileged callers must use the encrypted-home account helper.
     # GNOME's Unlock meta-action implies AccountsService administration.
     try:
-        manager.CreateUser("integration_unencrypted", "Must Not Be Created", dbus.Int32(0))
+        manager.CreateUser(
+            "integration_unencrypted", "Must Not Be Created", dbus.Int32(0)
+        )
     except dbus.DBusException as error:
-        require(error.get_dbus_name() == "org.freedesktop.Accounts.Error.NotSupported",
-                "AccountsService rejected traditional creation for an unexpected reason")
+        require(
+            error.get_dbus_name() == "org.freedesktop.Accounts.Error.NotSupported",
+            "AccountsService rejected traditional creation for an unexpected reason",
+        )
     else:
-        raise RuntimeError("AccountsService allowed traditional unencrypted account creation")
+        raise RuntimeError(
+            "AccountsService allowed traditional unencrypted account creation"
+        )
     cached = set()
     for path in manager.ListCachedUsers():
-        props = dbus.Interface(bus.get_object("org.freedesktop.Accounts", path), "org.freedesktop.DBus.Properties")
+        props = dbus.Interface(
+            bus.get_object("org.freedesktop.Accounts", path),
+            "org.freedesktop.DBus.Properties",
+        )
         values = props.GetAll("org.freedesktop.Accounts.User")
         name = str(values["UserName"])
         if name in (ACCOUNT, SECOND_ACCOUNT):
-            require(not values["SystemAccount"] and not values["Locked"], f"{name} is filtered out by GDM")
-            require(values["LocalAccount"], f"{name} was not enumerated as a local home")
+            require(
+                not values["SystemAccount"] and not values["Locked"],
+                f"{name} is filtered out by GDM",
+            )
+            require(
+                values["LocalAccount"], f"{name} was not enumerated as a local home"
+            )
         cached.add(name)
     for user in (ACCOUNT, SECOND_ACCOUNT):
         require(user in cached, f"{user} is absent from GDM's AccountsService cache")
         public = json.loads(run(["homectl", "inspect", "--json=short", user]))
-        require(public.get("storage") == "luks", f"{user} does not have an encrypted home")
-        require(public.get("fileSystemType") == "ext4", f"{user} home filesystem is unexpected")
-        require(("wheel" in public.get("memberOf", [])) == (user == ACCOUNT), "account privileges are wrong")
+        require(
+            public.get("storage") == "luks", f"{user} does not have an encrypted home"
+        )
+        require(
+            public.get("fileSystemType") == "ext4",
+            f"{user} home filesystem is unexpected",
+        )
+        require(
+            ("wheel" in public.get("memberOf", [])) == (user == ACCOUNT),
+            "account privileges are wrong",
+        )
         # Match polkit's administrator enumeration, not only homed's record or
         # initgroups(). Without NSS group merging, wheel can appear empty here.
-        require((user in grp.getgrnam("wheel").gr_mem) == (user == ACCOUNT),
-                f"NSS wheel enumeration is wrong for {user}")
+        require(
+            (user in grp.getgrnam("wheel").gr_mem) == (user == ACCOUNT),
+            f"NSS wheel enumeration is wrong for {user}",
+        )
         pam_authenticate(user, password)
         if check_wrong_password:
             pam_authenticate(user, password + "-incorrect", expect_success=False)
@@ -527,21 +866,50 @@ def login_checks(password, *, check_wrong_password=False):
     environment = os.environ.copy()
     environment["PKEXEC_UID"] = str(pwd.getpwnam("mertensia-setup").pw_uid)
     denied_username = "integration_denied"
-    denied_request = {"username": denied_username, "real_name": "Denied Test", "password": password,
-                      "firstboot": True, "admin": True, "hostname": "mertensia-integration",
-                      "locale": "en_US.UTF-8", "timezone": "UTC", "keymap": "us"}
-    denied = subprocess.run(["/usr/libexec/mertensia-accounts-helper"], input=json.dumps(denied_request) + "\n", text=True,
-                            env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    denied_request = {
+        "username": denied_username,
+        "real_name": "Denied Test",
+        "password": password,
+        "firstboot": True,
+        "admin": True,
+        "hostname": "mertensia-integration",
+        "locale": "en_US.UTF-8",
+        "timezone": "UTC",
+        "keymap": "us",
+    }
+    denied = subprocess.run(
+        ["/usr/libexec/mertensia-accounts-helper"],
+        input=json.dumps(denied_request) + "\n",
+        text=True,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=30,
+    )
     reply = json.loads(denied.stdout.splitlines()[-1])
-    require(denied.returncode != 0 and "initial setup is already complete" in reply.get("message", ""),
-            "retired setup caller did not receive a lifecycle authorization denial")
-    missing = subprocess.run(["homectl", "inspect", denied_username], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+    require(
+        denied.returncode != 0
+        and "initial setup is already complete" in reply.get("message", ""),
+        "retired setup caller did not receive a lifecycle authorization denial",
+    )
+    missing = subprocess.run(
+        ["homectl", "inspect", denied_username],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=30,
+    )
     require(missing.returncode != 0, "retired setup caller created an account")
     run(["systemctl", "is-active", "gdm.service"])
-    return {"encrypted_homes": True, "admin_and_user_privileges": True, "gdm_pam_authentication": True,
-            "incorrect_password_check": check_wrong_password,
-            "encrypted_home_password_change": check_wrong_password,
-            "login_users_cached": True, "setup_retired": True, "gdm_active": True}
+    return {
+        "encrypted_homes": True,
+        "admin_and_user_privileges": True,
+        "gdm_pam_authentication": True,
+        "incorrect_password_check": check_wrong_password,
+        "encrypted_home_password_change": check_wrong_password,
+        "login_users_cached": True,
+        "setup_retired": True,
+        "gdm_active": True,
+    }
 
 
 def password_change_checks(password):
@@ -563,22 +931,36 @@ AccountsClient().change_password(request['username'], request['current'], reques
     result = subprocess.run(
         ["runuser", "--user", username, "--", "/usr/bin/python3", "-I", "-c", code],
         input=json.dumps({"username": username, "current": password, "new": changed}),
-        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=180,
     )
     # Never echo service diagnostics or the secret input into the report.
-    require(result.returncode == 0, f"desktop encrypted-home password change exited {result.returncode}")
+    require(
+        result.returncode == 0,
+        f"desktop encrypted-home password change exited {result.returncode}",
+    )
     pam_authenticate(username, password, expect_success=False)
     pam_authenticate(username, changed)
 
 
 def persist_agent():
-    require(role() == "payload", "only the installed disposable disk can persist its agent")
+    require(
+        role() == "payload", "only the installed disposable disk can persist its agent"
+    )
     TEST_STATE.mkdir(mode=0o755, exist_ok=True)
-    for source, name in ((Path(__file__), "agent.py"), (CONTRACT_PATH, "contract.json"), (ROLE, "role")):
+    for source, name in (
+        (Path(__file__), "agent.py"),
+        (CONTRACT_PATH, "contract.json"),
+        (ROLE, "role"),
+    ):
         shutil.copyfile(source, TEST_STATE / name)
     name = "mertensia-integration.service"
     unit = (Path("/usr/lib/systemd/system") / name).read_text()
-    unit = unit.replace("/usr/libexec/mertensia-integration-agent", str(TEST_STATE / "agent.py"))
+    unit = unit.replace(
+        "/usr/libexec/mertensia-integration-agent", str(TEST_STATE / "agent.py")
+    )
     # The fixture's default enablement link is dropped when OSTree merges /etc
     # into a production deployment. Use a new name so the unit and its link
     # are both carried forward as local additions.
@@ -589,7 +971,9 @@ def persist_agent():
     probe_path = TEST_STATE / "brave_probe.py"
     shutil.copyfile(Path(probe_source), probe_path)
     probe_unit = (Path("/usr/lib/systemd/system") / probe_name).read_text()
-    (Path("/etc/systemd/system") / probe_name).write_text(probe_unit.replace(probe_source, str(probe_path)))
+    (Path("/etc/systemd/system") / probe_name).write_text(
+        probe_unit.replace(probe_source, str(probe_path))
+    )
     run(["systemctl", "disable", name])
     run(["systemctl", "enable", persistent_name])
     run(["systemctl", "disable", "--now", "bootc-fetch-apply-updates.timer"])
@@ -598,38 +982,63 @@ def persist_agent():
 
 def stage_upgrade(image):
     require(role() == "payload", "upgrade requires the installed system")
-    require(isinstance(image, str) and image and not image.startswith("-"), "invalid upgrade image")
+    require(
+        isinstance(image, str) and image and not image.startswith("-"),
+        "invalid upgrade image",
+    )
     before = boot_identity()
     run(["bootc", "switch", "--enforce-container-sigpolicy", image], timeout=2400)
     staged = status().get("status", {}).get("staged")
     require(isinstance(staged, dict), "bootc did not stage the requested upgrade")
-    return {"previous_digest": before["digest"], "staged_digest": staged["image"]["imageDigest"],
-            "staged": True, "signature_policy_enforced": True}
+    return {
+        "previous_digest": before["digest"],
+        "staged_digest": staged["image"]["imageDigest"],
+        "staged": True,
+        "signature_policy_enforced": True,
+    }
 
 
 def stage_candidate(image, public_key=""):
-    require(role() == "payload", "candidate upgrade requires the installed disposable guest")
+    require(
+        role() == "payload", "candidate upgrade requires the installed disposable guest"
+    )
     repository = "ghcr.io/mertensiaos/mertensiaos"
     candidate = repository + "-integration"
-    require(isinstance(image, str) and re.fullmatch(re.escape(candidate) + r"@sha256:[a-f0-9]{64}", image),
-            "expected an exact integration candidate digest")
+    require(
+        isinstance(image, str)
+        and re.fullmatch(re.escape(candidate) + r"@sha256:[a-f0-9]{64}", image),
+        "expected an exact integration candidate digest",
+    )
     path = Path("/etc/containers/mertensia-bootc-policy.json")
     original = path.read_bytes()
     scopes = json.loads(original)
     rules = scopes["transports"]["docker"]
-    require(image not in rules and candidate not in rules, "unexpected pre-existing candidate trust")
+    require(
+        image not in rules and candidate not in rules,
+        "unexpected pre-existing candidate trust",
+    )
     rules[image] = rules[repository]
     key = None
     if public_key:
         decoded = base64.b64decode(public_key, validate=True)
-        require(decoded.startswith(b"-----BEGIN PUBLIC KEY-----") and b"PRIVATE KEY" not in decoded,
-                "expected the disposable candidate public signing key")
+        require(
+            decoded.startswith(b"-----BEGIN PUBLIC KEY-----")
+            and b"PRIVATE KEY" not in decoded,
+            "expected the disposable candidate public signing key",
+        )
         key = Path("/etc/pki/containers/mertensia-candidate-test.pub")
-        rules[image] = [{"type": "sigstoreSigned", "keyPath": str(key),
-                         "signedIdentity": {"type": "matchRepository"}}]
+        rules[image] = [
+            {
+                "type": "sigstoreSigned",
+                "keyPath": str(key),
+                "signedIdentity": {"type": "matchRepository"},
+            }
+        ]
     registries = Path("/etc/containers/registries.d/mertensia-candidate-test.yaml")
     with registries.open("x", encoding="utf-8") as entry:
-        entry.write(f"docker:\n  {json.dumps(image)}:\n    use-sigstore-attachments: true\n")
+        entry.write(
+            f"docker:\n  {json.dumps(image)}:\n    use-sigstore-attachments: true\n"
+        )
     key_created = False
     try:
         if key is not None:
@@ -638,7 +1047,10 @@ def stage_candidate(image, public_key=""):
                 entry.write(decoded)
         path.write_text(json.dumps(scopes) + "\n")
         result = stage_upgrade(image)
-        require(result["staged_digest"] == image.partition("@")[2], "staged candidate digest changed")
+        require(
+            result["staged_digest"] == image.partition("@")[2],
+            "staged candidate digest changed",
+        )
         return result
     finally:
         path.write_bytes(original)
@@ -650,32 +1062,58 @@ def stage_candidate(image, public_key=""):
 def automatic_upgrade(image):
     """Point only the disposable booted origin at the signed fixture tag."""
     require(role() == "payload", "automatic update requires the installed system")
-    require(isinstance(image, str) and "@" not in image and not image.startswith("-"), "a tagged fixture is required")
+    require(
+        isinstance(image, str) and "@" not in image and not image.startswith("-"),
+        "a tagged fixture is required",
+    )
     repository = image.rsplit(":", 1)[0]
-    require("integration" in repository.rsplit("/", 1)[-1], "automatic update requires an integration repository")
+    require(
+        "integration" in repository.rsplit("/", 1)[-1],
+        "automatic update requires an integration repository",
+    )
     policy = json.loads(Path("/etc/containers/mertensia-bootc-policy.json").read_text())
     rules = policy.get("transports", {}).get("docker", {}).get(repository, [])
-    require(any(rule.get("type") == "sigstoreSigned" for rule in rules), "fixture has no signature policy")
+    require(
+        any(rule.get("type") == "sigstoreSigned" for rule in rules),
+        "fixture has no signature policy",
+    )
     require(boot_health()["healthy"], "automatic update requires a healthy boot")
     run(["systemctl", "start", "mertensia-boot-health-status.service"])
     before = boot_identity()
-    require(not before["status"]["status"].get("staged"), "automatic update requires no staged deployment")
+    require(
+        not before["status"]["status"].get("staged"),
+        "automatic update requires no staged deployment",
+    )
     ostree = before["status"]["status"]["booted"]["ostree"]
     deployment_root = Path("/sysroot/ostree/deploy").resolve()
-    origin = (deployment_root / ostree["stateroot"] / "deploy" /
-              f'{ostree["checksum"]}.{ostree["deploySerial"]}.origin').resolve(strict=True)
-    require(origin.is_relative_to(deployment_root), "origin is outside the disposable deployment")
+    origin = (
+        deployment_root
+        / ostree["stateroot"]
+        / "deploy"
+        / f"{ostree['checksum']}.{ostree['deploySerial']}.origin"
+    ).resolve(strict=True)
+    require(
+        origin.is_relative_to(deployment_root),
+        "origin is outside the disposable deployment",
+    )
     original = origin.read_bytes()
     config = configparser.ConfigParser(interpolation=None)
     config.read_string(original.decode())
-    require(config.has_option("origin", "container-image-reference"), "booted deployment has no container origin")
+    require(
+        config.has_option("origin", "container-image-reference"),
+        "booted deployment has no container origin",
+    )
     boot_id = Path("/proc/sys/kernel/random/boot_id").read_text()
     restore_origin = False
     try:
         # Offline test installation tracks a local image. Changing only this
         # test origin exercises the unmodified production updater, including
         # its signature checks, instead of replacing bootc with a test command.
-        config.set("origin", "container-image-reference", "ostree-image-signed:docker://" + image)
+        config.set(
+            "origin",
+            "container-image-reference",
+            "ostree-image-signed:docker://" + image,
+        )
         # The backing filesystem also serves writable mounts such as /var.
         with writable_mount("/sysroot", bind=True), origin.open("w") as stream:
             restore_origin = True
@@ -683,15 +1121,32 @@ def automatic_upgrade(image):
         run(["systemctl", "start", "bootc-fetch-apply-updates.service"], timeout=3900)
         after = boot_identity()
         staged = after["status"]["status"].get("staged")
-        published = json.loads(Path("/var/lib/mertensia/updates/status.json").read_text())
-        require(isinstance(staged, dict),
-                f"automatic service did not stage the signed fixture: {published.get('reason') or 'no reason reported'}")
-        require(after["digest"] == before["digest"] and Path("/proc/sys/kernel/random/boot_id").read_text() == boot_id,
-                "automatic service changed the running deployment or restarted")
-        require(staged["image"]["image"]["signature"] == "containerPolicy", "automatic update bypassed signatures")
-        require(published["staged_digest"] == staged["image"]["imageDigest"], "desktop update status is incorrect")
-        return {"staged_digest": staged["image"]["imageDigest"], "no_restart": True,
-                "automatic_service": True, "signature_policy_enforced": True}
+        published = json.loads(
+            Path("/var/lib/mertensia/updates/status.json").read_text()
+        )
+        require(
+            isinstance(staged, dict),
+            f"automatic service did not stage the signed fixture: {published.get('reason') or 'no reason reported'}",
+        )
+        require(
+            after["digest"] == before["digest"]
+            and Path("/proc/sys/kernel/random/boot_id").read_text() == boot_id,
+            "automatic service changed the running deployment or restarted",
+        )
+        require(
+            staged["image"]["image"]["signature"] == "containerPolicy",
+            "automatic update bypassed signatures",
+        )
+        require(
+            published["staged_digest"] == staged["image"]["imageDigest"],
+            "desktop update status is incorrect",
+        )
+        return {
+            "staged_digest": staged["image"]["imageDigest"],
+            "no_restart": True,
+            "automatic_service": True,
+            "signature_policy_enforced": True,
+        }
     finally:
         if restore_origin:
             with writable_mount("/sysroot", bind=True):
@@ -704,66 +1159,126 @@ def update_recovery_pause():
     before = status()
     run(["systemctl", "start", "bootc-fetch-apply-updates.service"], timeout=60)
     public = json.loads(Path("/var/lib/mertensia/updates/status.json").read_text())
-    require(public.get("recovery_pending") == event["event_id"], "automatic OS updates did not pause after recovery")
+    require(
+        public.get("recovery_pending") == event["event_id"],
+        "automatic OS updates did not pause after recovery",
+    )
     require(status() == before, "paused automatic updater modified deployments")
     resumed = json.loads(run(["mertensia-update", "resume"]).splitlines()[-1])
-    require(resumed.get("recovery_pending") is None, "administrator acknowledgement did not resume updates")
+    require(
+        resumed.get("recovery_pending") is None,
+        "administrator acknowledgement did not resume updates",
+    )
     require(status() == before, "resuming updates modified deployments")
-    return {"paused_after_recovery": True, "no_deployment_changed": True, "administrator_resume": True}
+    return {
+        "paused_after_recovery": True,
+        "no_deployment_changed": True,
+        "administrator_resume": True,
+    }
 
 
 def reject_wrong_signer(image):
     """Prove the same signed update is rejected when its signer is wrong."""
     require(role() == "payload", "signature rejection requires the installed system")
-    require(isinstance(image, str) and image and not image.startswith("-"), "invalid update image")
+    require(
+        isinstance(image, str) and image and not image.startswith("-"),
+        "invalid update image",
+    )
     path = Path("/etc/containers/mertensia-bootc-policy.json")
     original = path.read_bytes()
     policy = json.loads(original)
     head, separator, tail = image.partition("@")[0].rpartition("/")
-    require(bool(separator) and "integration" in tail, "negative signature test requires an integration repository")
+    require(
+        bool(separator) and "integration" in tail,
+        "negative signature test requires an integration repository",
+    )
     repository = head + "/" + tail.partition(":")[0]
     scope = policy.get("transports", {}).get("docker", {}).get(repository)
-    require(isinstance(scope, list) and any(rule.get("type") == "sigstoreSigned" for rule in scope),
-            "integration repository has no signature verification rule")
+    require(
+        isinstance(scope, list)
+        and any(rule.get("type") == "sigstoreSigned" for rule in scope),
+        "integration repository has no signature verification rule",
+    )
     staged_before = status()["status"].get("staged")
     expected_rejections = []
-    with tempfile.NamedTemporaryFile(mode="w", dir="/run", prefix="integration-wrong-signer-") as key:
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir="/run", prefix="integration-wrong-signer-"
+    ) as key:
         for rule in scope:
             if "fulcio" in rule:
                 rule["fulcio"]["buildSignerURI"] += "-wrong-signer"
-                expected_rejections.append(f'Required BuildSignerURI "{rule["fulcio"]["buildSignerURI"]}" not found')
+                expected_rejections.append(
+                    f'Required BuildSignerURI "{rule["fulcio"]["buildSignerURI"]}" not found'
+                )
             elif rule.get("type") == "sigstoreSigned":
-                private = run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:prime256v1"])
+                private = run(
+                    [
+                        "openssl",
+                        "genpkey",
+                        "-algorithm",
+                        "EC",
+                        "-pkeyopt",
+                        "ec_paramgen_curve:prime256v1",
+                    ]
+                )
                 key.write(run(["openssl", "pkey", "-pubout"], input_text=private))
                 key.flush()
                 rule["keyPath"] = key.name
-                expected_rejections.append("cryptographic signature verification failed")
+                expected_rejections.append(
+                    "cryptographic signature verification failed"
+                )
         try:
             # Preserve the inode's production SELinux label and file mode.
             path.write_text(json.dumps(policy) + "\n")
-            failed = subprocess.run(["bootc", "switch", "--enforce-container-sigpolicy", image],
-                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2400)
-            require(failed.returncode != 0 and any(reason in failed.stderr for reason in expected_rejections),
-                    f"expected bootc to reject the incorrect signer, got exit {failed.returncode}: "
-                    f"{failed.stderr.strip()[-4000:]}")
-            require(status()["status"].get("staged") == staged_before,
-                    "rejected update changed the staged deployment")
+            failed = subprocess.run(
+                ["bootc", "switch", "--enforce-container-sigpolicy", image],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=2400,
+            )
+            require(
+                failed.returncode != 0
+                and any(reason in failed.stderr for reason in expected_rejections),
+                f"expected bootc to reject the incorrect signer, got exit {failed.returncode}: "
+                f"{failed.stderr.strip()[-4000:]}",
+            )
+            require(
+                status()["status"].get("staged") == staged_before,
+                "rejected update changed the staged deployment",
+            )
         finally:
             path.write_bytes(original)
-    return {"incorrect_signer_rejected": True, "no_deployment_staged": True, "original_trust_restored": True}
+    return {
+        "incorrect_signer_rejected": True,
+        "no_deployment_staged": True,
+        "original_trust_restored": True,
+    }
 
 
 def brave_checks():
     require(role() == "payload", "browser checks require the installed system")
     # Disposable account; never start a root browser or touch locked homed homes.
     name = "mertensia-browser-test"
-    require(subprocess.run(["getent", "passwd", name], capture_output=True).returncode == 2,
-            "browser fixture account already exists")
+    require(
+        subprocess.run(["getent", "passwd", name], capture_output=True).returncode == 2,
+        "browser fixture account already exists",
+    )
     TEST_STATE.mkdir(parents=True, exist_ok=True)
     output = TEST_STATE / "brave-probe.json"
     output.unlink(missing_ok=True)
     unit = "mertensia-integration-brave.service"
-    run(["useradd", "--system", "--no-log-init", "--create-home", "--home-dir", "/var/lib/mertensia-integration/browser-home", name])
+    run(
+        [
+            "useradd",
+            "--system",
+            "--no-log-init",
+            "--create-home",
+            "--home-dir",
+            "/var/lib/mertensia-integration/browser-home",
+            name,
+        ]
+    )
     try:
         try:
             run(["systemctl", "start", unit], timeout=330)
@@ -781,7 +1296,11 @@ def main():
     while not PORT.exists() and time.monotonic() < deadline:
         time.sleep(1)
     descriptor = os.open(PORT, os.O_RDWR)
-    with os.fdopen(os.dup(descriptor), "r", buffering=1) as incoming, os.fdopen(descriptor, "w", buffering=1) as outgoing:
+    with (
+        os.fdopen(os.dup(descriptor), "r", buffering=1) as incoming,
+        os.fdopen(descriptor, "w", buffering=1) as outgoing,
+    ):
+
         def send(message):
             outgoing.write(json.dumps(message, separators=(",", ":")) + "\n")
             outgoing.flush()
@@ -792,8 +1311,18 @@ def main():
         except Exception as error:
             # No request or secret has been read at startup. Publish only the
             # failed prerequisite, rather than waiting for a host-side timeout.
-            send({"type": "startup-error", "protocol": CONTRACT["protocol"], "error": str(error)})
-            print(f"Integration agent startup failed: {error}", file=sys.stderr, flush=True)
+            send(
+                {
+                    "type": "startup-error",
+                    "protocol": CONTRACT["protocol"],
+                    "error": str(error),
+                }
+            )
+            print(
+                f"Integration agent startup failed: {error}",
+                file=sys.stderr,
+                flush=True,
+            )
             return 1
         send({"type": "hello", "protocol": CONTRACT["protocol"], "role": guest_role})
         for line in incoming:
@@ -806,12 +1335,18 @@ def main():
                 elif command == "install":
                     result = install(send)
                 elif command == "root-checks":
-                    result = root_checks(request["recovery_key"], expect_tpm=request.get("expect_tpm", True),
-                                         expect_offline=request.get("expect_offline", False))
+                    result = root_checks(
+                        request["recovery_key"],
+                        expect_tpm=request.get("expect_tpm", True),
+                        expect_offline=request.get("expect_offline", False),
+                    )
                 elif command == "create-accounts":
                     result = create_accounts(request["password"])
                 elif command == "login-checks":
-                    result = login_checks(request["password"], check_wrong_password=request.get("check_wrong_password", False))
+                    result = login_checks(
+                        request["password"],
+                        check_wrong_password=request.get("check_wrong_password", False),
+                    )
                 elif command == "reject-update":
                     result = reject_wrong_signer(request["image"])
                 elif command == "persist-agent":
@@ -819,7 +1354,9 @@ def main():
                 elif command == "upgrade":
                     result = stage_upgrade(request["image"])
                 elif command == "upgrade-candidate":
-                    result = stage_candidate(request["image"], request.get("public_key", ""))
+                    result = stage_candidate(
+                        request["image"], request.get("public_key", "")
+                    )
                 elif command == "automatic-upgrade":
                     result = automatic_upgrade(request["image"])
                 elif command == "update-recovery-pause":
@@ -837,25 +1374,54 @@ def main():
                 elif command == "restore-grub-entry":
                     result = restore_grub_entry()
                 elif command == "networking":
-                    require(role() == "payload" and isinstance(request["enabled"], bool), "invalid network request")
+                    require(
+                        role() == "payload" and isinstance(request["enabled"], bool),
+                        "invalid network request",
+                    )
                     run(["nmcli", "networking", "on" if request["enabled"] else "off"])
                     result = {"networking_enabled": request["enabled"]}
                 elif command == "rollback":
-                    require(role() == "payload", "rollback requires the installed system")
+                    require(
+                        role() == "payload", "rollback requires the installed system"
+                    )
                     run(["bootc", "rollback"])
                     result = {"rollback_staged": True}
                 elif command == "poweroff":
                     # Queue shutdown outside this service's cgroup and leave
                     # time to acknowledge it over the agent connection.
-                    run(["systemd-run", "--quiet", "--on-active=1s", "--timer-property=AccuracySec=1s",
-                         "/usr/bin/systemctl", "poweroff", "--no-block"], timeout=15)
-                    send({"type": "result", "id": identifier, "ok": True, "result": {"poweroff": True}})
+                    run(
+                        [
+                            "systemd-run",
+                            "--quiet",
+                            "--on-active=1s",
+                            "--timer-property=AccuracySec=1s",
+                            "/usr/bin/systemctl",
+                            "poweroff",
+                            "--no-block",
+                        ],
+                        timeout=15,
+                    )
+                    send(
+                        {
+                            "type": "result",
+                            "id": identifier,
+                            "ok": True,
+                            "result": {"poweroff": True},
+                        }
+                    )
                     return
                 else:
                     raise RuntimeError(f"unsupported integration operation: {command}")
                 send({"type": "result", "id": identifier, "ok": True, "result": result})
             except Exception as error:
-                send({"type": "result", "id": identifier, "ok": False, "error": str(error)})
+                send(
+                    {
+                        "type": "result",
+                        "id": identifier,
+                        "ok": False,
+                        "error": str(error),
+                    }
+                )
 
 
 if __name__ == "__main__":

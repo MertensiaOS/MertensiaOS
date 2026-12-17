@@ -13,33 +13,48 @@ def check_group_merging(nsswitch: Path) -> None:
     # members with systemd's homed memberships instead of stopping at files.
     # Fedora bootc also stores image groups in /usr/lib/group via altfiles;
     # that source must merge successfully too, before consulting systemd.
-    if not re.search(r"^[ \t]*group:[ \t]+files[ \t]+\[SUCCESS=merge\][ \t]+"
-                     r"(?:altfiles[ \t]+\[SUCCESS=merge\][ \t]+)?"
-                     r"systemd(?:[ \t]+\[SUCCESS=merge\])?[ \t]*(?:#.*)?$",
-                     nsswitch.read_text(), re.MULTILINE):
+    if not re.search(
+        r"^[ \t]*group:[ \t]+files[ \t]+\[SUCCESS=merge\][ \t]+"
+        r"(?:altfiles[ \t]+\[SUCCESS=merge\][ \t]+)?"
+        r"systemd(?:[ \t]+\[SUCCESS=merge\])?[ \t]*(?:#.*)?$",
+        nsswitch.read_text(),
+        re.MULTILINE,
+    ):
         raise SystemExit(f"Missing files/systemd group merging in {nsswitch}")
 
 
 def check_password_pam(system_auth: Path, passwd: Path) -> None:
     # A leading '-' is valid PAM syntax and suppresses logging when a module
     # is missing. Current authselect profiles use it for pam_systemd_home.
-    if not re.search(r"^[ \t]*-?password[ \t]+(?:\[[^\]\n]+\]|[^ \t\n\[\]#]+)[ \t]+"
-                     r"pam_systemd_home\.so(?:[ \t]|$)",
-                     system_auth.read_text(), re.MULTILINE):
+    if not re.search(
+        r"^[ \t]*-?password[ \t]+(?:\[[^\]\n]+\]|[^ \t\n\[\]#]+)[ \t]+"
+        r"pam_systemd_home\.so(?:[ \t]|$)",
+        system_auth.read_text(),
+        re.MULTILINE,
+    ):
         raise SystemExit(f"Missing homed password support in {system_auth}")
-    if not re.search(r"^[ \t]*-?password[ \t]+(?:substack|include)[ \t]+system-auth(?:[ \t]|$)",
-                     passwd.read_text(), re.MULTILINE):
+    if not re.search(
+        r"^[ \t]*-?password[ \t]+(?:substack|include)[ \t]+system-auth(?:[ \t]|$)",
+        passwd.read_text(),
+        re.MULTILINE,
+    ):
         raise SystemExit(f"Missing system-auth password delegation in {passwd}")
 
 
 def check_accounts_redirect(desktop: Path, release: str) -> None:
     if not release.endswith(".mertensia2"):
-        raise SystemExit(f"Missing Mertensia Accounts redirect in GNOME Settings: {release}")
+        raise SystemExit(
+            f"Missing Mertensia Accounts redirect in GNOME Settings: {release}"
+        )
     entry = configparser.ConfigParser(interpolation=None)
     entry.read_string(desktop.read_text())
-    if (entry["Desktop Entry"].get("Exec") != "/usr/bin/mertensia-accounts" or
-            entry["Desktop Entry"].get("Name") != "Mertensia Accounts"):
-        raise SystemExit(f"GNOME Users desktop entry does not redirect to Mertensia Accounts: {desktop}")
+    if (
+        entry["Desktop Entry"].get("Exec") != "/usr/bin/mertensia-accounts"
+        or entry["Desktop Entry"].get("Name") != "Mertensia Accounts"
+    ):
+        raise SystemExit(
+            f"GNOME Users desktop entry does not redirect to Mertensia Accounts: {desktop}"
+        )
 
 
 def check_codec_stub() -> None:
@@ -55,24 +70,70 @@ def check_codec_stub() -> None:
 
 def main() -> None:
     check_codec_stub()
-    packages = set(subprocess.check_output(["rpm", "-qa", "--qf", "%{NAME}\\n"], text=True).splitlines())
+    packages = set(
+        subprocess.check_output(
+            ["rpm", "-qa", "--qf", "%{NAME}\\n"], text=True
+        ).splitlines()
+    )
     for name in packages:
-        if re.fullmatch(r"openh264|fedora-(?:logos|release)(?:-.*)?|plasma-lookandfeel-fedora|openssh-server|sssd(?:-.*)?|adcli(?:-selinux)?|qemu-user-static(?:-.*)?|"
-                        r"NetworkManager-cloud-setup|cloud-utils-growpart|WALinuxAgent-udev|gnome-tour|nfs-utils|"
-                        r"gnome-software-(?:rpm-ostree|fedora-langpacks)|passim", name):
+        if re.fullmatch(
+            r"openh264|fedora-(?:logos|release)(?:-.*)?|plasma-lookandfeel-fedora|openssh-server|sssd(?:-.*)?|adcli(?:-selinux)?|qemu-user-static(?:-.*)?|"
+            r"NetworkManager-cloud-setup|cloud-utils-growpart|WALinuxAgent-udev|gnome-tour|nfs-utils|"
+            r"gnome-software-(?:rpm-ostree|fedora-langpacks)|passim",
+            name,
+        ):
             raise SystemExit(f"Excluded desktop package: {name}")
-    required = {"generic-release", "generic-logos", "noopenh264", "bootc", "bootupd", "podman", "skopeo", "openssh-clients", "gnome-software",
-                "dnf5daemon-server", "dnf5daemon-server-polkit", "NetworkManager", "NetworkManager-wifi",
-                "google-noto-fonts-all", "glibc-all-langpacks", "fwupd", "gnome-firmware", "gdm",
-                "brave-origin", "systemd-pam", "systemd-udev", "cryptsetup", "tpm2-tools", "greenboot",
-                "nfs-client-utils", "nfsv3-client-utils", "nfsv4-client-utils", "rpcbind", "avahi",
-                "oo7-daemon", "pam_oo7", "firewalld", "passim-libs"}
+    required = {
+        "generic-release",
+        "generic-logos",
+        "noopenh264",
+        "bootc",
+        "bootupd",
+        "podman",
+        "skopeo",
+        "openssh-clients",
+        "gnome-software",
+        "dnf5daemon-server",
+        "dnf5daemon-server-polkit",
+        "NetworkManager",
+        "NetworkManager-wifi",
+        "google-noto-fonts-all",
+        "glibc-all-langpacks",
+        "fwupd",
+        "gnome-firmware",
+        "gdm",
+        "brave-origin",
+        "systemd-pam",
+        "systemd-udev",
+        "cryptsetup",
+        "tpm2-tools",
+        "greenboot",
+        "nfs-client-utils",
+        "nfsv3-client-utils",
+        "nfsv4-client-utils",
+        "rpcbind",
+        "avahi",
+        "oo7-daemon",
+        "pam_oo7",
+        "firewalld",
+        "passim-libs",
+    }
     if required - packages:
         raise SystemExit(f"Missing retained packages: {sorted(required - packages)}")
-    masked = {"sshd.service", "sshd.socket", "sshd@.service", "sssd.service", "nfs-server.service",
-              "nm-cloud-setup.service", "nm-cloud-setup.timer", "dnf5daemon-server.service",
-              "flatpak-add-fedora-repos.service", "rpm-ostree-countme.timer", "rpm-ostree-countme.service",
-              "passim.service"}
+    masked = {
+        "sshd.service",
+        "sshd.socket",
+        "sshd@.service",
+        "sssd.service",
+        "nfs-server.service",
+        "nm-cloud-setup.service",
+        "nm-cloud-setup.timer",
+        "dnf5daemon-server.service",
+        "flatpak-add-fedora-repos.service",
+        "rpm-ostree-countme.timer",
+        "rpm-ostree-countme.service",
+        "passim.service",
+    }
     units = Path("/etc/systemd/system")
     for name in masked:
         path = units / name
@@ -80,18 +141,30 @@ def main() -> None:
             raise SystemExit(f"Missing service mask: {name}")
     for target in ("multi-user.target", "remote-fs.target"):
         link = units / f"{target}.wants/nfs-client.target"
-        if not link.is_symlink() or str(link.readlink()) != "/usr/lib/systemd/system/nfs-client.target":
+        if (
+            not link.is_symlink()
+            or str(link.readlink()) != "/usr/lib/systemd/system/nfs-client.target"
+        ):
             raise SystemExit(f"Missing NFS client activation link: {link}")
     firewall_link = units / "multi-user.target.wants/firewalld.service"
-    if not firewall_link.is_symlink() or str(firewall_link.readlink()) != "/usr/lib/systemd/system/firewalld.service":
+    if (
+        not firewall_link.is_symlink()
+        or str(firewall_link.readlink()) != "/usr/lib/systemd/system/firewalld.service"
+    ):
         raise SystemExit(f"Missing firewalld activation link: {firewall_link}")
     subprocess.run(["firewall-offline-cmd", "--check-config"], check=True)
-    default_zone = subprocess.check_output(["firewall-offline-cmd", "--get-default-zone"], text=True).strip()
+    default_zone = subprocess.check_output(
+        ["firewall-offline-cmd", "--get-default-zone"], text=True
+    ).strip()
     if default_zone != "mertensia-public":
         raise SystemExit(f"Unexpected default firewall zone: {default_zone}")
-    services = subprocess.check_output(["firewall-offline-cmd", "--list-services"], text=True).split()
+    services = subprocess.check_output(
+        ["firewall-offline-cmd", "--list-services"], text=True
+    ).split()
     if services != ["dhcpv6-client"]:
-        raise SystemExit(f"Unexpected services in the default firewall zone: {services}")
+        raise SystemExit(
+            f"Unexpected services in the default firewall zone: {services}"
+        )
     for link in units.rglob("*"):
         if link.is_symlink() and link.parent.suffix in (".wants", ".requires"):
             if link.name in masked | {"rpcbind.socket", "rpcbind.service"}:
@@ -103,14 +176,23 @@ def main() -> None:
         if "org.freedesktop.Passim" in text:
             raise SystemExit(f"Unwanted Passim D-Bus activation: {path}")
     assert not Path("/usr/share/polkit-1/rules.d/org.rpm.dnf.v0.rules").exists()
-    assert Path("/usr/share/polkit-1/rules.d/00-mertensia-no-host-packages.rules").is_file()
+    assert Path(
+        "/usr/share/polkit-1/rules.d/00-mertensia-no-host-packages.rules"
+    ).is_file()
     assert Path("/usr/share/mertensia/homed-accounts-only").is_file()
-    release = subprocess.check_output(["rpm", "-q", "--qf", "%{RELEASE}", "accountsservice"], text=True).strip()
+    release = subprocess.check_output(
+        ["rpm", "-q", "--qf", "%{RELEASE}", "accountsservice"], text=True
+    ).strip()
     if not release.endswith(".mertensia2"):
-        raise SystemExit(f"Missing encrypted-account integration in accountsservice: {release}")
+        raise SystemExit(
+            f"Missing encrypted-account integration in accountsservice: {release}"
+        )
     settings_release = subprocess.check_output(
-        ["rpm", "-q", "--qf", "%{RELEASE}", "gnome-control-center"], text=True).strip()
-    check_accounts_redirect(Path("/usr/share/applications/gnome-users-panel.desktop"), settings_release)
+        ["rpm", "-q", "--qf", "%{RELEASE}", "gnome-control-center"], text=True
+    ).strip()
+    check_accounts_redirect(
+        Path("/usr/share/applications/gnome-users-panel.desktop"), settings_release
+    )
     assert not Path("/usr/share/applications/org.gnome.Tour.desktop").exists()
     assert not Path("/usr/share/dbus-1/services/org.gnome.Tour.service").exists()
     assert Path("/usr/lib/systemd/systemd-cryptsetup").is_file()
@@ -124,12 +206,18 @@ def main() -> None:
     for module in ("pam_mertensia_password.so", "pam_systemd_home.so", "pam_oo7.so"):
         assert (Path("/usr/lib64/security") / module).is_file()
     service = Path("/usr/lib/pam.d/mertensia-password")
-    assert [line.split() for line in service.read_text().splitlines() if line and not line.startswith("#")] == [
+    assert [
+        line.split()
+        for line in service.read_text().splitlines()
+        if line and not line.startswith("#")
+    ] == [
         ["password", "requisite", "pam_mertensia_password.so"],
         ["password", "[success=ok", "default=die]", "pam_systemd_home.so"],
         ["password", "optional", "pam_oo7.so", "use_authtok"],
     ]
-    print(f"Desktop policy verified: {len(packages)} packages; masks, boot links, D-Bus, Polkit and authselect checked.")
+    print(
+        f"Desktop policy verified: {len(packages)} packages; masks, boot links, D-Bus, Polkit and authselect checked."
+    )
 
 
 if __name__ == "__main__":

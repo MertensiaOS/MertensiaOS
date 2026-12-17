@@ -7,7 +7,9 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("iso_cache", ROOT / "scripts/iso-cache.py")
+SPEC = importlib.util.spec_from_file_location(
+    "iso_cache", ROOT / "scripts/iso-cache.py"
+)
 cache = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(cache)
 
@@ -21,7 +23,9 @@ class IsoCacheTests(unittest.TestCase):
         self.inputs = ["payload-id", "installer-id", "builder-id", "recipe-hash"]
 
     def run_cache(self, action, inputs=None):
-        return cache.main([action, str(self.image), *(self.inputs if inputs is None else inputs)])
+        return cache.main(
+            [action, str(self.image), *(self.inputs if inputs is None else inputs)]
+        )
 
     def test_reuses_only_matching_inputs_and_complete_contents(self):
         self.assertEqual(self.run_cache("check"), 1)

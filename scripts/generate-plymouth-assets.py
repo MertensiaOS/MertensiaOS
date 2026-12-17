@@ -17,14 +17,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def color(context, value):
-    context.set_source_rgb(*(int(value[index:index + 2], 16) / 255 for index in (1, 3, 5)))
+    context.set_source_rgb(
+        *(int(value[index : index + 2], 16) / 255 for index in (1, 3, 5))
+    )
 
 
 def rounded_rectangle(context, x, y, width, height, radius):
-    for cx, cy, angle in ((x + width - radius, y + radius, -90),
-                          (x + width - radius, y + height - radius, 0),
-                          (x + radius, y + height - radius, 90),
-                          (x + radius, y + radius, 180)):
+    for cx, cy, angle in (
+        (x + width - radius, y + radius, -90),
+        (x + width - radius, y + height - radius, 0),
+        (x + radius, y + height - radius, 90),
+        (x + radius, y + radius, 180),
+    ):
         context.arc(cx, cy, radius, math.radians(angle), math.radians(angle + 90))
     context.close_path()
 

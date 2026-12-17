@@ -11,10 +11,18 @@ from integration import brave_probe as probe, guest
 
 class BraveProbeTests(unittest.TestCase):
     def policies(self):
-        return {"chromePolicies": {
-            name: {"value": value, "level": level, "scope": "machine", "source": "platform"}
-            for level, policies in probe.POLICIES.items() for name, value in policies.items()
-        }}
+        return {
+            "chromePolicies": {
+                name: {
+                    "value": value,
+                    "level": level,
+                    "scope": "machine",
+                    "source": "platform",
+                }
+                for level, policies in probe.POLICIES.items()
+                for name, value in policies.items()
+            }
+        }
 
     def test_accepts_effective_machine_policies(self):
         self.assertEqual(len(probe.validate_policies(self.policies())), 6)
@@ -27,15 +35,30 @@ class BraveProbeTests(unittest.TestCase):
                 probe.validate_policies(value)
 
     def test_rejects_wrong_types_values_levels_sources_and_scopes(self):
-        for field, value in (("value", 1), ("value", False), ("level", "recommended"),
-                             ("scope", "user"), ("source", "cloud")):
+        for field, value in (
+            ("value", 1),
+            ("value", False),
+            ("level", "recommended"),
+            ("scope", "user"),
+            ("source", "cloud"),
+        ):
             export = self.policies()
             export["chromePolicies"]["SitePerProcess"][field] = value
-            with self.subTest(field=field, value=value), self.assertRaises(RuntimeError):
+            with (
+                self.subTest(field=field, value=value),
+                self.assertRaises(RuntimeError),
+            ):
                 probe.validate_policies(export)
 
     def test_rejects_errors_ignored_and_unknown_policies(self):
-        for field in ("error", "warning", "ignored", "unknown", "deprecated", "conflicts"):
+        for field in (
+            "error",
+            "warning",
+            "ignored",
+            "unknown",
+            "deprecated",
+            "conflicts",
+        ):
             export = self.policies()
             export["chromePolicies"]["SitePerProcess"][field] = True
             with self.subTest(field=field), self.assertRaises(RuntimeError):
@@ -46,7 +69,9 @@ class BraveProbeTests(unittest.TestCase):
             probe.validate_policies(export)
 
     def test_requires_every_native_sandbox_layer(self):
-        status = dict.fromkeys(("userNs", "pidNs", "netNs", "seccompBpf", "seccompTsync"), True)
+        status = dict.fromkeys(
+            ("userNs", "pidNs", "netNs", "seccompBpf", "seccompTsync"), True
+        )
         status["suid"] = False
         probe.validate_sandbox(status)
         for key in status:
@@ -56,7 +81,10 @@ class BraveProbeTests(unittest.TestCase):
                 probe.validate_sandbox(bad)
 
     def test_refuses_root_browser(self):
-        with mock.patch.object(probe.os, "geteuid", return_value=0), self.assertRaisesRegex(RuntimeError, "unprivileged"):
+        with (
+            mock.patch.object(probe.os, "geteuid", return_value=0),
+            self.assertRaisesRegex(RuntimeError, "unprivileged"),
+        ):
             probe.probe()
 
     def test_guest_cleans_disposable_account_after_probe_failure(self):
@@ -68,18 +96,25 @@ class BraveProbeTests(unittest.TestCase):
                 raise RuntimeError("browser failed")
             return ""
 
-        with mock.patch.object(guest, "role", return_value="payload"), \
-             mock.patch.object(guest, "TEST_STATE"), \
-             mock.patch.object(guest.subprocess, "run", return_value=mock.Mock(returncode=2)), \
-             mock.patch.object(guest, "run", side_effect=run):
+        with (
+            mock.patch.object(guest, "role", return_value="payload"),
+            mock.patch.object(guest, "TEST_STATE"),
+            mock.patch.object(
+                guest.subprocess, "run", return_value=mock.Mock(returncode=2)
+            ),
+            mock.patch.object(guest, "run", side_effect=run),
+        ):
             with self.assertRaisesRegex(RuntimeError, "browser failed"):
                 guest.brave_checks()
         unit = "mertensia-integration-brave.service"
-        self.assertEqual(commands[1:], [
-            ["systemctl", "start", unit],
-            ["systemctl", "stop", unit],
-            ["userdel", "--remove", "mertensia-browser-test"],
-        ])
+        self.assertEqual(
+            commands[1:],
+            [
+                ["systemctl", "start", unit],
+                ["systemctl", "stop", unit],
+                ["userdel", "--remove", "mertensia-browser-test"],
+            ],
+        )
 
     def test_guest_reads_fresh_probe_result_and_removes_it(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -93,21 +128,32 @@ class BraveProbeTests(unittest.TestCase):
                     report.write_text('{"page_rendered": true}')
                 return ""
 
-            with mock.patch.object(guest, "role", return_value="payload"), \
-                 mock.patch.object(guest, "TEST_STATE", state), \
-                 mock.patch.object(guest.subprocess, "run", return_value=mock.Mock(returncode=2)), \
-                 mock.patch.object(guest, "run", side_effect=run):
+            with (
+                mock.patch.object(guest, "role", return_value="payload"),
+                mock.patch.object(guest, "TEST_STATE", state),
+                mock.patch.object(
+                    guest.subprocess, "run", return_value=mock.Mock(returncode=2)
+                ),
+                mock.patch.object(guest, "run", side_effect=run),
+            ):
                 self.assertEqual(guest.brave_checks(), {"page_rendered": True})
             self.assertFalse(report.exists())
 
     def test_guest_refuses_live_image_and_existing_account(self):
-        with mock.patch.object(guest, "role", return_value="live"), mock.patch.object(guest, "run") as run:
+        with (
+            mock.patch.object(guest, "role", return_value="live"),
+            mock.patch.object(guest, "run") as run,
+        ):
             with self.assertRaisesRegex(RuntimeError, "installed system"):
                 guest.brave_checks()
             run.assert_not_called()
-        with mock.patch.object(guest, "role", return_value="payload"), \
-             mock.patch.object(guest.subprocess, "run", return_value=mock.Mock(returncode=0)), \
-             mock.patch.object(guest, "run") as run:
+        with (
+            mock.patch.object(guest, "role", return_value="payload"),
+            mock.patch.object(
+                guest.subprocess, "run", return_value=mock.Mock(returncode=0)
+            ),
+            mock.patch.object(guest, "run") as run,
+        ):
             with self.assertRaisesRegex(RuntimeError, "already exists"):
                 guest.brave_checks()
             run.assert_not_called()

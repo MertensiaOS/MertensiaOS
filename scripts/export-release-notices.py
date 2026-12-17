@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Export notice bytes from a trusted local image without following host links."""
+
 from pathlib import Path
 import subprocess
 import sys
@@ -21,9 +22,21 @@ with tarfile.open(fileobj=sys.stdout.buffer, mode="w|gz") as archive:
 
 def export(image, directory):
     directory.mkdir()
-    command = ["podman", "run", "--rm", "--pull=never", "--network=none", "--read-only", "--entrypoint"]
+    command = [
+        "podman",
+        "run",
+        "--rm",
+        "--pull=never",
+        "--network=none",
+        "--read-only",
+        "--entrypoint",
+    ]
     with (directory / "licenses.tar.gz").open("xb") as archive:
-        subprocess.run([*command, "/usr/bin/python3", image, "-I", "-c", EXPORT], check=True, stdout=archive)
+        subprocess.run(
+            [*command, "/usr/bin/python3", image, "-I", "-c", EXPORT],
+            check=True,
+            stdout=archive,
+        )
 
 
 if __name__ == "__main__":

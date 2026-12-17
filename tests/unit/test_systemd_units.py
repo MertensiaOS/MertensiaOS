@@ -46,8 +46,14 @@ class LoginWatcherOrderingTests(unittest.TestCase):
         path = self.units / "mertensia-login-users.path"
         path.write_text(watcher)
         return subprocess.run(
-            ["systemd-analyze", "verify", "--man=no", "--generators=no",
-             str(self.units / "multi-user.target"), str(path)],
+            [
+                "systemd-analyze",
+                "verify",
+                "--man=no",
+                "--generators=no",
+                str(self.units / "multi-user.target"),
+                str(path),
+            ],
             env=dict(os.environ, SYSTEMD_UNIT_PATH=str(self.units)),
             capture_output=True,
             text=True,
@@ -55,20 +61,29 @@ class LoginWatcherOrderingTests(unittest.TestCase):
         )
 
     def test_login_watcher_can_start_with_homed_without_a_boot_cycle(self):
-        result = self.verify((ROOT / "system/config/systemd/mertensia-login-users.path").read_text())
+        result = self.verify(
+            (ROOT / "system/config/systemd/mertensia-login-users.path").read_text()
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn("ordering cycle", (result.stdout + result.stderr).lower())
 
     def test_ordering_watcher_after_homed_reproduces_the_boot_cycle(self):
-        watcher = (ROOT / "system/config/systemd/mertensia-login-users.path").read_text()
-        watcher = watcher.replace("[Unit]\n", "[Unit]\nAfter=systemd-homed.service\n", 1)
+        watcher = (
+            ROOT / "system/config/systemd/mertensia-login-users.path"
+        ).read_text()
+        watcher = watcher.replace(
+            "[Unit]\n", "[Unit]\nAfter=systemd-homed.service\n", 1
+        )
         result = self.verify(watcher)
         # verify can return success after resolving a cycle by deleting a
         # wanted job. That was the live ISO's skipped paths.target failure.
         self.assertIn("ordering cycle", (result.stdout + result.stderr).lower())
         # The job selected to break the cycle varies with systemd versions;
         # both paths.target and homed have been chosen on Fedora hosts.
-        self.assertRegex(result.stdout + result.stderr, r"Job \S+/start deleted to break ordering cycle")
+        self.assertRegex(
+            result.stdout + result.stderr,
+            r"Job \S+/start deleted to break ordering cycle",
+        )
 
 
 class GreenbootOrderingTests(unittest.TestCase):
@@ -109,35 +124,97 @@ class GreenbootOrderingTests(unittest.TestCase):
             }
             for name, source in fixtures.items():
                 (units / name).write_text(source)
-            for name in ("greenboot-healthcheck.service.d", "greenboot-set-rollback-trigger.service.d"):
+            for name in (
+                "greenboot-healthcheck.service.d",
+                "greenboot-set-rollback-trigger.service.d",
+            ):
                 shutil.copytree(ROOT / "system/config/systemd" / name, units / name)
-            source = (ROOT / "system/config/systemd/mertensia-boot-health-status.service").read_text()
-            source = source.replace("ExecStart=/usr/libexec/mertensia-boot-health collect", "ExecStart=/usr/bin/true")
+            source = (
+                ROOT / "system/config/systemd/mertensia-boot-health-status.service"
+            ).read_text()
+            source = source.replace(
+                "ExecStart=/usr/libexec/mertensia-boot-health collect",
+                "ExecStart=/usr/bin/true",
+            )
             (units / "mertensia-boot-health-status.service").write_text(source)
-            source = (ROOT / "system/config/systemd/mertensia-update-status.service").read_text()
-            (units / "mertensia-update-status.service").write_text(source.replace("ExecStart=/usr/bin/mertensia-update status", "ExecStart=/usr/bin/true"))
-            for name in ("bootc-fetch-apply-updates.service.d", "bootc-fetch-apply-updates.timer.d"):
+            source = (
+                ROOT / "system/config/systemd/mertensia-update-status.service"
+            ).read_text()
+            (units / "mertensia-update-status.service").write_text(
+                source.replace(
+                    "ExecStart=/usr/bin/mertensia-update status",
+                    "ExecStart=/usr/bin/true",
+                )
+            )
+            for name in (
+                "bootc-fetch-apply-updates.service.d",
+                "bootc-fetch-apply-updates.timer.d",
+            ):
                 shutil.copytree(ROOT / "system/config/systemd" / name, units / name)
-            override = units / "bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf"
-            override.write_text(override.read_text().replace("ExecStart=/usr/bin/mertensia-update stage", "ExecStart=/usr/bin/true"))
-            enabled = subprocess.run(["systemctl", "--root", directory, "enable", "greenboot-healthcheck.service",
-                                      "mertensia-boot-health-status.service", "mertensia-update-status.service"],
-                                     capture_output=True, text=True, timeout=15)
+            override = (
+                units / "bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf"
+            )
+            override.write_text(
+                override.read_text().replace(
+                    "ExecStart=/usr/bin/mertensia-update stage",
+                    "ExecStart=/usr/bin/true",
+                )
+            )
+            enabled = subprocess.run(
+                [
+                    "systemctl",
+                    "--root",
+                    directory,
+                    "enable",
+                    "greenboot-healthcheck.service",
+                    "mertensia-boot-health-status.service",
+                    "mertensia-update-status.service",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
             self.assertEqual(enabled.returncode, 0, enabled.stderr)
             installed = root / "etc/systemd/system"
-            self.assertTrue((installed / "graphical.target.wants/greenboot-healthcheck.service").is_symlink())
-            self.assertFalse((installed / "multi-user.target.wants/greenboot-healthcheck.service").is_symlink())
-            self.assertTrue((installed / "ostree-finalize-staged.service.requires/greenboot-set-rollback-trigger.service").is_symlink())
+            self.assertTrue(
+                (
+                    installed / "graphical.target.wants/greenboot-healthcheck.service"
+                ).is_symlink()
+            )
+            self.assertFalse(
+                (
+                    installed / "multi-user.target.wants/greenboot-healthcheck.service"
+                ).is_symlink()
+            )
+            self.assertTrue(
+                (
+                    installed
+                    / "ostree-finalize-staged.service.requires/greenboot-set-rollback-trigger.service"
+                ).is_symlink()
+            )
             for target in ("greenboot-success.target", "bootc-status-updated.target"):
                 link = installed / f"{target}.wants/mertensia-update-status.service"
                 self.assertTrue(link.is_symlink())
-                self.assertEqual(os.readlink(link), "/usr/lib/systemd/system/mertensia-update-status.service")
+                self.assertEqual(
+                    os.readlink(link),
+                    "/usr/lib/systemd/system/mertensia-update-status.service",
+                )
             # Both boot-time and bootc event transactions must resolve the
             # actual enablement symlinks, without introducing an ordering cycle.
-            result = subprocess.run(["systemd-analyze", "verify", "--man=no", "--generators=no",
-                                     str(units / "graphical.target"), str(units / "bootc-status-updated.target")],
-                                    env=dict(os.environ, SYSTEMD_UNIT_PATH=f"{installed}:{units}"),
-                                    capture_output=True, text=True, timeout=15)
+            result = subprocess.run(
+                [
+                    "systemd-analyze",
+                    "verify",
+                    "--man=no",
+                    "--generators=no",
+                    str(units / "graphical.target"),
+                    str(units / "bootc-status-updated.target"),
+                ],
+                env=dict(os.environ, SYSTEMD_UNIT_PATH=f"{installed}:{units}"),
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertNotIn("ordering cycle", (result.stdout + result.stderr).lower())
 

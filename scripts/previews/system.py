@@ -18,8 +18,15 @@ from gi.repository import Graphene
 
 class UpdatesFixture:
     def __init__(self):
-        self.state = {"record": {"version": 1, "booted": {"version": "45.20261105.1"}}, "current": True,
-                      "supported": True, "running": False, "failed": False, "timer_enabled": True, "timer_active": True}
+        self.state = {
+            "record": {"version": 1, "booted": {"version": "45.20261105.1"}},
+            "current": True,
+            "supported": True,
+            "running": False,
+            "failed": False,
+            "timer_enabled": True,
+            "timer_active": True,
+        }
         self.operations = []
         self.reject = False
 
@@ -31,12 +38,17 @@ class UpdatesFixture:
             raise UpdateError("Authentication was cancelled. You can try again.")
         self.operations.append(operation)
         if operation == "download":
-            self.state["record"].update(staged_digest="sha256:" + "b" * 64,
-                staged={"version": "45.20261105.2"}, last_successful_check="2026-11-05T00:00:00+00:00")
+            self.state["record"].update(
+                staged_digest="sha256:" + "b" * 64,
+                staged={"version": "45.20261105.2"},
+                last_successful_check="2026-11-05T00:00:00+00:00",
+            )
         elif operation == "resume":
             self.state["record"].pop("recovery_pending", None)
         else:
-            self.state["timer_enabled"] = self.state["timer_active"] = operation == "enable"
+            self.state["timer_enabled"] = self.state["timer_active"] = (
+                operation == "enable"
+            )
 
 
 def main():
@@ -54,27 +66,61 @@ def main():
 
     # Fixture callbacks supply every system interaction, including restart.
     subprocess.run = subprocess.Popen = forbidden
-    app = Adw.Application(application_id="org.mertensia.System.Preview", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app = Adw.Application(
+        application_id="org.mertensia.System.Preview",
+        flags=Gio.ApplicationFlags.NON_UNIQUE,
+    )
 
     def activate(app):
         Gtk.Settings.get_default().set_property("gtk-icon-theme-name", "Adwaita")
         Adw.StyleManager.get_default().set_color_scheme(
-            Adw.ColorScheme.FORCE_DARK if args.theme == "dark" else Adw.ColorScheme.FORCE_LIGHT)
-        window = SystemWindow(app, accounts_factory=lambda: AccountsView(
-            client_factory=lambda: accounts, admin_request=accounts.admin_request,
-            identity_factory=lambda: accounts.identity, languages_factory=lambda: ["en_NZ.utf8"]),
-            updates_factory=lambda: UpdatesView(load=updates.load, request=updates.request, restart=lambda: None))
+            Adw.ColorScheme.FORCE_DARK
+            if args.theme == "dark"
+            else Adw.ColorScheme.FORCE_LIGHT
+        )
+        window = SystemWindow(
+            app,
+            accounts_factory=lambda: AccountsView(
+                client_factory=lambda: accounts,
+                admin_request=accounts.admin_request,
+                identity_factory=lambda: accounts.identity,
+                languages_factory=lambda: ["en_NZ.utf8"],
+            ),
+            updates_factory=lambda: UpdatesView(
+                load=updates.load, request=updates.request, restart=lambda: None
+            ),
+        )
         window.set_default_size(args.width, args.height)
         window.present()
         if not args.capture:
             return
         args.capture.mkdir(parents=True, exist_ok=True)
-        steps = iter(("idle", "ready", "accounts", "add-user", "paused", "resume", "disabled", "cancelled",
-                      "deferred", "failed", "downloading", "interrupted", "stale", "unsupported"))
+        steps = iter(
+            (
+                "idle",
+                "ready",
+                "accounts",
+                "add-user",
+                "paused",
+                "resume",
+                "disabled",
+                "cancelled",
+                "deferred",
+                "failed",
+                "downloading",
+                "interrupted",
+                "stale",
+                "unsupported",
+            )
+        )
         view = window.updates
 
         def capture(name):
-            target = window.accounts.active_form.get_child() if window.accounts.active_form else window
+            target = (
+                window.accounts.active_form.get_child()
+                if window.accounts.active_form
+                else window
+            )
             paintable = Gtk.WidgetPaintable.new(target)
             snapshot = Gtk.Snapshot.new()
             paintable.snapshot(snapshot, target.get_width(), target.get_height())
@@ -83,9 +129,14 @@ def main():
                 window.queue_draw()
                 return False
             filled = Gtk.Snapshot.new()
-            found, background = window.get_style_context().lookup_color("window_bg_color")
+            found, background = window.get_style_context().lookup_color(
+                "window_bg_color"
+            )
             assert found
-            filled.append_color(background, Graphene.Rect().init(0, 0, target.get_width(), target.get_height()))
+            filled.append_color(
+                background,
+                Graphene.Rect().init(0, 0, target.get_width(), target.get_height()),
+            )
             filled.append_node(node)
             texture = window.get_renderer().render_texture(filled.to_node(), None)
             path = args.capture / f"system-{args.theme}-{name}.png"
@@ -99,8 +150,11 @@ def main():
             name = next(steps, None)
             if name is None:
                 assert updates.operations == ["download", "resume", "disable"]
-                print("PASS: download, staged version, navigation, account dialog, recovery acknowledgement, "
-                      "timer control, authorization cancellation and truthful status states", flush=True)
+                print(
+                    "PASS: download, staged version, navigation, account dialog, recovery acknowledgement, "
+                    "timer control, authorization cancellation and truthful status states",
+                    flush=True,
+                )
                 window.close()
                 app.quit()
                 return GLib.SOURCE_REMOVE
@@ -145,7 +199,10 @@ def main():
                 updates.state["record"].update(activity="idle", reason=None)
                 updates.state.update(running=False, failed=False)
                 if name == "deferred":
-                    updates.state["record"].update(activity="deferred", reason="Waiting for an unmetered internet connection")
+                    updates.state["record"].update(
+                        activity="deferred",
+                        reason="Waiting for an unmetered internet connection",
+                    )
                 elif name == "failed":
                     updates.state["failed"] = True
                 elif name == "downloading":
@@ -169,6 +226,7 @@ def main():
                     return GLib.SOURCE_CONTINUE
                 GLib.timeout_add(250, checked_advance)
                 return GLib.SOURCE_REMOVE
+
             GLib.timeout_add(350, lambda: checked(after))
             return GLib.SOURCE_REMOVE
 
@@ -189,6 +247,7 @@ def main():
             errors.append(RuntimeError("System preview timed out"))
             app.quit()
             return GLib.SOURCE_REMOVE
+
         GLib.timeout_add_seconds(30, timed_out)
 
     def checked_activate(app):
@@ -197,6 +256,7 @@ def main():
         except Exception as error:
             errors.append(error)
             app.quit()
+
     app.connect("activate", checked_activate)
     app.run([])
     if errors:

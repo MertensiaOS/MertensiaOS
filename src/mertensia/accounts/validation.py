@@ -1,4 +1,5 @@
 """Validate untrusted account requests without desktop or D-Bus dependencies."""
+
 from __future__ import annotations
 
 import re
@@ -82,7 +83,11 @@ def validate_request(data: Any, initial_setup: bool) -> dict[str, Any]:
             raise RequestError("hostname is invalid")
         if LOCALE_RE.fullmatch(locale) is None:
             raise RequestError("locale is invalid")
-        if timezone.startswith("/") or ".." in timezone.split("/") or not _timezone_exists(timezone):
+        if (
+            timezone.startswith("/")
+            or ".." in timezone.split("/")
+            or not _timezone_exists(timezone)
+        ):
             raise RequestError("timezone is invalid")
         if KEYMAP_RE.fullmatch(keymap) is None:
             raise RequestError("keymap is invalid")

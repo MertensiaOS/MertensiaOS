@@ -86,6 +86,16 @@ JSON. For image, installer, authentication or update behavior, use the relevant
 installation and recovery tests. [UI previews](branding/README.md) help review
 visual changes without modifying real accounts or disks.
 
+Format tracked Python files with Ruff (using `uv`):
+
+```sh
+git ls-files -z '*.py' | xargs -0 uvx ruff@0.11.13 format
+```
+
+Add `--check` to check formatting without changing files. CI uses the same
+version. The locked RPM recipe script is excluded because its content is hashed
+into the retained build inputs.
+
 Format tracked Markdown files before submitting changes:
 
 ```sh

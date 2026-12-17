@@ -1,4 +1,5 @@
 """Own-password changes through the image-owned homed/oo7 PAM service."""
+
 from __future__ import annotations
 
 import ctypes
@@ -27,9 +28,13 @@ class Response(ctypes.Structure):
     _fields_ = [("text", ctypes.c_void_p), ("code", ctypes.c_int)]
 
 
-Callback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int,
-                           ctypes.POINTER(ctypes.POINTER(Message)),
-                           ctypes.POINTER(ctypes.POINTER(Response)), ctypes.c_void_p)
+Callback = ctypes.CFUNCTYPE(
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.POINTER(ctypes.POINTER(Message)),
+    ctypes.POINTER(ctypes.POINTER(Response)),
+    ctypes.c_void_p,
+)
 
 
 class Conversation(ctypes.Structure):
@@ -52,8 +57,11 @@ def _libc():
 def _conversation(current: str, password: str, libc):
     # The dedicated token module supplies these literal prompts. Do not guess
     # based on translated messages or send passwords to unexpected challenges.
-    answers = {b"Current password: ": current.encode(), b"New password: ": password.encode(),
-               b"Confirm new password: ": password.encode()}
+    answers = {
+        b"Current password: ": current.encode(),
+        b"New password: ": password.encode(),
+        b"Confirm new password: ": password.encode(),
+    }
     used = set()
 
     @Callback
@@ -72,7 +80,11 @@ def _conversation(current: str, password: str, libc):
                 message = messages[index].contents
                 if message.style in {3, 4}:  # PAM_ERROR_MSG / PAM_TEXT_INFO
                     continue
-                if message.style != 1 or message.text not in answers or message.text in used:
+                if (
+                    message.style != 1
+                    or message.text not in answers
+                    or message.text in used
+                ):
                     return PAM_CONV_ERR
                 answer = answers[message.text]
                 pointer = libc.strdup(answer)
@@ -98,8 +110,12 @@ def _conversation(current: str, password: str, libc):
 
 def _libpam():
     pam = ctypes.CDLL("libpam.so.0")
-    pam.pam_start.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(Conversation),
-                              ctypes.POINTER(ctypes.c_void_p)]
+    pam.pam_start.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.POINTER(Conversation),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
     pam.pam_chauthtok.argtypes = [ctypes.c_void_p, ctypes.c_int]
     pam.pam_end.argtypes = [ctypes.c_void_p, ctypes.c_int]
     return pam
@@ -110,7 +126,9 @@ def change_password(username: str, current: str, password: str) -> None:
     callback = _conversation(current, password, _libc())
     conversation = Conversation(callback, None)
     handle = ctypes.c_void_p()
-    result = pam.pam_start(SERVICE, username.encode(), ctypes.byref(conversation), ctypes.byref(handle))
+    result = pam.pam_start(
+        SERVICE, username.encode(), ctypes.byref(conversation), ctypes.byref(handle)
+    )
     if result != PAM_SUCCESS:
         raise PamError(result)
     try:

@@ -35,7 +35,9 @@ def main(arguments):
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"Builder did not produce a nonempty ISO: {image}")
     saved = {"inputs": key, "sha256": checksum(image)}
-    with tempfile.NamedTemporaryFile(mode="w", dir=state.parent, delete=False) as stream:
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir=state.parent, delete=False
+    ) as stream:
         temporary = Path(stream.name)
         json.dump(saved, stream)
         stream.write("\n")

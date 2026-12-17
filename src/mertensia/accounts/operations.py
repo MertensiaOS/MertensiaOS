@@ -1,4 +1,5 @@
 """Systemd-homed, regional settings, and setup-account retirement operations."""
+
 from __future__ import annotations
 
 import grp
@@ -83,7 +84,9 @@ class SystemOperations:
         }
         # A D-Bus timeout does not cancel an in-flight LUKS creation.
         try:
-            self.manager.CreateHome(json.dumps(record, separators=(",", ":")), timeout=300)
+            self.manager.CreateHome(
+                json.dumps(record, separators=(",", ":")), timeout=300
+            )
         except dbus.DBusException as error:
             if error.get_dbus_name() == "org.freedesktop.DBus.Error.NoReply":
                 raise RequestError(
@@ -103,24 +106,33 @@ class SystemOperations:
             raise RequestError("the requested username is already in use")
 
     def home_names(self) -> list[str]:
-        return [str(home[0]) for home in self.manager.ListHomes() if int(home[1]) >= 1000]
+        return [
+            str(home[0]) for home in self.manager.ListHomes() if int(home[1]) >= 1000
+        ]
 
     def home_in_use(self, username: str) -> bool:
         home = self.manager.GetHomeByName(username)
         if str(home[1]) not in {"inactive", "absent", "unfixated"}:
             return True
         bus = dbus.SystemBus()
-        login = dbus.Interface(bus.get_object("org.freedesktop.login1", "/org/freedesktop/login1"),
-                               "org.freedesktop.login1.Manager")
+        login = dbus.Interface(
+            bus.get_object("org.freedesktop.login1", "/org/freedesktop/login1"),
+            "org.freedesktop.login1.Manager",
+        )
         return any(str(session[2]) == username for session in login.ListSessions())
 
     def update_properties(self, username: str, options: list[str]) -> None:
         # homectl preserves per-machine fields and existing avatar blobs. The
         # offline update also works when another user's home is locked; homed
         # reconciles the signed record on their next login.
-        subprocess.run(["/usr/bin/homectl", "update", "--offline", *options, username],
-                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                       stderr=subprocess.PIPE, check=True, timeout=120)
+        subprocess.run(
+            ["/usr/bin/homectl", "update", "--offline", *options, username],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
+            timeout=120,
+        )
 
     def authenticate_home(self, username: str, password: str) -> None:
         """Verify recovery credentials against an existing homed account."""
@@ -130,7 +142,9 @@ class SystemOperations:
             self.manager.AuthenticateHome(username, secret, timeout=120)
         except dbus.DBusException as error:
             if error.get_dbus_name() == "org.freedesktop.DBus.Error.NoReply":
-                raise RequestError("Checking the encrypted home timed out. Please try again.") from error
+                raise RequestError(
+                    "Checking the encrypted home timed out. Please try again."
+                ) from error
             raise RequestError(
                 "the password does not unlock the recovered initial administrator"
             ) from error
@@ -142,9 +156,7 @@ class SystemOperations:
         subprocess.run(
             ["/usr/bin/localectl", "set-locale", f"LANG={data['locale']}"], check=True
         )
-        subprocess.run(
-            ["/usr/bin/localectl", "set-keymap", data["keymap"]], check=True
-        )
+        subprocess.run(["/usr/bin/localectl", "set-keymap", data["keymap"]], check=True)
         subprocess.run(
             ["/usr/bin/timedatectl", "set-timezone", data["timezone"]], check=True
         )

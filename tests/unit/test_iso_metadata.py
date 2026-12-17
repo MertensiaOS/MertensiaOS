@@ -18,7 +18,9 @@ stage = runpy.run_path(str(STAGE))
 normalize_store = stage["normalize_store"]
 normalize_fat = stage["normalize_fat"]
 normalize_tree_times = stage["normalize_tree_times"]
-prepare_manifest = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))["prepare_manifest"]
+prepare_manifest = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))[
+    "prepare_manifest"
+]
 
 
 def fat_fixture(timestamp: int) -> bytes:
@@ -27,9 +29,11 @@ def fat_fixture(timestamp: int) -> bytes:
     image[510:512] = b"\x55\xaa"
 
     def entry(offset, name, attributes, cluster):
-        image[offset:offset + 11] = name
+        image[offset : offset + 11] = name
         image[offset + 11] = attributes
-        struct.pack_into("<BHHH", image, offset + 13, 1, timestamp, timestamp, timestamp)
+        struct.pack_into(
+            "<BHHH", image, offset + 13, 1, timestamp, timestamp, timestamp
+        )
         struct.pack_into("<HHH", image, offset + 22, timestamp, timestamp, cluster)
 
     entry(1024, b"EFI        ", 0x10, 2)
@@ -41,14 +45,22 @@ def fat_fixture(timestamp: int) -> bytes:
 
 class IsoMetadataTests(unittest.TestCase):
     def test_sealed_uki_checks_both_verity_arguments(self):
-        check = runpy.run_path(str(STAGE.with_name("build-uki-prototype.py")))["require_strict_verity"]
+        check = runpy.run_path(str(STAGE.with_name("build-uki-prototype.py")))[
+            "require_strict_verity"
+        ]
         digest = b"a" * 128
         strict = b"composefs.digest=v1-sha512-12:" + digest
         fallback = b"composefs=" + digest
         check(b"root=gpt-auto " + strict + b" " + fallback + b"\0")
-        for arguments in (fallback, strict + b" composefs=?" + digest, strict + b" " + strict,
-                          strict.replace(b":", b":?", 1), strict + b" composefs",
-                          b"-- " + strict, strict + b' "composefs=?"' + digest):
+        for arguments in (
+            fallback,
+            strict + b" composefs=?" + digest,
+            strict + b" " + strict,
+            strict.replace(b":", b":?", 1),
+            strict + b" composefs",
+            b"-- " + strict,
+            strict + b' "composefs=?"' + digest,
+        ):
             with self.subTest(arguments=arguments):
                 with self.assertRaisesRegex(ValueError, "must require fs-verity"):
                     check(arguments)
@@ -59,8 +71,12 @@ class IsoMetadataTests(unittest.TestCase):
             work = Path(directory)
             cmdline = work / "cmdline"
             cmdline.write_text(" \n", encoding="utf-8")
-            args = argparse.Namespace(output=work / "uki", sealed_root=None, cmdline=cmdline)
-            with self.assertRaisesRegex(ValueError, "requires a nonempty kernel command line"):
+            args = argparse.Namespace(
+                output=work / "uki", sealed_root=None, cmdline=cmdline
+            )
+            with self.assertRaisesRegex(
+                ValueError, "requires a nonempty kernel command line"
+            ):
                 build(args)
             self.assertFalse(args.output.exists())
 
@@ -69,18 +85,36 @@ class IsoMetadataTests(unittest.TestCase):
             work = Path(directory)
             rootfs = work / "rootfs"
             rootfs.mkdir()
-            for key, output in ((rootfs / "private.key", work / "output"),
-                                (work / "private.key", rootfs / "output")):
+            for key, output in (
+                (rootfs / "private.key", work / "output"),
+                (work / "private.key", rootfs / "output"),
+            ):
                 with self.subTest(key=key, output=output):
-                    result = subprocess.run([
-                        sys.executable, str(STAGE.with_name("build-uki-prototype.py")),
-                        "--sealed-root", str(rootfs), "--kernel-directory", str(work / "kernel"),
-                        "--secure-boot-certificate", str(work / "certificate.pem"),
-                        "--secure-boot-key", str(key), "--pcr-key", str(work / "policy.key"),
-                        "--output", str(output),
-                    ], capture_output=True, text=True, check=False)
+                    result = subprocess.run(
+                        [
+                            sys.executable,
+                            str(STAGE.with_name("build-uki-prototype.py")),
+                            "--sealed-root",
+                            str(rootfs),
+                            "--kernel-directory",
+                            str(work / "kernel"),
+                            "--secure-boot-certificate",
+                            str(work / "certificate.pem"),
+                            "--secure-boot-key",
+                            str(key),
+                            "--pcr-key",
+                            str(work / "policy.key"),
+                            "--output",
+                            str(output),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
                     self.assertEqual(result.returncode, 1)
-                    self.assertIn("keep signing keys and output outside the rootfs", result.stderr)
+                    self.assertIn(
+                        "keep signing keys and output outside the rootfs", result.stderr
+                    )
                     self.assertFalse(output.exists())
 
     def test_uki_rejects_a_hard_link_to_a_private_key_as_an_initramfs(self):
@@ -94,11 +128,22 @@ class IsoMetadataTests(unittest.TestCase):
             initramfs = work / "initramfs.img"
             os.link(private, initramfs)
             args = argparse.Namespace(
-                output=work / "uki", sealed_root=None, cmdline=cmdline,
-                secure_boot_key=private, pcr_key=private, initramfs=initramfs,
-                kernel=None, os_release=None, stub=None, bootloader=None, shim=None, mok_manager=None,
+                output=work / "uki",
+                sealed_root=None,
+                cmdline=cmdline,
+                secure_boot_key=private,
+                pcr_key=private,
+                initramfs=initramfs,
+                kernel=None,
+                os_release=None,
+                stub=None,
+                bootloader=None,
+                shim=None,
+                mok_manager=None,
             )
-            with self.assertRaisesRegex(ValueError, "private signing key cannot also be an embedded boot input"):
+            with self.assertRaisesRegex(
+                ValueError, "private signing key cannot also be an embedded boot input"
+            ):
                 build(args)
             self.assertFalse(args.output.exists())
 
@@ -106,20 +151,42 @@ class IsoMetadataTests(unittest.TestCase):
         build_stages = [{"type": "org.osbuild.selinux", "options": {}}]
         live_stages = [
             {"type": "org.osbuild.container-deploy"},
-            {"type": "org.osbuild.skopeo", "options": {"destination": {"type": "containers-storage"}}},
+            {
+                "type": "org.osbuild.skopeo",
+                "options": {"destination": {"type": "containers-storage"}},
+            },
         ]
-        copy = {"type": "org.osbuild.copy", "options": {"paths": [{
-            "from": "input://tree/lib/modules/7.3.8-300.fc45.x86_64/initramfs.img",
-            "to": "tree:///images/pxeboot/initrd.img",
-        }]}}
-        squash = {"type": "org.osbuild.squashfs", "options": {"exclude_paths": ["boot/efi/.*"]}}
-        manifest = {"version": "2", "pipelines": [
-            {"name": "build", "stages": build_stages},
-            {"name": "os-tree", "stages": live_stages},
-            {"name": "bootiso-tree", "stages": [
-                copy, squash, {"type": "org.osbuild.mkfs.fat"}, {"type": "org.osbuild.discinfo"},
-            ]},
-        ]}
+        copy = {
+            "type": "org.osbuild.copy",
+            "options": {
+                "paths": [
+                    {
+                        "from": "input://tree/lib/modules/7.3.8-300.fc45.x86_64/initramfs.img",
+                        "to": "tree:///images/pxeboot/initrd.img",
+                    }
+                ]
+            },
+        }
+        squash = {
+            "type": "org.osbuild.squashfs",
+            "options": {"exclude_paths": ["boot/efi/.*"]},
+        }
+        manifest = {
+            "version": "2",
+            "pipelines": [
+                {"name": "build", "stages": build_stages},
+                {"name": "os-tree", "stages": live_stages},
+                {
+                    "name": "bootiso-tree",
+                    "stages": [
+                        copy,
+                        squash,
+                        {"type": "org.osbuild.mkfs.fat"},
+                        {"type": "org.osbuild.discinfo"},
+                    ],
+                },
+            ],
+        }
 
         prepare_manifest(manifest, 946684800, "recipe")
 
@@ -132,20 +199,31 @@ class IsoMetadataTests(unittest.TestCase):
         self.assertTrue(re.search(pattern[4], "initramfs.img"))
         self.assertFalse(re.search(pattern[4], "initramfs.img.bak"))
         self.assertEqual(len(build_stages), 1)
-        self.assertEqual(live_stages[1]["options"]["destination"], {"type": "containers-storage"})
-        self.assertEqual(live_stages[2], {
-            "type": "org.mertensia.iso-metadata", "options": {"recipe": "recipe", "store": True},
-        })
-        self.assertEqual(live_stages[3], {
-            "type": "org.osbuild.selinux",
-            "options": {
-                "file_contexts": "etc/selinux/targeted/contexts/files/file_contexts",
-                "exclude_paths": ["/sysroot"],
+        self.assertEqual(
+            live_stages[1]["options"]["destination"], {"type": "containers-storage"}
+        )
+        self.assertEqual(
+            live_stages[2],
+            {
+                "type": "org.mertensia.iso-metadata",
+                "options": {"recipe": "recipe", "store": True},
             },
-        })
+        )
+        self.assertEqual(
+            live_stages[3],
+            {
+                "type": "org.osbuild.selinux",
+                "options": {
+                    "file_contexts": "etc/selinux/targeted/contexts/files/file_contexts",
+                    "exclude_paths": ["/sysroot"],
+                },
+            },
+        )
 
     def test_missing_boot_copy_does_not_strip_the_initramfs(self):
-        exclude = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))["exclude_live_initramfs"]
+        exclude = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))[
+            "exclude_live_initramfs"
+        ]
         squash = {"type": "org.osbuild.squashfs", "options": {"exclude_paths": []}}
         with self.assertRaisesRegex(SystemExit, "initramfs copy"):
             exclude([squash])
@@ -164,7 +242,9 @@ class IsoMetadataTests(unittest.TestCase):
                 (layer / "link").write_text(name)
                 (overlay / "l" / name).symlink_to(f"../{layer_id}/diff")
                 if i:
-                    (layer / "lower").write_text(":".join("l/" + n for n in reversed(names[:i])))
+                    (layer / "lower").write_text(
+                        ":".join("l/" + n for n in reversed(names[:i]))
+                    )
                 layers.append({"id": layer_id, "created": name, "diff-size": 42})
             for kind in ("layers", "images"):
                 directory = store / f"overlay-{kind}"
@@ -173,8 +253,13 @@ class IsoMetadataTests(unittest.TestCase):
             (store / "overlay-layers/layers.json").write_text(json.dumps(layers))
 
         def snapshot(store):
-            return {p.relative_to(store): os.readlink(p) if p.is_symlink() else p.read_bytes()
-                    for p in store.rglob("*") if p.is_symlink() or p.is_file()}
+            return {
+                p.relative_to(store): os.readlink(p)
+                if p.is_symlink()
+                else p.read_bytes()
+                for p in store.rglob("*")
+                if p.is_symlink() or p.is_file()
+            }
 
         with tempfile.TemporaryDirectory() as directory:
             first, second = Path(directory) / "a", Path(directory) / "b"
@@ -183,11 +268,19 @@ class IsoMetadataTests(unittest.TestCase):
                 normalize_store(store, 946684800)
                 overlay = store / "overlay"
                 lower = (overlay / ("2" * 64) / "lower").read_text().split(":")
-                self.assertEqual([(overlay / name).resolve() for name in lower],
-                                 [overlay / (c * 64) / "diff" for c in "10"])
+                self.assertEqual(
+                    [(overlay / name).resolve() for name in lower],
+                    [overlay / (c * 64) / "diff" for c in "10"],
+                )
                 self.assertEqual((overlay / lower[0] / "link").read_text(), "payload")
-                self.assertEqual(json.loads((store / "overlay-layers/layers.json").read_text())[0],
-                                 {"id": "0" * 64, "created": "2000-01-01T00:00:00Z", "diff-size": 42})
+                self.assertEqual(
+                    json.loads((store / "overlay-layers/layers.json").read_text())[0],
+                    {
+                        "id": "0" * 64,
+                        "created": "2000-01-01T00:00:00Z",
+                        "diff-size": 42,
+                    },
+                )
             self.assertEqual(snapshot(first), snapshot(second))
             normalize_store(first, 946684800)
             self.assertEqual(snapshot(first), snapshot(second))

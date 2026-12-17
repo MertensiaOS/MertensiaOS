@@ -1,4 +1,5 @@
 """Native desktop account manager; all system calls run outside GTK's thread."""
+
 from __future__ import annotations
 
 import argparse
@@ -13,7 +14,13 @@ gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk
 
-from .client import AccountsClient, administrator_request, available_languages, current_identity, error_message
+from .client import (
+    AccountsClient,
+    administrator_request,
+    available_languages,
+    current_identity,
+    error_message,
+)
 from .validation import RequestError, validate_password
 
 
@@ -21,6 +28,7 @@ def language_name(code):
     if not code:
         return "System default"
     from mertensia.firstboot.regions import regional_choices
+
     try:
         return regional_choices("locale", [code])[0].title
     except (ValueError, IndexError):
@@ -33,17 +41,24 @@ class AccountForm(Adw.Dialog):
         self.fields = {}
         self.password_fields = []
         toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        header = Adw.HeaderBar(
+            show_start_title_buttons=False, show_end_title_buttons=False
+        )
         self.cancel = Gtk.Button(label="Cancel")
         self.cancel.connect("clicked", lambda *_: self.close())
-        self.submit = Gtk.Button(label=button, css_classes=["destructive-action" if destructive else "suggested-action"])
+        self.submit = Gtk.Button(
+            label=button,
+            css_classes=["destructive-action" if destructive else "suggested-action"],
+        )
         header.pack_start(self.cancel)
         header.pack_end(self.submit)
         toolbar.add_top_bar(header)
         self.page = Adw.PreferencesPage()
         self.group = Adw.PreferencesGroup()
         self.page.add(self.group)
-        self.message = Gtk.Label(wrap=True, xalign=0, visible=False, css_classes=["error"])
+        self.message = Gtk.Label(
+            wrap=True, xalign=0, visible=False, css_classes=["error"]
+        )
         messages = Adw.PreferencesGroup()
         messages.add(self.message)
         self.page.add(messages)
@@ -52,7 +67,9 @@ class AccountForm(Adw.Dialog):
         self.connect("closed", self._clear_passwords)
 
     def entry(self, key, title, *, password=False, text=""):
-        row = Adw.PasswordEntryRow(title=title) if password else Adw.EntryRow(title=title)
+        row = (
+            Adw.PasswordEntryRow(title=title) if password else Adw.EntryRow(title=title)
+        )
         row.set_text(text)
         self.fields[key] = row
         if password:
@@ -78,8 +95,14 @@ class AccountForm(Adw.Dialog):
 
 
 class AccountsView(Adw.Bin):
-    def __init__(self, *, client_factory=AccountsClient, admin_request=administrator_request,
-                 identity_factory=current_identity, languages_factory=available_languages):
+    def __init__(
+        self,
+        *,
+        client_factory=AccountsClient,
+        admin_request=administrator_request,
+        identity_factory=current_identity,
+        languages_factory=available_languages,
+    ):
         super().__init__()
         self.client_factory = client_factory
         self.admin_request = admin_request
@@ -105,9 +128,13 @@ class AccountsView(Adw.Bin):
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar()
         self.header = header
-        self.refresh_button = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Refresh accounts")
+        self.refresh_button = Gtk.Button(
+            icon_name="view-refresh-symbolic", tooltip_text="Refresh accounts"
+        )
         self.refresh_button.connect("clicked", self.refresh)
-        self.add_button = Gtk.Button(label="Add User", sensitive=False, css_classes=["suggested-action"])
+        self.add_button = Gtk.Button(
+            label="Add User", sensitive=False, css_classes=["suggested-action"]
+        )
         self.add_button.connect("clicked", self.show_create)
         header.pack_start(self.refresh_button)
         header.pack_end(self.add_button)
@@ -117,14 +144,18 @@ class AccountsView(Adw.Bin):
         box.append(self.progress)
         self.overview = Adw.PreferencesPage(title="Accounts")
         self.status = Adw.PreferencesGroup()
-        self.account_list = Adw.PreferencesGroup(title="Users on this computer",
-            description="Each person has a separate encrypted home.")
+        self.account_list = Adw.PreferencesGroup(
+            title="Users on this computer",
+            description="Each person has a separate encrypted home.",
+        )
         self.overview.add(self.status)
         self.overview.add(self.account_list)
         box.append(self.overview)
         self.overview.set_vexpand(True)
         toolbar.set_content(box)
-        self.home_page = Adw.NavigationPage(child=toolbar, title="Accounts", tag="accounts")
+        self.home_page = Adw.NavigationPage(
+            child=toolbar, title="Accounts", tag="accounts"
+        )
         self.navigation.add(self.home_page)
         self.refresh()
 
@@ -167,7 +198,9 @@ class AccountsView(Adw.Bin):
                 else:
                     self.toast(error_message(error))
                     if not self.loaded:
-                        self.account_list.set_description("Accounts could not be loaded. Use Refresh to try again.")
+                        self.account_list.set_description(
+                            "Accounts could not be loaded. Use Refresh to try again."
+                        )
             else:
                 done(value)
             return GLib.SOURCE_REMOVE
@@ -188,7 +221,12 @@ class AccountsView(Adw.Bin):
 
     def refresh(self, *_args):
         def load():
-            return self.client_factory().accounts(), self.languages_factory(), self.identity_factory()
+            return (
+                self.client_factory().accounts(),
+                self.languages_factory(),
+                self.identity_factory(),
+            )
+
         self._run(load, self._loaded, mutation=False)
 
     def _loaded(self, data):
@@ -199,18 +237,34 @@ class AccountsView(Adw.Bin):
         self.overview.remove(self.status)
         self.status = Adw.PreferencesGroup()
         if not self.identity.administrator:
-            self.status.set_description("You can change your own profile and password. An administrator manages other accounts.")
+            self.status.set_description(
+                "You can change your own profile and password. An administrator manages other accounts."
+            )
         if not any(account.uid == self.identity.uid for account in self.accounts):
-            self.status.set_description("Your current account is not managed by systemd-homed. Encrypted accounts are listed below.")
-        self.account_list = Adw.PreferencesGroup(title="Users on this computer",
-            description="Each person has a separate encrypted home." if self.accounts else "No encrypted user accounts were found.")
+            self.status.set_description(
+                "Your current account is not managed by systemd-homed. Encrypted accounts are listed below."
+            )
+        self.account_list = Adw.PreferencesGroup(
+            title="Users on this computer",
+            description="Each person has a separate encrypted home."
+            if self.accounts
+            else "No encrypted user accounts were found.",
+        )
         self.overview.add(self.status)
         self.overview.add(self.account_list)
         for account in self.accounts:
-            row = Adw.ActionRow(title=account.name, subtitle=self._subtitle(account), activatable=True, use_markup=False)
+            row = Adw.ActionRow(
+                title=account.name,
+                subtitle=self._subtitle(account),
+                activatable=True,
+                use_markup=False,
+            )
             row.add_prefix(self._avatar(account, 48))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-            row.connect("activated", lambda _row, username=account.username: self.show_profile(username))
+            row.connect(
+                "activated",
+                lambda _row, username=account.username: self.show_profile(username),
+            )
             self.account_list.add(row)
         if self.selected:
             username = self.selected
@@ -224,7 +278,10 @@ class AccountsView(Adw.Bin):
             self.show_create()
 
     def _subtitle(self, account):
-        parts = [account.username, "Administrator" if account.administrator else "Standard user"]
+        parts = [
+            account.username,
+            "Administrator" if account.administrator else "Standard user",
+        ]
         if account.uid == self.identity.uid:
             parts.append("You")
         if account.locked:
@@ -243,11 +300,26 @@ class AccountsView(Adw.Bin):
                 pass
         return avatar
 
-    def _row(self, group, title, subtitle="", button=None, callback=None, *, enabled=True, destructive=False):
-        row = Adw.ActionRow(title=title, subtitle=subtitle, use_markup=False, subtitle_lines=0)
+    def _row(
+        self,
+        group,
+        title,
+        subtitle="",
+        button=None,
+        callback=None,
+        *,
+        enabled=True,
+        destructive=False,
+    ):
+        row = Adw.ActionRow(
+            title=title, subtitle=subtitle, use_markup=False, subtitle_lines=0
+        )
         if button:
-            action = Gtk.Button(label=button, valign=Gtk.Align.CENTER,
-                                css_classes=["destructive-action"] if destructive else [])
+            action = Gtk.Button(
+                label=button,
+                valign=Gtk.Align.CENTER,
+                css_classes=["destructive-action"] if destructive else [],
+            )
             action.set_sensitive(enabled)
             action.connect("clicked", callback)
             row.add_suffix(action)
@@ -255,7 +327,9 @@ class AccountsView(Adw.Bin):
         return row
 
     def show_profile(self, username):
-        account = next(account for account in self.accounts if account.username == username)
+        account = next(
+            account for account in self.accounts if account.username == username
+        )
         self.selected = username
         own = account.uid == self.identity.uid
         editable = own or self.identity.administrator
@@ -263,38 +337,88 @@ class AccountsView(Adw.Bin):
         toolbar.add_top_bar(Adw.HeaderBar())
         page = Adw.PreferencesPage()
         appearance = Adw.PreferencesGroup()
-        portrait = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                           margin_top=12, margin_bottom=12, halign=Gtk.Align.CENTER)
+        portrait = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            margin_top=12,
+            margin_bottom=12,
+            halign=Gtk.Align.CENTER,
+        )
         portrait.append(self._avatar(account, 96))
         photo = Gtk.Button(label="Change Picture", sensitive=editable)
         photo.connect("clicked", lambda *_: self.choose_avatar(account))
         portrait.append(photo)
         appearance.add(portrait)
         page.add(appearance)
-        profile = Adw.PreferencesGroup(title="Profile", description=self._subtitle(account))
-        name = Adw.EntryRow(title="Full name", text=account.name, show_apply_button=True, sensitive=editable)
-        name.connect("apply", lambda entry: self._profile_change(account, "name", entry.get_text()))
+        profile = Adw.PreferencesGroup(
+            title="Profile", description=self._subtitle(account)
+        )
+        name = Adw.EntryRow(
+            title="Full name",
+            text=account.name,
+            show_apply_button=True,
+            sensitive=editable,
+        )
+        name.connect(
+            "apply",
+            lambda entry: self._profile_change(account, "name", entry.get_text()),
+        )
         profile.add(name)
         self._row(profile, "Username", account.username)
-        self._row(profile, "Language", language_name(account.language), "Change…",
-                  lambda *_: self.choose_language(account), enabled=editable)
-        self._row(profile, "Password", "Protects your sign-in and encrypted personal files." if own else
-                  "The account holder must sign in to change their password.",
-                  "Change…", lambda *_: self.show_password(account), enabled=own)
+        self._row(
+            profile,
+            "Language",
+            language_name(account.language),
+            "Change…",
+            lambda *_: self.choose_language(account),
+            enabled=editable,
+        )
+        self._row(
+            profile,
+            "Password",
+            "Protects your sign-in and encrypted personal files."
+            if own
+            else "The account holder must sign in to change their password.",
+            "Change…",
+            lambda *_: self.show_password(account),
+            enabled=own,
+        )
         page.add(profile)
         administration = Adw.PreferencesGroup(title="Account permissions")
-        self._row(administration, "Account type", "Administrator" if account.administrator else "Standard user",
-                  "Change…", lambda *_: self.change_role(account), enabled=self.identity.administrator)
-        self._row(administration, "Sign-in", "Disabled" if account.locked else "Enabled",
-                  "Enable" if account.locked else "Disable…", lambda *_: self.change_locked(account),
-                  enabled=self.identity.administrator and not own)
-        self._row(administration, "Automatic login", "A password is required to unlock an encrypted home.")
+        self._row(
+            administration,
+            "Account type",
+            "Administrator" if account.administrator else "Standard user",
+            "Change…",
+            lambda *_: self.change_role(account),
+            enabled=self.identity.administrator,
+        )
+        self._row(
+            administration,
+            "Sign-in",
+            "Disabled" if account.locked else "Enabled",
+            "Enable" if account.locked else "Disable…",
+            lambda *_: self.change_locked(account),
+            enabled=self.identity.administrator and not own,
+        )
+        self._row(
+            administration,
+            "Automatic login",
+            "A password is required to unlock an encrypted home.",
+        )
         page.add(administration)
-        removal = Adw.PreferencesGroup(title="Remove account", description=
-            "The user must sign out first. Removing an account permanently deletes its encrypted home and personal files.")
-        self._row(removal, "Delete this account and its files", button="Remove User…",
-                  callback=lambda *_: self.show_remove(account),
-                  enabled=self.identity.administrator and not own and not account.signed_in, destructive=True)
+        removal = Adw.PreferencesGroup(
+            title="Remove account",
+            description="The user must sign out first. Removing an account permanently deletes its encrypted home and personal files.",
+        )
+        self._row(
+            removal,
+            "Delete this account and its files",
+            button="Remove User…",
+            callback=lambda *_: self.show_remove(account),
+            enabled=self.identity.administrator and not own and not account.signed_in,
+            destructive=True,
+        )
         page.add(removal)
         toolbar.set_content(page)
         navigation_page = Adw.NavigationPage(child=toolbar, title=account.name)
@@ -307,8 +431,10 @@ class AccountsView(Adw.Bin):
         self.refresh()
 
     def _profile_change(self, account, field, value):
-        self._run(lambda: self.client_factory().set_profile(account.username, field, value),
-                  lambda _: self._changed("Profile updated."))
+        self._run(
+            lambda: self.client_factory().set_profile(account.username, field, value),
+            lambda _: self._changed("Profile updated."),
+        )
 
     def _present(self, form):
         self.active_form = form
@@ -320,12 +446,16 @@ class AccountsView(Adw.Bin):
         if account.uid != self.identity.uid:
             return
         form = AccountForm("Change Password", "Change")
-        form.group.set_description("Enter your current password and choose a new one with at least 8 characters.")
+        form.group.set_description(
+            "Enter your current password and choose a new one with at least 8 characters."
+        )
         form.entry("current", "Current password", password=True)
         form.entry("password", "New password", password=True)
         form.entry("confirm", "Confirm new password", password=True)
-        keyring = Adw.PreferencesGroup(description="Your login keyring will be updated when available. "
-                                      "If a saved-password keyring stays locked, unlock it with your previous password.")
+        keyring = Adw.PreferencesGroup(
+            description="Your login keyring will be updated when available. "
+            "If a saved-password keyring stays locked, unlock it with your previous password."
+        )
         form.page.add(keyring)
 
         def submit(*_args):
@@ -339,20 +469,28 @@ class AccountsView(Adw.Bin):
             except RequestError as error:
                 form.error(str(error))
                 return
+
             def work():
                 try:
-                    return self.client_factory().change_password(account.username, values["current"], values["password"])
+                    return self.client_factory().change_password(
+                        account.username, values["current"], values["password"]
+                    )
                 finally:
                     values.clear()
+
             def done(warning):
                 for entry in form.fields.values():
                     entry.set_text("")
-                self._changed("Password changed. Use your new password to sign in.", form)
+                self._changed(
+                    "Password changed. Use your new password to sign in.", form
+                )
                 if warning:
                     dialog = Adw.AlertDialog(heading="Password changed", body=warning)
                     dialog.add_response("close", "Close")
                     dialog.present(self)
+
             self._run(work, done, form=form)
+
         form.submit.connect("clicked", submit)
         self._present(form)
 
@@ -363,16 +501,21 @@ class AccountsView(Adw.Bin):
         if not self.identity.administrator or self.busy:
             return
         form = AccountForm("Add User", "Create Account")
-        form.group.set_description("Their password protects their encrypted home. Keep it somewhere safe; administrators cannot recover it.")
+        form.group.set_description(
+            "Their password protects their encrypted home. Keep it somewhere safe; administrators cannot recover it."
+        )
         form.entry("real_name", "Full name")
         form.entry("username", "Username")
         form.entry("password", "Password", password=True)
         form.entry("confirm", "Confirm password", password=True)
-        administrator = Adw.SwitchRow(title="Administrator", subtitle="Allow managing users and system settings.")
+        administrator = Adw.SwitchRow(
+            title="Administrator", subtitle="Allow managing users and system settings."
+        )
         form.group.add(administrator)
 
         def submit(*_args):
             from mertensia.firstboot.ui import account_error
+
             values = {key: entry.get_text() for key, entry in form.fields.items()}
             error = account_error(values)
             if error:
@@ -381,12 +524,19 @@ class AccountsView(Adw.Bin):
                 return
             values.pop("confirm")
             values.update(admin=administrator.get_active(), firstboot=False)
+
             def work():
                 try:
                     return self.admin_request(values)
                 finally:
                     values.clear()
-            self._run(work, lambda _: self._changed("Account created. They can now sign in.", form), form=form)
+
+            self._run(
+                work,
+                lambda _: self._changed("Account created. They can now sign in.", form),
+                form=form,
+            )
+
         form.submit.connect("clicked", submit)
         self._present(form)
 
@@ -396,13 +546,24 @@ class AccountsView(Adw.Bin):
         if account.language and account.language not in codes:
             codes.append(account.language)
         model = Gtk.StringList.new([language_name(code) for code in codes])
-        language = Adw.ComboRow(title="Language", model=model, selected=codes.index(account.language))
+        language = Adw.ComboRow(
+            title="Language", model=model, selected=codes.index(account.language)
+        )
         form.group.add(language)
-        form.group.set_description("The change takes effect the next time this user signs in.")
+        form.group.set_description(
+            "The change takes effect the next time this user signs in."
+        )
+
         def submit(*_args):
             value = codes[language.get_selected()]
-            self._run(lambda: self.client_factory().set_profile(account.username, "language", value),
-                      lambda _: self._changed("Language updated.", form), form=form)
+            self._run(
+                lambda: self.client_factory().set_profile(
+                    account.username, "language", value
+                ),
+                lambda _: self._changed("Language updated.", form),
+                form=form,
+            )
+
         form.submit.connect("clicked", submit)
         self._present(form)
 
@@ -413,6 +574,7 @@ class AccountsView(Adw.Bin):
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(images)
         dialog.set_filters(filters)
+
         def chosen(dialog, result):
             try:
                 file = dialog.open_finish(result)
@@ -422,16 +584,23 @@ class AccountsView(Adw.Bin):
             if not path:
                 self.toast("Choose a picture stored on this computer.")
                 return
+
             def work():
                 if Path(path).stat().st_size > 10 * 1024 * 1024:
                     raise RequestError("Choose a picture smaller than 10 MB.")
                 # Decode and resize as the caller, never in the root helper.
                 image = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 256, 256, True)
-                with tempfile.TemporaryDirectory(prefix="mertensia-avatar-") as directory:
+                with tempfile.TemporaryDirectory(
+                    prefix="mertensia-avatar-"
+                ) as directory:
                     avatar = str(Path(directory) / "avatar.png")
                     image.savev(avatar, "png", [], [])
-                    self.client_factory().set_profile(account.username, "avatar", avatar)
+                    self.client_factory().set_profile(
+                        account.username, "avatar", avatar
+                    )
+
             self._run(work, lambda _: self._changed("Profile picture updated."))
+
         dialog.open(self.get_root(), None, chosen)
 
     def _confirm_admin(self, account, heading, body, operation, enabled, label):
@@ -443,47 +612,96 @@ class AccountsView(Adw.Bin):
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
         dialog.set_response_appearance("apply", Adw.ResponseAppearance.SUGGESTED)
+
         def response(_dialog, response):
             if response == "apply":
-                self._run(lambda: self.admin_request({"operation": operation, "username": account.username,
-                                                       "enabled": enabled}),
-                          lambda _: self._changed("Account updated. Sign out and back in for changed permissions."))
+                self._run(
+                    lambda: self.admin_request(
+                        {
+                            "operation": operation,
+                            "username": account.username,
+                            "enabled": enabled,
+                        }
+                    ),
+                    lambda _: self._changed(
+                        "Account updated. Sign out and back in for changed permissions."
+                    ),
+                )
+
         dialog.connect("response", response)
         dialog.present(self)
 
     def change_role(self, account):
-        self._confirm_admin(account,
-            f"Make {account.name} a standard user?" if account.administrator else f"Make {account.name} an administrator?",
+        self._confirm_admin(
+            account,
+            f"Make {account.name} a standard user?"
+            if account.administrator
+            else f"Make {account.name} an administrator?",
             "Standard users manage their own account. Administrators can also add, change and remove other accounts.",
-            "set-admin", not account.administrator, "Make Standard" if account.administrator else "Make Administrator")
+            "set-admin",
+            not account.administrator,
+            "Make Standard" if account.administrator else "Make Administrator",
+        )
 
     def change_locked(self, account):
-        self._confirm_admin(account,
-            f"Enable {account.name}'s account?" if account.locked else f"Disable {account.name}'s account?",
+        self._confirm_admin(
+            account,
+            f"Enable {account.name}'s account?"
+            if account.locked
+            else f"Disable {account.name}'s account?",
             "Disabling prevents future sign-ins and keeps their files. It does not end an existing session.",
-            "set-locked", not account.locked, "Enable Account" if account.locked else "Disable Account")
+            "set-locked",
+            not account.locked,
+            "Enable Account" if account.locked else "Disable Account",
+        )
 
     def show_remove(self, account):
-        if not self.identity.administrator or account.uid == self.identity.uid or account.signed_in:
+        if (
+            not self.identity.administrator
+            or account.uid == self.identity.uid
+            or account.signed_in
+        ):
             return
         form = AccountForm("Remove User", "Delete User", destructive=True)
-        form.group.set_description(f"Permanently delete {account.name}'s encrypted home and all their personal files. "
-                                  f"This cannot be undone. Type {account.username} to confirm.")
+        form.group.set_description(
+            f"Permanently delete {account.name}'s encrypted home and all their personal files. "
+            f"This cannot be undone. Type {account.username} to confirm."
+        )
         entry = form.entry("confirmation", "Username")
         form.submit.set_sensitive(False)
-        entry.connect("changed", lambda row: form.submit.set_sensitive(row.get_text() == account.username))
+        entry.connect(
+            "changed",
+            lambda row: form.submit.set_sensitive(row.get_text() == account.username),
+        )
+
         def submit(*_args):
             confirmation = entry.get_text()
-            self._run(lambda: self.admin_request({"operation": "remove", "username": account.username,
-                                                  "confirm_username": confirmation}),
-                      lambda _: self._changed("Account and encrypted home deleted.", form), form=form)
+            self._run(
+                lambda: self.admin_request(
+                    {
+                        "operation": "remove",
+                        "username": account.username,
+                        "confirm_username": confirmation,
+                    }
+                ),
+                lambda _: self._changed("Account and encrypted home deleted.", form),
+                form=form,
+            )
+
         form.submit.connect("clicked", submit)
         self._present(form)
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Manage encrypted MertensiaOS user accounts")
-    parser.add_argument("--add-user", action="store_true", help="Open the account creation form")
+    parser = argparse.ArgumentParser(
+        description="Manage encrypted MertensiaOS user accounts"
+    )
+    parser.add_argument(
+        "--add-user", action="store_true", help="Open the account creation form"
+    )
     args = parser.parse_args(argv)
     from mertensia.system.ui import main as system_main
-    return system_main(["--page", "accounts"] + (["--add-user"] if args.add_user else []))
+
+    return system_main(
+        ["--page", "accounts"] + (["--add-user"] if args.add_user else [])
+    )

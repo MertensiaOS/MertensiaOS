@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate source syntax and container inputs without writing bytecode."""
+
 import ast
 import json
 from pathlib import Path
@@ -21,7 +22,9 @@ def check_file(path):
     elif shebang == b"#!/bin/sh":
         subprocess.run(["sh", "-n", str(path)], check=True)
     elif path.suffix == ".sh" or shebang in (
-        b"#!/usr/bin/env bash", b"#!/usr/bin/bash", b"#!/bin/bash",
+        b"#!/usr/bin/env bash",
+        b"#!/usr/bin/bash",
+        b"#!/bin/bash",
     ):
         subprocess.run(["bash", "-n", str(path)], check=True)
 
@@ -32,7 +35,10 @@ def check_source():
             if path.is_file() and "__pycache__" not in path.parts:
                 check_file(path)
 
-    for path in [*ROOT.glob("Containerfile*"), *(ROOT / "tests").rglob("Containerfile*")]:
+    for path in [
+        *ROOT.glob("Containerfile*"),
+        *(ROOT / "tests").rglob("Containerfile*"),
+    ]:
         for line in path.read_text().splitlines():
             if not line.startswith("COPY "):
                 continue
@@ -47,7 +53,9 @@ def check_source():
         manifest = ROOT / f"scripts/{role}-files.json"
         for source, destination in json.loads(manifest.read_text()):
             if not (ROOT / source).exists() or not destination.startswith("/"):
-                raise SystemExit(f"{manifest.name}: invalid image file mapping {source} -> {destination}")
+                raise SystemExit(
+                    f"{manifest.name}: invalid image file mapping {source} -> {destination}"
+                )
     print("Python, shell and JSON syntax and container build inputs are valid.")
 
 

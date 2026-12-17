@@ -19,16 +19,21 @@ from unittest import mock
 from integration import add_test_policy, guest, run as harness
 
 
-
 class HarnessTests(unittest.TestCase):
     def args(self, *arguments):
         return harness.parser().parse_args(arguments)
 
-    def test_password_rotation_uses_a_disposable_account_and_checks_both_credentials(self):
+    def test_password_rotation_uses_a_disposable_account_and_checks_both_credentials(
+        self,
+    ):
         original = "fixture-password"
-        with mock.patch.object(guest, "account_request") as create, \
-             mock.patch.object(guest, "pam_authenticate") as authenticate, \
-             mock.patch.object(guest.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as change:
+        with (
+            mock.patch.object(guest, "account_request") as create,
+            mock.patch.object(guest, "pam_authenticate") as authenticate,
+            mock.patch.object(
+                guest.subprocess, "run", return_value=SimpleNamespace(returncode=0)
+            ) as change,
+        ):
             guest.password_change_checks(original)
 
         change.assert_called_once()
@@ -39,11 +44,14 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(request["current"], original)
         self.assertNotEqual(request["new"], original)
         create.assert_called_once_with(username, original, firstboot=False)
-        self.assertEqual(authenticate.call_args_list, [
-            mock.call(username, original),
-            mock.call(username, original, expect_success=False),
-            mock.call(username, request["new"]),
-        ])
+        self.assertEqual(
+            authenticate.call_args_list,
+            [
+                mock.call(username, original),
+                mock.call(username, original, expect_success=False),
+                mock.call(username, request["new"]),
+            ],
+        )
 
     def test_persisted_agent_has_its_own_local_enablement(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -59,39 +67,70 @@ class HarnessTests(unittest.TestCase):
 
             def systemctl(args, **kwargs):
                 if "--now" not in args:
-                    subprocess.run(["systemctl", "--root", str(root), *args[1:]],
-                                   check=True, capture_output=True)
+                    subprocess.run(
+                        ["systemctl", "--root", str(root), *args[1:]],
+                        check=True,
+                        capture_output=True,
+                    )
 
             systemctl(["systemctl", "enable", fixture_unit.name])
             state = root / "var/lib/mertensia-integration"
             state.parent.mkdir(parents=True)
             role_file = root / "role"
             role_file.write_text("payload\n")
-            paths = {"/usr/lib/systemd/system": vendor_units, "/etc/systemd/system": local_units}
-            paths["/usr/share/mertensia-integration/brave_probe.py"] = fixture_unit.with_name("brave_probe.py")
-            with mock.patch.object(guest, "Path", side_effect=lambda value: paths.get(value, Path(value))), \
-                 mock.patch.object(guest, "TEST_STATE", state), \
-                 mock.patch.object(guest, "ROLE", role_file), \
-                 mock.patch.object(guest, "run", side_effect=systemctl):
+            paths = {
+                "/usr/lib/systemd/system": vendor_units,
+                "/etc/systemd/system": local_units,
+            }
+            paths["/usr/share/mertensia-integration/brave_probe.py"] = (
+                fixture_unit.with_name("brave_probe.py")
+            )
+            with (
+                mock.patch.object(
+                    guest,
+                    "Path",
+                    side_effect=lambda value: paths.get(value, Path(value)),
+                ),
+                mock.patch.object(guest, "TEST_STATE", state),
+                mock.patch.object(guest, "ROLE", role_file),
+                mock.patch.object(guest, "run", side_effect=systemctl),
+            ):
                 guest.persist_agent()
 
             wants = local_units / "multi-user.target.wants"
             unit = local_units / "mertensia-integration-persisted.service"
             self.assertFalse((wants / fixture_unit.name).is_symlink())
             self.assertIn(str(state / "agent.py"), unit.read_text())
-            self.assertEqual((wants / unit.name).readlink(), Path("/etc/systemd/system") / unit.name)
+            self.assertEqual(
+                (wants / unit.name).readlink(), Path("/etc/systemd/system") / unit.name
+            )
             browser_path = state / "brave_probe.py"
             self.assertTrue(browser_path.is_file())
-            self.assertIn(str(browser_path), (local_units / browser_unit.name).read_text())
+            self.assertIn(
+                str(browser_path), (local_units / browser_unit.name).read_text()
+            )
 
     def test_automatic_update_requires_a_tag_in_the_trusted_fixture_repository(self):
         image = "ghcr.io/example/mertensia-integration"
         for arguments in (
             ["--automatic-update-image", image + ":next"],
-            ["--upgrade-image", image + ":next", "--automatic-update-image", image + "@sha256:" + "a" * 64],
-            ["--upgrade-image", image + ":next", "--automatic-update-image", "ghcr.io/example/other-integration:next"],
+            [
+                "--upgrade-image",
+                image + ":next",
+                "--automatic-update-image",
+                image + "@sha256:" + "a" * 64,
+            ],
+            [
+                "--upgrade-image",
+                image + ":next",
+                "--automatic-update-image",
+                "ghcr.io/example/other-integration:next",
+            ],
         ):
-            with self.subTest(arguments=arguments), self.assertRaises(SystemExit) as raised:
+            with (
+                self.subTest(arguments=arguments),
+                self.assertRaises(SystemExit) as raised,
+            ):
                 harness.main(arguments)
             self.assertEqual(raised.exception.code, 2)
 
@@ -105,14 +144,25 @@ class HarnessTests(unittest.TestCase):
             origin.write_text(original)
             policy = root / "policy.json"
             repository = "ghcr.io/example/mertensia-integration"
-            policy.write_text(json.dumps({"transports": {"docker": {repository: [{"type": "sigstoreSigned"}]}}}))
+            policy.write_text(
+                json.dumps(
+                    {
+                        "transports": {
+                            "docker": {repository: [{"type": "sigstoreSigned"}]}
+                        }
+                    }
+                )
+            )
             boot_id = root / "boot-id"
             boot_id.write_text("boot-a")
             actual_path = Path
 
             def path(value):
-                return {"/sysroot/ostree/deploy": deployment_root, "/etc/containers/mertensia-bootc-policy.json": policy,
-                        "/proc/sys/kernel/random/boot_id": boot_id}.get(str(value), actual_path(value))
+                return {
+                    "/sysroot/ostree/deploy": deployment_root,
+                    "/etc/containers/mertensia-bootc-policy.json": policy,
+                    "/proc/sys/kernel/random/boot_id": boot_id,
+                }.get(str(value), actual_path(value))
 
             mount_mode = "ro"
             open_path = Path.open
@@ -134,18 +184,35 @@ class HarnessTests(unittest.TestCase):
                     self.assertIn(mount_mode, {"ro", "rw"})
                 if args[-1] == "bootc-fetch-apply-updates.service":
                     self.assertEqual(mount_mode, "ro")
-                    self.assertIn("ostree-image-signed:docker://" + repository + ":next", origin.read_text())
+                    self.assertIn(
+                        "ostree-image-signed:docker://" + repository + ":next",
+                        origin.read_text(),
+                    )
                     raise RuntimeError("download failed")
                 return ""
 
-            identity = {"digest": "original", "status": {"status": {"booted": {
-                "ostree": {"stateroot": "default", "checksum": "abcd", "deploySerial": 0}}}}}
-            with mock.patch.object(guest, "Path", side_effect=path), \
-                 mock.patch.object(Path, "open", open_with_mount), \
-                 mock.patch.object(guest, "role", return_value="payload"), \
-                 mock.patch.object(guest, "boot_health", return_value={"healthy": True}), \
-                 mock.patch.object(guest, "boot_identity", return_value=identity), \
-                 mock.patch.object(guest, "run", side_effect=run):
+            identity = {
+                "digest": "original",
+                "status": {
+                    "status": {
+                        "booted": {
+                            "ostree": {
+                                "stateroot": "default",
+                                "checksum": "abcd",
+                                "deploySerial": 0,
+                            }
+                        }
+                    }
+                },
+            }
+            with (
+                mock.patch.object(guest, "Path", side_effect=path),
+                mock.patch.object(Path, "open", open_with_mount),
+                mock.patch.object(guest, "role", return_value="payload"),
+                mock.patch.object(guest, "boot_health", return_value={"healthy": True}),
+                mock.patch.object(guest, "boot_identity", return_value=identity),
+                mock.patch.object(guest, "run", side_effect=run),
+            ):
                 with self.assertRaisesRegex(RuntimeError, "download failed"):
                     guest.automatic_upgrade(repository + ":next")
             self.assertEqual(origin.read_text(), original)
@@ -157,9 +224,20 @@ class HarnessTests(unittest.TestCase):
         mismatch = f'Required BuildSignerURI "{signer}-wrong-signer" not found (got "{signer}")'
         with tempfile.TemporaryDirectory() as directory:
             policy = Path(directory) / "policy.json"
-            original = json.dumps({"transports": {"docker": {repository: [
-                {"type": "sigstoreSigned", "fulcio": {"buildSignerURI": signer}},
-            ]}}})
+            original = json.dumps(
+                {
+                    "transports": {
+                        "docker": {
+                            repository: [
+                                {
+                                    "type": "sigstoreSigned",
+                                    "fulcio": {"buildSignerURI": signer},
+                                },
+                            ]
+                        }
+                    }
+                }
+            )
             policy.write_text(original)
 
             for returncode, stderr, rejected in (
@@ -168,20 +246,41 @@ class HarnessTests(unittest.TestCase):
                 (0, mismatch, False),
             ):
                 with self.subTest(returncode=returncode, stderr=stderr):
-                    def switch(command, **kwargs):
-                        self.assertEqual(command, ["bootc", "switch", "--enforce-container-sigpolicy", repository + ":next"])
-                        self.assertIn(signer + "-wrong-signer", policy.read_text())
-                        return subprocess.CompletedProcess(command, returncode, stderr=stderr)
 
-                    with mock.patch.object(guest, "Path", return_value=policy), \
-                         mock.patch.object(guest, "role", return_value="payload"), \
-                         mock.patch.object(guest, "status", return_value={"status": {"staged": None}}), \
-                         mock.patch.object(guest.tempfile, "NamedTemporaryFile"), \
-                         mock.patch.object(guest.subprocess, "run", side_effect=switch):
+                    def switch(command, **kwargs):
+                        self.assertEqual(
+                            command,
+                            [
+                                "bootc",
+                                "switch",
+                                "--enforce-container-sigpolicy",
+                                repository + ":next",
+                            ],
+                        )
+                        self.assertIn(signer + "-wrong-signer", policy.read_text())
+                        return subprocess.CompletedProcess(
+                            command, returncode, stderr=stderr
+                        )
+
+                    with (
+                        mock.patch.object(guest, "Path", return_value=policy),
+                        mock.patch.object(guest, "role", return_value="payload"),
+                        mock.patch.object(
+                            guest, "status", return_value={"status": {"staged": None}}
+                        ),
+                        mock.patch.object(guest.tempfile, "NamedTemporaryFile"),
+                        mock.patch.object(guest.subprocess, "run", side_effect=switch),
+                    ):
                         if rejected:
-                            self.assertTrue(guest.reject_wrong_signer(repository + ":next")["incorrect_signer_rejected"])
+                            self.assertTrue(
+                                guest.reject_wrong_signer(repository + ":next")[
+                                    "incorrect_signer_rejected"
+                                ]
+                            )
                         else:
-                            with self.assertRaisesRegex(RuntimeError, f"got exit {returncode}:") as failure:
+                            with self.assertRaisesRegex(
+                                RuntimeError, f"got exit {returncode}:"
+                            ) as failure:
                                 guest.reject_wrong_signer(repository + ":next")
                             self.assertIn(stderr, str(failure.exception))
                     self.assertEqual(policy.read_text(), original)
@@ -202,10 +301,16 @@ class HarnessTests(unittest.TestCase):
             code.touch()
             variables.touch()
             descriptor = root / "firmware.json"
-            data = {"features": ["secure-boot"], "targets": [{"architecture": "x86_64"}],
-                    "mapping": {"device": "flash", "mode": "split",
-                                "executable": {"filename": str(code), "format": "raw"},
-                                "nvram-template": {"filename": str(variables), "format": "raw"}}}
+            data = {
+                "features": ["secure-boot"],
+                "targets": [{"architecture": "x86_64"}],
+                "mapping": {
+                    "device": "flash",
+                    "mode": "split",
+                    "executable": {"filename": str(code), "format": "raw"},
+                    "nvram-template": {"filename": str(variables), "format": "raw"},
+                },
+            }
             descriptor.write_text(json.dumps(data))
             with self.assertRaises(harness.HarnessError):
                 harness.find_firmware(descriptor)
@@ -228,14 +333,22 @@ class HarnessTests(unittest.TestCase):
         args = self.args("--iso", "/tmp/integration.iso", "--accel", "tcg")
         firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
         command = harness.qemu_command(args, Path("/tmp/new-run"), firmware, live=True)
-        drives = [command[index + 1] for index, value in enumerate(command) if value == "-drive"]
-        self.assertIn("if=none,id=target,format=qcow2,file=/tmp/new-run/target.qcow2", drives)
+        drives = [
+            command[index + 1]
+            for index, value in enumerate(command)
+            if value == "-drive"
+        ]
+        self.assertIn(
+            "if=none,id=target,format=qcow2,file=/tmp/new-run/target.qcow2", drives
+        )
         self.assertIn("file=/tmp/integration.iso,media=cdrom,readonly=on", drives)
         self.assertTrue(all("file=/dev/" not in value for value in drives))
         self.assertNotIn("-fsdev", command)
         self.assertNotIn("-virtfs", command)
         self.assertIn(f"virtio-blk-pci,drive=target,serial={harness.SERIAL}", command)
-        self.assertIn(f"name=opt/org.mertensia/integration,string={harness.TOKEN}", command)
+        self.assertIn(
+            f"name=opt/org.mertensia/integration,string={harness.TOKEN}", command
+        )
 
     def test_installed_boot_removes_cdrom_and_preserves_tpm_and_variables(self):
         args = self.args("--iso", "/tmp/integration.iso", "--accel", "tcg")
@@ -248,22 +361,38 @@ class HarnessTests(unittest.TestCase):
     def test_recovery_boot_exposes_console_only_through_private_unix_socket(self):
         args = self.args("--accel", "tcg")
         firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
-        command = harness.qemu_command(args, Path("/tmp/new-run"), firmware, live=False, recovery_console=True)
-        self.assertIn("socket,id=recovery,path=/tmp/new-run/recovery.sock,server=on,wait=off", command)
+        command = harness.qemu_command(
+            args, Path("/tmp/new-run"), firmware, live=False, recovery_console=True
+        )
+        self.assertIn(
+            "socket,id=recovery,path=/tmp/new-run/recovery.sock,server=on,wait=off",
+            command,
+        )
         self.assertIn("chardev:recovery", command)
         self.assertTrue(all("tcp:" not in value for value in command))
 
     def test_serial_recovery_prompt_matches_real_console_passphrase_requests(self):
-        self.assertTrue(harness.SerialRecovery.PROMPT.search(b"Please enter passphrase for disk mertensia-root:"))
+        self.assertTrue(
+            harness.SerialRecovery.PROMPT.search(
+                b"Please enter passphrase for disk mertensia-root:"
+            )
+        )
         self.assertTrue(harness.SerialRecovery.PROMPT.search(b"Password:"))
-        self.assertFalse(harness.SerialRecovery.PROMPT.search(b"mertensia-integration login:"))
+        self.assertFalse(
+            harness.SerialRecovery.PROMPT.search(b"mertensia-integration login:")
+        )
 
     def test_serial_prompt_answer_and_split_secret_echo_are_redacted(self):
         recovery = object.__new__(harness.SerialRecovery)
         recovery.key = b"private-root-recovery"
         recovery.socket = mock.Mock()
-        recovery.socket.recv.side_effect = [b"Please enter pass", b"phrase for disk root: ",
-                                           b"private-root-", b"recovery\nBooted\n", b""]
+        recovery.socket.recv.side_effect = [
+            b"Please enter pass",
+            b"phrase for disk root: ",
+            b"private-root-",
+            b"recovery\nBooted\n",
+            b"",
+        ]
         recovery.log = io.BytesIO()
         recovery.stop = mock.Mock()
         recovery.stop.is_set.return_value = False
@@ -281,18 +410,34 @@ class HarnessTests(unittest.TestCase):
     def test_build_uses_production_files_and_separate_test_overlays(self):
         args = self.args("--build")
         commands, images = harness.build_commands(args, Path("/tmp/new-run"))
-        self.assertEqual(commands[0][1:4], [str(harness.INPUT_BUILDER), "build", "payload"])
-        self.assertTrue(any("INTEGRATION_ROLE=payload" in command for command in commands))
+        self.assertEqual(
+            commands[0][1:4], [str(harness.INPUT_BUILDER), "build", "payload"]
+        )
+        self.assertTrue(
+            any("INTEGRATION_ROLE=payload" in command for command in commands)
+        )
         self.assertTrue(any("INTEGRATION_ROLE=live" in command for command in commands))
         self.assertIn("bootc-generic-iso", commands[-1])
         self.assertIn(images["payload"], commands[-1])
         self.assertTrue(all("push" not in command for command in commands))
-        self.assertTrue(all("Containerfile.dev" not in value for command in commands for value in command))
-        installer = next(command for command in commands if command[1:4] == [str(harness.INPUT_BUILDER), "build", "installer"])
+        self.assertTrue(
+            all(
+                "Containerfile.dev" not in value
+                for command in commands
+                for value in command
+            )
+        )
+        installer = next(
+            command
+            for command in commands
+            if command[1:4] == [str(harness.INPUT_BUILDER), "build", "installer"]
+        )
         self.assertEqual(installer[installer.index("--parent") + 1], images["base"])
         self.assertEqual(installer[installer.index("--source") + 1], images["payload"])
 
-    def test_live_test_boot_retains_install_requirements_and_exposes_serial_diagnostics(self):
+    def test_live_test_boot_retains_install_requirements_and_exposes_serial_diagnostics(
+        self,
+    ):
         def kernel_arguments(path):
             text = path.read_text()
             line = re.search(r'^\s*linux:\s*"([^"]+)"', text, re.MULTILINE)
@@ -315,12 +460,27 @@ class HarnessTests(unittest.TestCase):
             process = mock.Mock()
             process.poll.return_value = 0
             firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
-            with mock.patch.object(harness.subprocess, "Popen", return_value=process), \
-                 mock.patch.object(harness, "wait_path"), mock.patch.object(harness.socket, "socket"), \
-                 mock.patch.object(harness.Guest, "receive", return_value={"type": "startup-error", "protocol": 1,
-                                                                         "error": "test disk serial does not match"}):
-                with self.assertRaisesRegex(harness.HarnessError, "integration guest startup failed: test disk serial"):
-                    harness.Guest(self.args("--iso", "/tmp/integration.iso"), work, firmware, True)
+            with (
+                mock.patch.object(harness.subprocess, "Popen", return_value=process),
+                mock.patch.object(harness, "wait_path"),
+                mock.patch.object(harness.socket, "socket"),
+                mock.patch.object(
+                    harness.Guest,
+                    "receive",
+                    return_value={
+                        "type": "startup-error",
+                        "protocol": 1,
+                        "error": "test disk serial does not match",
+                    },
+                ),
+            ):
+                with self.assertRaisesRegex(
+                    harness.HarnessError,
+                    "integration guest startup failed: test disk serial",
+                ):
+                    harness.Guest(
+                        self.args("--iso", "/tmp/integration.iso"), work, firmware, True
+                    )
 
     def test_boot_timeout_identifies_stage_process_state_and_logs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -328,11 +488,23 @@ class HarnessTests(unittest.TestCase):
             process = mock.Mock()
             process.poll.return_value = None
             firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
-            with mock.patch.object(harness.subprocess, "Popen", return_value=process), \
-                 mock.patch.object(harness, "wait_path"), mock.patch.object(harness.socket, "socket"), \
-                 mock.patch.object(harness.Guest, "receive", side_effect=socket.timeout()):
+            with (
+                mock.patch.object(harness.subprocess, "Popen", return_value=process),
+                mock.patch.object(harness, "wait_path"),
+                mock.patch.object(harness.socket, "socket"),
+                mock.patch.object(
+                    harness.Guest, "receive", side_effect=socket.timeout()
+                ),
+            ):
                 with self.assertRaises(harness.HarnessError) as raised:
-                    harness.Guest(self.args("--iso", "/tmp/integration.iso", "--boot-timeout", "2"), work, firmware, True)
+                    harness.Guest(
+                        self.args(
+                            "--iso", "/tmp/integration.iso", "--boot-timeout", "2"
+                        ),
+                        work,
+                        firmware,
+                        True,
+                    )
             message = str(raised.exception)
             self.assertIn("after 2s", message)
             self.assertIn("live ISO", message)
@@ -355,18 +527,34 @@ class HarnessTests(unittest.TestCase):
             def record(descriptor, uid, gid):
                 changed.append((os.fstat(descriptor).st_ino, uid, gid))
 
-            with mock.patch.object(harness.os, "geteuid", return_value=0), \
-                 mock.patch.dict(harness.os.environ, {"SUDO_UID": "1001", "SUDO_GID": "1002"}), \
-                 mock.patch.object(harness.os, "fchown", side_effect=record), mock.patch.object(harness.os, "fchmod"):
+            with (
+                mock.patch.object(harness.os, "geteuid", return_value=0),
+                mock.patch.dict(
+                    harness.os.environ, {"SUDO_UID": "1001", "SUDO_GID": "1002"}
+                ),
+                mock.patch.object(harness.os, "fchown", side_effect=record),
+                mock.patch.object(harness.os, "fchmod"),
+            ):
                 harness.handoff_diagnostics(work)
-            self.assertEqual({inode for inode, _uid, _gid in changed}, {work.stat().st_ino, report.stat().st_ino, log.stat().st_ino})
-            self.assertTrue(all((uid, gid) == (1001, 1002) for _inode, uid, gid in changed))
-            self.assertNotIn(private.stat().st_ino, {inode for inode, _uid, _gid in changed})
+            self.assertEqual(
+                {inode for inode, _uid, _gid in changed},
+                {work.stat().st_ino, report.stat().st_ino, log.stat().st_ino},
+            )
+            self.assertTrue(
+                all((uid, gid) == (1001, 1002) for _inode, uid, gid in changed)
+            )
+            self.assertNotIn(
+                private.stat().st_ino, {inode for inode, _uid, _gid in changed}
+            )
 
     def test_nonroot_caller_cannot_trigger_handoff_using_forged_sudo_environment(self):
-        with mock.patch.object(harness.os, "geteuid", return_value=1000), \
-             mock.patch.dict(harness.os.environ, {"SUDO_UID": "1001", "SUDO_GID": "1002"}), \
-             mock.patch.object(harness.os, "fchown") as changed:
+        with (
+            mock.patch.object(harness.os, "geteuid", return_value=1000),
+            mock.patch.dict(
+                harness.os.environ, {"SUDO_UID": "1001", "SUDO_GID": "1002"}
+            ),
+            mock.patch.object(harness.os, "fchown") as changed,
+        ):
             harness.handoff_diagnostics(Path("/tmp/not-opened"))
         changed.assert_not_called()
 
@@ -377,10 +565,16 @@ class HarnessTests(unittest.TestCase):
             results.step("boot", lambda: {"secure_boot": True})
             results.skip("upgrade", "no signed update image supplied")
             with self.assertRaises(harness.HarnessError):
-                results.step("login", lambda: (_ for _ in ()).throw(harness.HarnessError("PAM failed")))
+                results.step(
+                    "login",
+                    lambda: (_ for _ in ()).throw(harness.HarnessError("PAM failed")),
+                )
             report = json.loads((root / "result.json").read_text())
             self.assertFalse(report["passed"])
-            self.assertEqual([step["status"] for step in report["steps"]], ["passed", "skipped", "failed"])
+            self.assertEqual(
+                [step["status"] for step in report["steps"]],
+                ["passed", "skipped", "failed"],
+            )
             xml = ET.parse(root / "junit.xml").getroot()
             self.assertEqual(xml.attrib["failures"], "1")
             self.assertEqual(xml.attrib["skipped"], "1")
@@ -390,8 +584,14 @@ class HarnessTests(unittest.TestCase):
             root = Path(directory)
             results = harness.Results(root, root / "junit.xml")
             results.secrets.extend(["secret-password", "secret-recovery-key"])
-            results.step("check", lambda: {"password": "secret-password", "recovery_key": "secret-recovery-key",
-                                           "message": "secret-password secret-recovery-key"})
+            results.step(
+                "check",
+                lambda: {
+                    "password": "secret-password",
+                    "recovery_key": "secret-recovery-key",
+                    "message": "secret-password secret-recovery-key",
+                },
+            )
             text = (root / "result.json").read_text() + (root / "junit.xml").read_text()
             self.assertNotIn("secret-password", text)
             self.assertNotIn("secret-recovery-key", text)
@@ -442,11 +642,13 @@ class HarnessTests(unittest.TestCase):
         known_secrets = []
         guest.on_secret = known_secrets.append
         guest.redact = lambda value: value.replace("private-key", "[redacted]")
-        guest.receive = mock.Mock(side_effect=[
-            {"type": "secret", "recovery_key": "private-key"},
-            {"type": "progress", "event": {"event": "phase", "id": "finalize"}},
-            {"type": "result", "id": 1, "ok": True, "result": {"installed": True}},
-        ])
+        guest.receive = mock.Mock(
+            side_effect=[
+                {"type": "secret", "recovery_key": "private-key"},
+                {"type": "progress", "event": {"event": "phase", "id": "finalize"}},
+                {"type": "result", "id": 1, "ok": True, "result": {"installed": True}},
+            ]
+        )
         with mock.patch("builtins.print") as printed:
             self.assertEqual(guest.command("install"), {"installed": True})
         self.assertEqual(guest.secret, "private-key")
@@ -454,10 +656,15 @@ class HarnessTests(unittest.TestCase):
         self.assertNotIn("private-key", str(printed.call_args_list))
 
     def test_default_artifacts_do_not_follow_a_ram_backed_tmpdir(self):
-        with mock.patch.dict(os.environ, {"TMPDIR": "/dev/shm"}), mock.patch.object(
-            harness.tempfile, "mkdtemp", return_value="/var/tmp/mertensia-iso-new"
-        ) as create:
-            self.assertEqual(harness.make_work_dir(None), Path("/var/tmp/mertensia-iso-new"))
+        with (
+            mock.patch.dict(os.environ, {"TMPDIR": "/dev/shm"}),
+            mock.patch.object(
+                harness.tempfile, "mkdtemp", return_value="/var/tmp/mertensia-iso-new"
+            ) as create,
+        ):
+            self.assertEqual(
+                harness.make_work_dir(None), Path("/var/tmp/mertensia-iso-new")
+            )
         create.assert_called_once_with(prefix="mertensia-iso-", dir="/var/tmp")
 
     def test_final_cli_errors_redact_guest_secrets(self):
@@ -471,10 +678,18 @@ class HarnessTests(unittest.TestCase):
                 results.secrets.append("private-test-key")
                 raise harness.HarnessError("operation failed with private-test-key")
 
-            with mock.patch.object(harness, "capabilities", return_value={"ok": True}), \
-                 mock.patch.object(harness, "find_firmware", return_value=firmware), \
-                 mock.patch.object(harness, "run_suite", side_effect=fail), mock.patch("builtins.print") as printed:
-                self.assertEqual(harness.main(["--iso", str(iso), "--work-dir", str(root / "new-run")]), 1)
+            with (
+                mock.patch.object(harness, "capabilities", return_value={"ok": True}),
+                mock.patch.object(harness, "find_firmware", return_value=firmware),
+                mock.patch.object(harness, "run_suite", side_effect=fail),
+                mock.patch("builtins.print") as printed,
+            ):
+                self.assertEqual(
+                    harness.main(
+                        ["--iso", str(iso), "--work-dir", str(root / "new-run")]
+                    ),
+                    1,
+                )
             self.assertNotIn("private-test-key", str(printed.call_args_list))
             self.assertIn("[redacted]", str(printed.call_args_list))
 
@@ -485,11 +700,22 @@ class HarnessTests(unittest.TestCase):
             process.poll.return_value = None
             process.wait.side_effect = [subprocess.TimeoutExpired("swtpm", 20), 0]
             firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
-            with mock.patch.object(harness.subprocess, "run"), mock.patch.object(harness.shutil, "copyfile"), \
-                 mock.patch.object(harness.subprocess, "Popen", return_value=process) as launched, \
-                 mock.patch.object(harness, "wait_path", side_effect=harness.HarnessError("startup failed")):
+            with (
+                mock.patch.object(harness.subprocess, "run"),
+                mock.patch.object(harness.shutil, "copyfile"),
+                mock.patch.object(
+                    harness.subprocess, "Popen", return_value=process
+                ) as launched,
+                mock.patch.object(
+                    harness,
+                    "wait_path",
+                    side_effect=harness.HarnessError("startup failed"),
+                ),
+            ):
                 with self.assertRaises(harness.HarnessError):
-                    harness.run_suite(self.args(), work, firmware, harness.Results(work))
+                    harness.run_suite(
+                        self.args(), work, firmware, harness.Results(work)
+                    )
             process.terminate.assert_called_once()
             process.kill.assert_called_once()
             self.assertTrue(launched.call_args.kwargs["stdout"].closed)
@@ -515,27 +741,43 @@ class HarnessTests(unittest.TestCase):
 
             def boot_guest(*args, **kwargs):
                 process = processes[-1]
-                self.assertIsNone(process.poll(), "QEMU must not reuse a shut-down swtpm process")
+                self.assertIsNone(
+                    process.poll(), "QEMU must not reuse a shut-down swtpm process"
+                )
                 instance = mock.Mock()
                 instance.secret = "private-test-recovery-key"
                 instance.command.return_value = {"digest": "original-deployment"}
                 instance.serial.prompt_answered = True
                 # QEMU's normal shutdown also shuts down swtpm, removing its
                 # control socket. The next boot must start a fresh emulator.
-                instance.poweroff.side_effect = lambda: setattr(process.poll, "return_value", 0)
+                instance.poweroff.side_effect = lambda: setattr(
+                    process.poll, "return_value", 0
+                )
                 return instance
 
             firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
-            with mock.patch.object(harness.subprocess, "run"), \
-                 mock.patch.object(harness.shutil, "copyfile"), \
-                 mock.patch.object(harness.subprocess, "Popen", side_effect=start_tpm), \
-                 mock.patch.object(harness, "wait_path"), \
-                 mock.patch.object(harness, "Guest", side_effect=boot_guest), \
-                 mock.patch("builtins.print"):
+            with (
+                mock.patch.object(harness.subprocess, "run"),
+                mock.patch.object(harness.shutil, "copyfile"),
+                mock.patch.object(harness.subprocess, "Popen", side_effect=start_tpm),
+                mock.patch.object(harness, "wait_path"),
+                mock.patch.object(harness, "Guest", side_effect=boot_guest),
+                mock.patch("builtins.print"),
+            ):
                 harness.run_suite(self.args(), work, firmware, harness.Results(work))
-            self.assertEqual(state_directories, [work / name for name in (
-                "tpm", "tpm", "tpm", "tpm-recovery", "tpm",
-            )])
+            self.assertEqual(
+                state_directories,
+                [
+                    work / name
+                    for name in (
+                        "tpm",
+                        "tpm",
+                        "tpm",
+                        "tpm-recovery",
+                        "tpm",
+                    )
+                ],
+            )
             self.assertTrue(all(process.poll() == 0 for process in processes))
 
 
@@ -543,7 +785,13 @@ class GreenbootRecoveryTests(unittest.TestCase):
     def test_follows_expected_reboots_then_checks_restored_digest(self):
         ready = mock.Mock()
         ready.command.return_value = {"healthy": True, "digest": "original"}
-        boot = mock.Mock(side_effect=[harness.ExpectedReboot("retry"), harness.ExpectedReboot("retry"), ready])
+        boot = mock.Mock(
+            side_effect=[
+                harness.ExpectedReboot("retry"),
+                harness.ExpectedReboot("retry"),
+                ready,
+            ]
+        )
         instance, result = harness.follow_greenboot(boot, "original")
         self.assertIs(instance, ready)
         self.assertEqual(result["automatic_reboots"], 2)
@@ -551,9 +799,15 @@ class GreenbootRecoveryTests(unittest.TestCase):
 
     def test_running_unhealthy_guest_is_never_force_rebooted(self):
         stopped = mock.Mock()
-        stopped.command.return_value = {"healthy": False, "digest": "original", "manual_intervention": True}
+        stopped.command.return_value = {
+            "healthy": False,
+            "digest": "original",
+            "manual_intervention": True,
+        }
         stopped.wait_for_reboot.return_value = False
-        instance, summary = harness.follow_greenboot(lambda: stopped, "original", terminal_unhealthy=True)
+        instance, summary = harness.follow_greenboot(
+            lambda: stopped, "original", terminal_unhealthy=True
+        )
         self.assertIs(instance, stopped)
         self.assertTrue(summary["manual_intervention"])
         stopped.close.assert_not_called()
@@ -569,7 +823,9 @@ class GreenbootRecoveryTests(unittest.TestCase):
             instance = mock.Mock()
             instance.command.return_value = {"healthy": True, "digest": digest}
             with self.assertRaises(harness.HarnessError):
-                harness.follow_greenboot(lambda: instance, "original", terminal_unhealthy=terminal)
+                harness.follow_greenboot(
+                    lambda: instance, "original", terminal_unhealthy=terminal
+                )
             instance.close.assert_called_once()
 
     def test_only_explicit_recovery_channel_closures_can_mean_reboot(self):
@@ -590,22 +846,43 @@ class GreenbootRecoveryTests(unittest.TestCase):
 
     def test_unhealthy_guest_without_diagnostic_fails_instead_of_passing(self):
         instance = mock.Mock()
-        instance.command.return_value = {"healthy": False, "digest": "original", "manual_intervention": False}
+        instance.command.return_value = {
+            "healthy": False,
+            "digest": "original",
+            "manual_intervention": False,
+        }
         instance.wait_for_reboot.return_value = False
-        with self.assertRaisesRegex(harness.HarnessError, "manual-intervention diagnostic"):
-            harness.follow_greenboot(lambda: instance, "original", terminal_unhealthy=True)
+        with self.assertRaisesRegex(
+            harness.HarnessError, "manual-intervention diagnostic"
+        ):
+            harness.follow_greenboot(
+                lambda: instance, "original", terminal_unhealthy=True
+            )
 
     def test_recovery_options_require_distinct_signed_fixtures_in_one_repository(self):
         base = "ghcr.io/example/mertensia-integration:"
         invalid = [
             ["--require-greenboot-recovery"],
             ["--greenboot-failure-image", base + "bad"],
-            ["--upgrade-image", base + "good", "--greenboot-failure-image", base + "good"],
-            ["--upgrade-image", base + "good", "--greenboot-failure-image", "ghcr.io/other/another-integration:bad"],
+            [
+                "--upgrade-image",
+                base + "good",
+                "--greenboot-failure-image",
+                base + "good",
+            ],
+            [
+                "--upgrade-image",
+                base + "good",
+                "--greenboot-failure-image",
+                "ghcr.io/other/another-integration:bad",
+            ],
         ]
         for arguments in invalid:
-            with self.subTest(arguments=arguments), mock.patch("sys.stderr", new_callable=io.StringIO), \
-                 self.assertRaises(SystemExit) as error:
+            with (
+                self.subTest(arguments=arguments),
+                mock.patch("sys.stderr", new_callable=io.StringIO),
+                self.assertRaises(SystemExit) as error,
+            ):
                 harness.main(arguments + ["--check"])
             self.assertEqual(error.exception.code, 2)
 
@@ -621,10 +898,12 @@ class GreenbootRecoveryTests(unittest.TestCase):
                     return "test-revision"
                 return original(path, *args, **kwargs)
 
-            with mock.patch.object(guest, "guard_guest") as guard, \
-                 mock.patch.object(guest, "role", return_value="payload"), \
-                 mock.patch.object(guest, "TEST_STATE", state), \
-                 mock.patch.object(Path, "read_text", read):
+            with (
+                mock.patch.object(guest, "guard_guest") as guard,
+                mock.patch.object(guest, "role", return_value="payload"),
+                mock.patch.object(guest, "TEST_STATE", state),
+                mock.patch.object(Path, "read_text", read),
+            ):
                 self.assertEqual(guest.health_fixture(), 1)
                 self.assertEqual(guest.health_fixture(), 0)
             self.assertEqual(guard.call_count, 2)
@@ -632,22 +911,34 @@ class GreenbootRecoveryTests(unittest.TestCase):
     def test_numbered_boot_diagnostics_never_overwrite_an_earlier_boot(self):
         args = harness.parser().parse_args([])
         firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
-        first = harness.qemu_command(args, Path("/tmp/run"), firmware, live=False, boot_label="001")
-        second = harness.qemu_command(args, Path("/tmp/run"), firmware, live=False, boot_label="002")
+        first = harness.qemu_command(
+            args, Path("/tmp/run"), firmware, live=False, boot_label="001"
+        )
+        second = harness.qemu_command(
+            args, Path("/tmp/run"), firmware, live=False, boot_label="002"
+        )
         self.assertIn("file:/tmp/run/installed-001.serial.log", first)
         self.assertIn("file:/tmp/run/installed-002.serial.log", second)
         self.assertIn("-no-reboot", first)
 
     def test_boot_mount_mode_is_restored_even_when_fixture_write_fails(self):
-        with mock.patch.object(guest, "run", side_effect=["ro,relatime", "", ""]) as run:
+        with mock.patch.object(
+            guest, "run", side_effect=["ro,relatime", "", ""]
+        ) as run:
             with self.assertRaises(OSError):
                 with guest.writable_mount("/boot"):
                     raise OSError("injected write failure")
-        self.assertEqual(run.call_args_list[-1].args[0], ["mount", "-o", "remount,ro", "/boot"])
+        self.assertEqual(
+            run.call_args_list[-1].args[0], ["mount", "-o", "remount,ro", "/boot"]
+        )
 
     def test_failed_fixture_cannot_run_outside_the_guarded_guest(self):
-        with mock.patch.object(guest, "guard_guest", side_effect=RuntimeError("not a disposable guest")), \
-             mock.patch.object(Path, "read_text") as read:
+        with (
+            mock.patch.object(
+                guest, "guard_guest", side_effect=RuntimeError("not a disposable guest")
+            ),
+            mock.patch.object(Path, "read_text") as read,
+        ):
             with self.assertRaisesRegex(RuntimeError, "not a disposable guest"):
                 guest.health_fixture()
         read.assert_not_called()
@@ -675,9 +966,13 @@ class TestSigningPolicyTests(unittest.TestCase):
                 self.assertIn(json.dumps(candidate), registries.read_text())
                 return {"staged_digest": digest}
 
-            with mock.patch.object(guest, "role", return_value="payload"), \
-                 mock.patch.object(guest, "Path", side_effect=lambda value: root / value.lstrip("/")), \
-                 mock.patch.object(guest, "stage_upgrade", side_effect=check_scope):
+            with (
+                mock.patch.object(guest, "role", return_value="payload"),
+                mock.patch.object(
+                    guest, "Path", side_effect=lambda value: root / value.lstrip("/")
+                ),
+                mock.patch.object(guest, "stage_upgrade", side_effect=check_scope),
+            ):
                 guest.stage_candidate(candidate)
             self.assertEqual(policy.read_bytes(), original)
             self.assertFalse(registries.exists())
@@ -685,7 +980,9 @@ class TestSigningPolicyTests(unittest.TestCase):
     def test_candidate_key_and_policy_are_removed_when_staging_fails(self):
         repository = add_test_policy.RELEASE_REPOSITORY
         candidate = repository + "-integration@sha256:" + "a" * 64
-        original = (harness.ROOT / "system/config/containers/bootc-policy.json").read_bytes()
+        original = (
+            harness.ROOT / "system/config/containers/bootc-policy.json"
+        ).read_bytes()
         public_key = b"-----BEGIN PUBLIC KEY-----\nfixture\n-----END PUBLIC KEY-----\n"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -705,11 +1002,17 @@ class TestSigningPolicyTests(unittest.TestCase):
                 self.assertIn("fulcio", rules[repository][0])
                 raise RuntimeError("deployment failed")
 
-            with mock.patch.object(guest, "role", return_value="payload"), \
-                 mock.patch.object(guest, "Path", side_effect=lambda value: root / value.lstrip("/")), \
-                 mock.patch.object(guest, "stage_upgrade", side_effect=fail_staging), \
-                 self.assertRaisesRegex(RuntimeError, "deployment failed"):
-                guest.stage_candidate(candidate, base64.b64encode(public_key).decode("ascii"))
+            with (
+                mock.patch.object(guest, "role", return_value="payload"),
+                mock.patch.object(
+                    guest, "Path", side_effect=lambda value: root / value.lstrip("/")
+                ),
+                mock.patch.object(guest, "stage_upgrade", side_effect=fail_staging),
+                self.assertRaisesRegex(RuntimeError, "deployment failed"),
+            ):
+                guest.stage_candidate(
+                    candidate, base64.b64encode(public_key).decode("ascii")
+                )
             self.assertEqual(policy.read_bytes(), original)
             self.assertFalse(registries.exists())
             self.assertFalse(key.exists())
@@ -718,40 +1021,86 @@ class TestSigningPolicyTests(unittest.TestCase):
         self.policy = add_test_policy
 
     def test_narrow_test_scope_keeps_production_trust_and_default_reject(self):
-        original = {"default": [{"type": "reject"}], "transports": {"docker": {
-            "ghcr.io/mertensiaos/mertensiaos": [{"type": "sigstoreSigned", "keyPath": "/production.pub"}]}}}
-        updated = self.policy.add_scope(original, "ghcr.io/example/mertensia-integration:next")
+        original = {
+            "default": [{"type": "reject"}],
+            "transports": {
+                "docker": {
+                    "ghcr.io/mertensiaos/mertensiaos": [
+                        {"type": "sigstoreSigned", "keyPath": "/production.pub"}
+                    ]
+                }
+            },
+        }
+        updated = self.policy.add_scope(
+            original, "ghcr.io/example/mertensia-integration:next"
+        )
         self.assertEqual(updated["default"], [{"type": "reject"}])
-        self.assertEqual(updated["transports"]["docker"]["ghcr.io/mertensiaos/mertensiaos"][0]["keyPath"], "/production.pub")
-        self.assertEqual(updated["transports"]["docker"]["ghcr.io/example/mertensia-integration"][0]["signedIdentity"], {"type": "matchRepository"})
+        self.assertEqual(
+            updated["transports"]["docker"]["ghcr.io/mertensiaos/mertensiaos"][0][
+                "keyPath"
+            ],
+            "/production.pub",
+        )
+        self.assertEqual(
+            updated["transports"]["docker"]["ghcr.io/example/mertensia-integration"][0][
+                "signedIdentity"
+            ],
+            {"type": "matchRepository"},
+        )
 
-    def test_keyless_fixtures_inherit_workflow_identity_only_for_the_project_repository(self):
-        policy = json.loads((harness.ROOT / "system/config/containers/bootc-policy.json").read_text())
+    def test_keyless_fixtures_inherit_workflow_identity_only_for_the_project_repository(
+        self,
+    ):
+        policy = json.loads(
+            (harness.ROOT / "system/config/containers/bootc-policy.json").read_text()
+        )
         release_repo = "ghcr.io/mertensiaos/mertensiaos"
         fixture_repo = release_repo + "-integration"
         with self.assertRaises(ValueError):
-            self.policy.add_scope(policy, "ghcr.io/example/integration:next", public_key=False)
-        updated = self.policy.add_scope(policy, fixture_repo + ":next", public_key=False)
+            self.policy.add_scope(
+                policy, "ghcr.io/example/integration:next", public_key=False
+            )
+        updated = self.policy.add_scope(
+            policy, fixture_repo + ":next", public_key=False
+        )
         rules = updated["transports"]["docker"]
         self.assertEqual(rules[fixture_repo], rules[release_repo])
-        rules[fixture_repo][0]["fulcio"]["buildSignerURI"] = "changed in the test overlay"
-        self.assertIn("release.yml@refs/heads/main", rules[release_repo][0]["fulcio"]["buildSignerURI"])
+        rules[fixture_repo][0]["fulcio"]["buildSignerURI"] = (
+            "changed in the test overlay"
+        )
+        self.assertIn(
+            "release.yml@refs/heads/main",
+            rules[release_repo][0]["fulcio"]["buildSignerURI"],
+        )
 
     def test_test_key_cannot_replace_production_or_existing_trust(self):
         with self.assertRaises(ValueError):
-            self.policy.add_scope({"default": [{"type": "reject"}]}, "ghcr.io/mertensiaos/mertensiaos:latest")
+            self.policy.add_scope(
+                {"default": [{"type": "reject"}]},
+                "ghcr.io/mertensiaos/mertensiaos:latest",
+            )
         with self.assertRaises(ValueError):
-            self.policy.add_scope({"default": [{"type": "insecureAcceptAnything"}]}, "ghcr.io/example/integration:next")
+            self.policy.add_scope(
+                {"default": [{"type": "insecureAcceptAnything"}]},
+                "ghcr.io/example/integration:next",
+            )
         with self.assertRaises(ValueError):
-            self.policy.add_scope({"default": [{"type": "reject"}], "transports": {"docker": {"ghcr.io/example/integration": []}}},
-                                  "ghcr.io/example/integration:next")
+            self.policy.add_scope(
+                {
+                    "default": [{"type": "reject"}],
+                    "transports": {"docker": {"ghcr.io/example/integration": []}},
+                },
+                "ghcr.io/example/integration:next",
+            )
 
 
 class TPMUnlockResultTests(unittest.TestCase):
     def test_original_tpm_requires_success(self):
         for code in (0, 1, 2, 4, -9):
             with self.subTest(code=code):
-                result = SimpleNamespace(returncode=code, stderr="TPM key integrity check failed")
+                result = SimpleNamespace(
+                    returncode=code, stderr="TPM key integrity check failed"
+                )
                 if code == 0:
                     guest.check_tpm_unlock(result, expect_tpm=True)
                 else:
@@ -765,7 +1114,10 @@ class TPMUnlockResultTests(unittest.TestCase):
                 "TPM key integrity check failed. Key enrolled in superblock most likely does not belong to this TPM.",
             ):
                 with self.subTest(code=code, diagnostic=diagnostic):
-                    guest.check_tpm_unlock(SimpleNamespace(returncode=code, stderr=diagnostic), expect_tpm=False)
+                    guest.check_tpm_unlock(
+                        SimpleNamespace(returncode=code, stderr=diagnostic),
+                        expect_tpm=False,
+                    )
 
     def test_operational_errors_and_unexpected_success_do_not_prove_rejection(self):
         for code, diagnostic in (
@@ -778,8 +1130,14 @@ class TPMUnlockResultTests(unittest.TestCase):
             (4, "TPM key integrity check failed"),
             (-9, "Failed to unseal secret using TPM2: State not recoverable"),
         ):
-            with self.subTest(code=code, diagnostic=diagnostic), self.assertRaisesRegex(RuntimeError, "Expected TPM key rejection"):
-                guest.check_tpm_unlock(SimpleNamespace(returncode=code, stderr=diagnostic), expect_tpm=False)
+            with (
+                self.subTest(code=code, diagnostic=diagnostic),
+                self.assertRaisesRegex(RuntimeError, "Expected TPM key rejection"),
+            ):
+                guest.check_tpm_unlock(
+                    SimpleNamespace(returncode=code, stderr=diagnostic),
+                    expect_tpm=False,
+                )
 
 
 class GuestGuardContractTests(unittest.TestCase):
@@ -788,7 +1146,12 @@ class GuestGuardContractTests(unittest.TestCase):
 
     def hardware_serial(self):
         args = harness.parser().parse_args(["--accel", "tcg"])
-        command = harness.qemu_command(args, Path("/tmp/new-run"), harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd")), live=False)
+        command = harness.qemu_command(
+            args,
+            Path("/tmp/new-run"),
+            harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd")),
+            live=False,
+        )
         device = next(value for value in command if value.startswith("virtio-blk-pci,"))
         serial = device.split("serial=", 1)[1]
         # The Linux virtio block ABI exposes VIRTIO_BLK_ID_BYTES=20; model the
@@ -797,26 +1160,49 @@ class GuestGuardContractTests(unittest.TestCase):
         return serial.encode()[:20].decode()
 
     def test_guest_guard_accepts_the_serial_exposed_by_the_host_transport(self):
-        disk = json.dumps({"blockdevices": [{"path": "/dev/vda", "type": "disk", "ro": False}]})
-        with mock.patch.object(self.guest.os, "geteuid", return_value=0), \
-             mock.patch.object(self.guest, "GUARD") as guard, \
-             mock.patch.object(self.guest, "run", side_effect=["qemu", self.hardware_serial(), disk]):
+        disk = json.dumps(
+            {"blockdevices": [{"path": "/dev/vda", "type": "disk", "ro": False}]}
+        )
+        with (
+            mock.patch.object(self.guest.os, "geteuid", return_value=0),
+            mock.patch.object(self.guest, "GUARD") as guard,
+            mock.patch.object(
+                self.guest, "run", side_effect=["qemu", self.hardware_serial(), disk]
+            ),
+        ):
             guard.read_bytes.return_value = self.guest.TOKEN
             self.guest.guard_guest()
 
     def test_guest_guard_rejects_a_mismatched_disk_serial(self):
-        with mock.patch.object(self.guest.os, "geteuid", return_value=0), \
-             mock.patch.object(self.guest, "GUARD") as guard, \
-             mock.patch.object(self.guest, "run", side_effect=["qemu", "UNRELATED-DISK"]):
+        with (
+            mock.patch.object(self.guest.os, "geteuid", return_value=0),
+            mock.patch.object(self.guest, "GUARD") as guard,
+            mock.patch.object(
+                self.guest, "run", side_effect=["qemu", "UNRELATED-DISK"]
+            ),
+        ):
             guard.read_bytes.return_value = self.guest.TOKEN
-            with self.assertRaisesRegex(RuntimeError, "test disk serial does not match"):
+            with self.assertRaisesRegex(
+                RuntimeError, "test disk serial does not match"
+            ):
                 self.guest.guard_guest()
 
     def test_guest_guard_rejects_an_additional_writable_disk(self):
-        disks = json.dumps({"blockdevices": [{"path": path, "type": "disk", "ro": False} for path in ("/dev/vda", "/dev/vdb")]})
-        with mock.patch.object(self.guest.os, "geteuid", return_value=0), \
-             mock.patch.object(self.guest, "GUARD") as guard, \
-             mock.patch.object(self.guest, "run", side_effect=["qemu", self.hardware_serial(), disks]):
+        disks = json.dumps(
+            {
+                "blockdevices": [
+                    {"path": path, "type": "disk", "ro": False}
+                    for path in ("/dev/vda", "/dev/vdb")
+                ]
+            }
+        )
+        with (
+            mock.patch.object(self.guest.os, "geteuid", return_value=0),
+            mock.patch.object(self.guest, "GUARD") as guard,
+            mock.patch.object(
+                self.guest, "run", side_effect=["qemu", self.hardware_serial(), disks]
+            ),
+        ):
             guard.read_bytes.return_value = self.guest.TOKEN
             with self.assertRaisesRegex(RuntimeError, "exactly one writable disk"):
                 self.guest.guard_guest()

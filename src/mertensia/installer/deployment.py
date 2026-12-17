@@ -24,24 +24,39 @@ def load_config(path: Path = constants.CONFIG) -> dict[str, str]:
     required = {"SOURCE_IMAGE", "TARGET_IMAGE"}
     missing = required.difference(result)
     if missing:
-        raise commands.InstallError(f"Installer configuration is missing: {', '.join(sorted(missing))}")
+        raise commands.InstallError(
+            f"Installer configuration is missing: {', '.join(sorted(missing))}"
+        )
     mode = result.get("BUILD_MODE", "development")
     if result.get("BOOT_LAYOUT", "ostree") not in {"ostree", "sealed-composefs"}:
         raise commands.InstallError("Unknown installer boot layout.")
     if mode not in {"development", "production"}:
-        raise commands.InstallError("Installer BUILD_MODE must be development or production.")
+        raise commands.InstallError(
+            "Installer BUILD_MODE must be development or production."
+        )
     if mode == "production":
         repository = re.escape(constants.IMAGE_REPOSITORY)
-        if not re.fullmatch(repository + r"(?:[:][\w][\w.-]{0,127}|@sha256:[a-f0-9]{64})", result["TARGET_IMAGE"]):
-            raise commands.InstallError("Production TARGET_IMAGE must reference the MertensiaOS image repository.")
-        source_references = rf"(?:{repository}@sha256:|localhost/mertensiaos:iso-sha256-)[a-f0-9]{{64}}"
+        if not re.fullmatch(
+            repository + r"(?:[:][\w][\w.-]{0,127}|@sha256:[a-f0-9]{64})",
+            result["TARGET_IMAGE"],
+        ):
+            raise commands.InstallError(
+                "Production TARGET_IMAGE must reference the MertensiaOS image repository."
+            )
+        source_references = (
+            rf"(?:{repository}@sha256:|localhost/mertensiaos:iso-sha256-)[a-f0-9]{{64}}"
+        )
         if not re.fullmatch(source_references, result["SOURCE_IMAGE"]):
-            raise commands.InstallError("Production SOURCE_IMAGE must reference a verified MertensiaOS payload.")
+            raise commands.InstallError(
+                "Production SOURCE_IMAGE must reference a verified MertensiaOS payload."
+            )
     return result
 
 
 def sealed_certificate(source: str) -> bytes:
-    config = commands.run(["skopeo", "inspect", "--config", source], capture=True).stdout
+    config = commands.run(
+        ["skopeo", "inspect", "--config", source], capture=True
+    ).stdout
     try:
         labels = json.loads(config)["config"]["Labels"]
         if labels["io.github.mertensiaos.boot-layout"] != "sealed-composefs":
@@ -53,25 +68,33 @@ def sealed_certificate(source: str) -> bytes:
         if not certificate:
             raise ValueError("empty certificate")
     except (ValueError, KeyError, TypeError) as error:
-        raise commands.InstallError("The selected image lacks sealed composefs enrollment metadata.") from error
+        raise commands.InstallError(
+            "The selected image lacks sealed composefs enrollment metadata."
+        ) from error
     return certificate
 
 
 def check_sealed_source(source: str) -> bytes:
     certificate = sealed_certificate(source)
     if not all((SHIM_FILES / name).is_file() for name in ("shimx64.efi", "mmx64.efi")):
-        raise commands.InstallError("Fedora shim or MokManager is missing from the live image.")
+        raise commands.InstallError(
+            "Fedora shim or MokManager is missing from the live image."
+        )
     return certificate
 
 
 def install_shim(efi_partition: str, certificate: bytes) -> None:
-    with tempfile.TemporaryDirectory(prefix="esp-", dir=constants.STATE_ROOT) as directory:
+    with tempfile.TemporaryDirectory(
+        prefix="esp-", dir=constants.STATE_ROOT
+    ) as directory:
         commands.run(["mount", efi_partition, directory])
         try:
             boot = Path(directory) / "EFI/BOOT"
             loader = boot / "BOOTX64.EFI"
             if not loader.is_file():
-                raise commands.InstallError("bootc did not install the systemd-boot EFI loader.")
+                raise commands.InstallError(
+                    "bootc did not install the systemd-boot EFI loader."
+                )
             shutil.copyfile(loader, boot / "grubx64.efi")
             shutil.copyfile(SHIM_FILES / "mmx64.efi", boot / "mmx64.efi")
             shutil.copyfile(SHIM_FILES / "shimx64.efi", loader)
@@ -105,9 +128,13 @@ def configure_installed_system(sysroot: Path, luks_uuid: str) -> None:
         raise commands.InstallError("Could not locate the installed deployment.")
     deployment = deployment.resolve(strict=True)
     if not deployment.is_relative_to(sysroot.resolve() / "ostree/deploy"):
-        raise commands.InstallError("The installed deployment is outside the target sysroot.")
+        raise commands.InstallError(
+            "The installed deployment is outside the target sysroot."
+        )
     if not (deployment / "etc").is_dir():
-        raise commands.InstallError("The installed deployment has no configuration directory.")
+        raise commands.InstallError(
+            "The installed deployment has no configuration directory."
+        )
     remove_root_fstab_entry(deployment)
     (deployment / "etc/crypttab").write_text(
         f"{constants.MAPPER_NAME} UUID={luks_uuid} none tpm2-device=auto,x-initrd.attach\n",
@@ -116,11 +143,15 @@ def configure_installed_system(sysroot: Path, luks_uuid: str) -> None:
 
 
 def source_image_size(source: str) -> int:
-    value = commands.run(["podman", "image", "inspect", "--format", "{{.Size}}", source], capture=True).stdout.strip()
+    value = commands.run(
+        ["podman", "image", "inspect", "--format", "{{.Size}}", source], capture=True
+    ).stdout.strip()
     try:
         size = int(value)
     except ValueError as error:
-        raise commands.InstallError("Could not determine the installation image size.") from error
+        raise commands.InstallError(
+            "Could not determine the installation image size."
+        ) from error
     if size <= 0:
         raise commands.InstallError("Could not determine the installation image size.")
     return size
@@ -134,7 +165,9 @@ def installation_source(config: dict[str, str]) -> tuple[str, int]:
     source = "oci:" + str(constants.PAYLOAD_LAYOUT)
     value = config.get("SOURCE_IMAGE_SIZE", "")
     if not value.isascii() or not value.isdecimal() or int(value) <= 0:
-        raise commands.InstallError("Could not determine the embedded installation image size.")
+        raise commands.InstallError(
+            "Could not determine the embedded installation image size."
+        )
     commands.run(["skopeo", "inspect", "--raw", source], capture=True)
     return source, int(value)
 
@@ -154,9 +187,13 @@ def check_target_space(image_size: int, available: int) -> None:
 
 def install_image(sysroot: Path, image_size: int, argv: list[str]) -> None:
     if not sysroot.is_mount():
-        raise commands.InstallError("The encrypted target system volume is not mounted.")
+        raise commands.InstallError(
+            "The encrypted target system volume is not mounted."
+        )
     check_target_space(image_size, shutil.disk_usage(sysroot).free)
-    with tempfile.TemporaryDirectory(prefix=".mertensia-install-", dir=sysroot) as scratch:
+    with tempfile.TemporaryDirectory(
+        prefix=".mertensia-install-", dir=sysroot
+    ) as scratch:
         # containers/image uses /var/tmp for large exported layer files. A
         # private bind mount redirects those files and TMPDIR to disk without
         # changing the live desktop's mounts. Self-bind scratch so bootc's
@@ -165,11 +202,24 @@ def install_image(sysroot: Path, image_size: int, argv: list[str]) -> None:
         # bootc mirrors /var/tmp from /proc/1/root during setup. Give it a PID
         # namespace and matching /proc so that mirror preserves our disk bind.
         # When its PID 1 exits, remaining storage helpers are killed too.
-        commands.run([
-            "unshare", "--mount", "--pid", "--fork", "--kill-child=SIGKILL",
-            "--mount-proc", "--propagation", "private", "--",
-            "sh", "-eu", "-c",
-            'mount --bind "$1" "$1"; mount --bind "$1" /var/tmp; '
-            'shift; export TMPDIR=/var/tmp; exec "$@"',
-            "mertensia-bootc", scratch, *argv,
-        ])
+        commands.run(
+            [
+                "unshare",
+                "--mount",
+                "--pid",
+                "--fork",
+                "--kill-child=SIGKILL",
+                "--mount-proc",
+                "--propagation",
+                "private",
+                "--",
+                "sh",
+                "-eu",
+                "-c",
+                'mount --bind "$1" "$1"; mount --bind "$1" /var/tmp; '
+                'shift; export TMPDIR=/var/tmp; exec "$@"',
+                "mertensia-bootc",
+                scratch,
+                *argv,
+            ]
+        )

@@ -17,8 +17,12 @@ PAUSED_MESSAGE = "Automatic OS updates are paused. Open OS Updates in Mertensia 
 def pending_event(event_path, seen_path):
     try:
         event = json.loads(event_path.read_text())
-        if (event.get("version") != 1 or not isinstance(event.get("event_id"), str)
-                or not event["event_id"].startswith("rollback-") or not event.get("restored_image_digest")):
+        if (
+            event.get("version") != 1
+            or not isinstance(event.get("event_id"), str)
+            or not event["event_id"].startswith("rollback-")
+            or not event.get("restored_image_digest")
+        ):
             return None
         try:
             seen = json.loads(seen_path.read_text())
@@ -78,15 +82,33 @@ def send_notification(message, notification_ids=None):
     # A synchronous reply confirms the daemon accepted this notification. Keep
     # the event pending when the session bus or notification service is absent.
     connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-    reply = connection.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                         "org.freedesktop.Notifications", "Notify",
-                         GLib.Variant("(susssasa{sv}i)", (
-                             "MertensiaOS", 0,
-                             "software-update-available-symbolic" if message == UPDATE_MESSAGE else "dialog-warning-symbolic",
-                             "OS update ready" if message == UPDATE_MESSAGE else "OS update recovery", message,
-                             ["default", "Open OS Updates"],
-                             {"desktop-entry": GLib.Variant("s", "org.mertensia.System")}, -1)),
-                         GLib.VariantType.new("(u)"), Gio.DBusCallFlags.NONE, 5000, None)
+    reply = connection.call_sync(
+        "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+        "Notify",
+        GLib.Variant(
+            "(susssasa{sv}i)",
+            (
+                "MertensiaOS",
+                0,
+                "software-update-available-symbolic"
+                if message == UPDATE_MESSAGE
+                else "dialog-warning-symbolic",
+                "OS update ready"
+                if message == UPDATE_MESSAGE
+                else "OS update recovery",
+                message,
+                ["default", "Open OS Updates"],
+                {"desktop-entry": GLib.Variant("s", "org.mertensia.System")},
+                -1,
+            ),
+        ),
+        GLib.VariantType.new("(u)"),
+        Gio.DBusCallFlags.NONE,
+        5000,
+        None,
+    )
     if notification_ids is not None:
         notification_ids.add(reply.unpack()[0])
 
@@ -98,21 +120,29 @@ def notification_action(notification_ids, parameters):
     notification_id, action = parameters.unpack()
     if notification_id not in notification_ids or action != "default":
         return
-    Gio.Subprocess.new(["/usr/bin/mertensia-system", "--page", "updates"], Gio.SubprocessFlags.NONE)
+    Gio.Subprocess.new(
+        ["/usr/bin/mertensia-system", "--page", "updates"], Gio.SubprocessFlags.NONE
+    )
     notification_ids.discard(notification_id)
 
 
 def main():
     user = pwd.getpwuid(os.getuid())
-    if (user.pw_name == "mertensia-setup" or os.getuid() < 1000
-            or Path("/usr/bin/mertensia-installer").exists()):
+    if (
+        user.pw_name == "mertensia-setup"
+        or os.getuid() < 1000
+        or Path("/usr/bin/mertensia-installer").exists()
+    ):
         return 0
     from gi.repository import Gio, GLib
 
     state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
     seen = state / "mertensia/boot-health-notification.json"
     update_seen = state / "mertensia/update-notification.json"
-    app = Gio.Application(application_id="org.mertensia.BootHealth", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+    app = Gio.Application(
+        application_id="org.mertensia.BootHealth",
+        flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
+    )
     notification_ids = set()
 
     def send(message):
@@ -133,7 +163,9 @@ def main():
         if getattr(application, "event_monitors", None) is not None:
             return
         application.hold()
-        application.notification_connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        application.notification_connection = Gio.bus_get_sync(
+            Gio.BusType.SESSION, None
+        )
 
         def action(_connection, _sender, _path, _interface, _signal, parameters, _data):
             try:
@@ -142,18 +174,35 @@ def main():
                 pass
 
         application.notification_connection.signal_subscribe(
-            "org.freedesktop.Notifications", "org.freedesktop.Notifications", "ActionInvoked",
-            "/org/freedesktop/Notifications", None, Gio.DBusSignalFlags.NONE, action, None)
+            "org.freedesktop.Notifications",
+            "org.freedesktop.Notifications",
+            "ActionInvoked",
+            "/org/freedesktop/Notifications",
+            None,
+            Gio.DBusSignalFlags.NONE,
+            action,
+            None,
+        )
         application.notification_connection.signal_subscribe(
-            "org.freedesktop.Notifications", "org.freedesktop.Notifications", "NotificationClosed",
-            "/org/freedesktop/Notifications", None, Gio.DBusSignalFlags.NONE,
-            lambda _c, _s, _p, _i, _n, parameters, _d: notification_ids.discard(parameters.unpack()[0]), None)
+            "org.freedesktop.Notifications",
+            "org.freedesktop.Notifications",
+            "NotificationClosed",
+            "/org/freedesktop/Notifications",
+            None,
+            Gio.DBusSignalFlags.NONE,
+            lambda _c, _s, _p, _i, _n, parameters, _d: notification_ids.discard(
+                parameters.unpack()[0]
+            ),
+            None,
+        )
         # The directory is provisioned before graphical boot. Watch the directory
         # because the root collector replaces the event file atomically.
         application.event_monitors = []
         for directory in (EVENT.parent, STATUS.parent):
             try:
-                monitor = Gio.File.new_for_path(str(directory)).monitor_directory(Gio.FileMonitorFlags.NONE, None)
+                monitor = Gio.File.new_for_path(str(directory)).monitor_directory(
+                    Gio.FileMonitorFlags.NONE, None
+                )
                 monitor.connect("changed", attempt)
                 application.event_monitors.append(monitor)
             except GLib.Error:
