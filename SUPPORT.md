@@ -5,7 +5,7 @@ hardware requirements and the [documentation index](docs/README.md) for setup,
 updates, recovery and development.
 
 - Ask usage and development questions in
-  [Discord](https://discord.gg/BXJByrmMr).
+  [Discord](https://discord.gg/pcNcJQUP2J).
 - Report reproducible bugs and propose features through
   [GitHub issues](https://github.com/MertensiaOS/MertensiaOS/issues).
 - Report vulnerabilities privately using the [security policy](SECURITY.md).

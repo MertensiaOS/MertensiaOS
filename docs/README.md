@@ -18,7 +18,7 @@ anything you want to keep before starting.
 
 Start with [recovery and backups](recovery.md) if the installer stops, the
 computer asks for a recovery key or an update fails. For questions, ask in
-[Discord](https://discord.gg/BXJByrmMr). See [support](../SUPPORT.md) for bug
+[Discord](https://discord.gg/pcNcJQUP2J). See [support](../SUPPORT.md) for bug
 reports. Use the [security policy](../SECURITY.md) to report a vulnerability
 privately.
 

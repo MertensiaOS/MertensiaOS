@@ -26,7 +26,7 @@ your new account.
 You need the installer ISO and its matching release metadata, checksums and
 signature bundle. Installer downloads are published separately from system
 updates and availability can vary. Ask in
-[Discord](https://discord.gg/BXJByrmMr) if you need help finding a
+[Discord](https://discord.gg/pcNcJQUP2J) if you need help finding a
 project-published installer. Follow the
 [ISO verification instructions](releases.md#verification) before writing it.
 

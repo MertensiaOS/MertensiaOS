@@ -1,6 +1,6 @@
 # MertensiaOS
 
-[![Discord](https://img.shields.io/discord/1546401028751233094)](https://discord.gg/BXJByrmMr)
+[![Discord](https://img.shields.io/discord/1546401028751233094)](https://discord.gg/pcNcJQUP2J)
 
 MertensiaOS is a Linux distribution with a choice of GNOME or KDE Plasma. It
 encrypts the system volume, uses a TPM to unlock it and gives each user a
