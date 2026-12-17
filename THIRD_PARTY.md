@@ -28,108 +28,31 @@ installer. The [offline index](system/licenses/README.txt) and
 [component notes](system/licenses/THIRD_PARTY.md) point to local texts and
 upstream sources. The common payload copies the MIT, GPL and Apache texts.
 Figtree and its OFL appear in both `/usr/share/fonts/mertensia/` and
-`/usr/share/mertensia/branding/fonts/`. See the
-[artwork review](branding/RIGHTS.md) for the separate provenance questions.
+`/usr/share/mertensia/branding/fonts/`.
 
-## Refreshed image review
+## Firmware and boot files
 
-The following observations are from the four local development images used for
-the refreshed GNOME and Plasma media. The ISO SHA-256 prefixes are
-`6c0c61b4ca15` and `ebac2757f390`. These builds predate the new notice
-directory. A read-only SquashFS check found both OFL copies byte-identical to
-the repository text in each live tree and its embedded payload layers. None of
-those four trees contained the project MIT file at the new path. Regenerate
-[release SBOMs](docs/release-sbom.md) and check the rebuilt media before
-redistribution.
-
-| Edition | Payload image ID prefix and RPM count | Live image ID prefix and RPM count |
-| ------- | ------------------------------------- | ---------------------------------- |
-| GNOME   | `d3c8885bf652`, 1,295                 | `9e21a9a53b92`, 1,310              |
-| Plasma  | `97e53e633834`, 1,595                 | `1771f6a4ed83`, 1,609              |
-
-Counts exclude RPM key records. The only non-Fedora vendor string was Brave
-Software, Inc. Blank vendors included the local rebuilds and
-`brave-keyring-1.19-1`. That RPM installs keys, a sysctl file and a key updater
-and declares MPL-2.0 without a marked license file. The bundle adds
-[the MPL text](system/licenses/MPL-2.0.txt). Review
-[Brave Origin](docs/brave.md) separately, including its embedded libraries. In
-each image 69 PNGs in the Mertensia Plymouth theme matched the spinner package
-byte for byte. The local renders remain separate.
-
-### Firmware and signed boot files
-
-See the [firmware review](docs/firmware-distribution.md) for the local RPM
-checks, Intel binary comparisons and remaining distribution questions.
-
-- The four RPM databases include `linux-firmware-20261124-1.fc45`, its WHENCE
-  package and 14 vendor subpackages. Start with
-  `/usr/share/licenses/linux-firmware-whence/WHENCE` and check each blob against
-  the corresponding installed terms. `LicenseRef-Fedora-Firmware` alone does not
-  identify a vendor grant. For example, the installed
-  `amd-ucode-firmware/LICENSE.amd-ucode` requires carrying its notice. Section
-  2.1.2 of `nvidia-gpu-firmware/LICENCE.nvidia` conditions redistribution on
-  unmodified binaries, inclusion of the license and the operating system's
-  licensing. Verify those conditions for the mixed-license product and any
-  downstream repackaging. Both texts were present under `/usr/share/licenses/`.
-- `microcode_ctl-2:2.1-76.fc45` supplies Intel CPU binaries and a README. No
-  marked license file accompanied them. Its changelog identifies the 20260512
-  update. The bundle adds the corresponding
-  [Intel notice](https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/blob/microcode-20260512/license).
-  Verify the individual payloads against that release and preserve the
-  unmodified binaries and notice. The similarly named linux-firmware Intel
-  license has different text.
-- `shim-x64-16.1-7` supplies signed EFI programs without a separate marked
-  license. The installer copies them into the boot tree. The bundle adds
-  [shim 16.1 COPYRIGHT](https://github.com/rhboot/shim/blob/16.1/COPYRIGHT),
-  including the Tianocore attribution. The RPM declares BSD-3-Clause. Reconcile
-  that declaration with the upstream notice and check the exact signed build's
-  incorporated code and vendor terms before distribution. The project changes
-  the separate fallback CSV.
-
-### Other codecs and bundled components
-
-All four contain `noopenh264-2.6.0-5.fc45` and no `openh264` RPM. They also
-contain `libavcodec-free-9.0.3-1.fc45`, `libheif-ffmpeg-1.23.7-1.fc45`,
-GStreamer free plugins, `libvpx`, `libaom`, `libdav1d`, `rav1e-libs` and
-`svt-av1-libs`. Preserve the installed license and patent texts, including
-PATENTS or PATENTS.md in the latter four AV1 package directories. Review actual
-build flags, enabled features and relevant patent grants for intended
-distribution territories. Package names alone establish neither runtime codec
-support nor patent clearance.
-
-Plasma also ships `qt6-qtwebengine-6.140.0-2.fc45`, whose RPM declares
-`bundled(ffmpeg) = 5.1.2`. The installed LICENSE.Chromium and LICENSE.md under
-`/usr/share/licenses/qt6-qtwebengine/` describe only part of the licensing.
-Check Chromium credits, FFmpeg configuration, matching sources and
-component-specific terms against that build and
-[Qt's guidance](https://doc.qt.io/qt-6/qtwebengine-licensing.html). The provide
-alone cannot tell which codecs were compiled in. Retain these as review items
-when updating the inventory.
+The firmware inventory is installed at
+`/usr/share/licenses/linux-firmware-whence/WHENCE`. Retain the individual vendor
+notices, including `amd-ucode-firmware/LICENSE.amd-ucode` and
+`nvidia-gpu-firmware/LICENCE.nvidia`. NVIDIA section 2.1.2 covers OS licensing,
+unmodified binaries and inclusion of the license. The image also includes the
+[Intel microcode notice](system/licenses/Intel-microcode.txt) and
+[shim copyright](system/licenses/shim-COPYRIGHT.txt). The build changes the
+fallback boot entry in a separate CSV and keeps the signed EFI programs intact.
 
 ## Image redistribution
 
-The earlier installer builds included `fedora-logos`. The
-[package terms](https://packages.fedoraproject.org/pkgs/fedora-logos/fedora-logos/)
-restrict distribution of its contents to use with unmodified Fedora packages.
-The GNOME and Plasma installer images with SHA-256 prefixes `fcf80257dae6` and
-`51d5c0311566`, respectively, contained
-`/usr/share/fedora-logos/fedora_logo.svg` in both the live filesystem and an
-embedded OS image layer. The package license is in
-`/usr/share/licenses/fedora-logos/COPYING`.
+The image uses generic-release, generic-logos and the noopenh264 stub. The
+[layer audit](scripts/audit-distribution.py) checks compatibility filenames
+against the installed RPMs. Older images and bundles containing fedora-logos or
+OpenH264 should stay out of circulation. See the
+[Fedora trademark guidelines](https://gitlab.com/fedora/legal/fedora-legal-docs/-/raw/main/modules/ROOT/pages/trademarks.adoc).
 
-Do not redistribute those builds or their old RPM bundle. The new recipe uses
-[generic-logos](https://packages.fedoraproject.org/pkgs/generic-logos/generic-logos/)
-and generic-release with MertensiaOS identity files. Some generic artwork
-retains compatibility filenames beginning with `fedora-`. The image audit
-compares those files with the generic package digests in every layer. The signed
-EFI programs retain their vendor paths. The Plasma edition uses Breeze with a
-locally built defaults package that provides the versioned theme dependency.
-
-Check the rebuilt live installer, every distributed image layer and the RPM
-bundle before publishing. Deleting a logo in a later layer leaves the original
-file in earlier layers. Review the
-[Fedora trademark guidelines](https://gitlab.com/fedora/legal/fedora-legal-docs/-/raw/main/modules/ROOT/pages/trademarks.adoc)
-before using any project marks.
+Brave and Plasma's
+[Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-licensing.html) bundle their
+own components. See `brave://credits`, `/usr/share/licenses/qt6-qtwebengine/`
+and the individual codec packages for license and patent notices.
 
 Before distributing an image, match its package inventory to the corresponding
 sources. For the rebuilt packages, retain the exact source RPMs, patches, added

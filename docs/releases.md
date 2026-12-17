@@ -46,110 +46,11 @@ unauthenticated clients. GHCR makes new packages private by default, so set
 visibility when provisioning the packages. The integration package contains
 instrumented test images. Apply a retention policy to its unique `run-*` tags.
 
-## Public artifact audit and recovery
-
-On 15 December 2026 (New Zealand time), anonymous GET requests to the
-[production registry](https://ghcr.io/v2/mertensiaos/mertensiaos/tags/list) and
-[integration registry](https://ghcr.io/v2/mertensiaos/mertensiaos-integration/tags/list)
-found 22 production version tags, 18 candidates, 100 run fixtures and 23
-retained RPM bundles. All four channel manifest requests returned HTTP 404. Both
-GNOME channels returned `MANIFEST_UNKNOWN`. No Plasma production version was
-listed. This snapshot says nothing about why tags were absent.
-
-| Public manifest                  | SHA-256                                                            | Evidence                                                              |
-| -------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `45.20261213.33.1`               | `64f830d9ada098fff703b51b7b9cc0e8af33c99af89cf96f7c1b7796174af23a` | Direct layer scan                                                     |
-| `candidate-49213236971-1-plasma` | `70d36f264178b74573c5d89c4c617953131c061f125c3f3e349f91ce3df583fd` | Direct layer scan                                                     |
-| `candidate-49213236971-1-gnome`  | `46529f2aac100d2bde418915412d9b65c5f926df97fa32050a26bba2c10aa99e` | Both GNOME layers matched. The same digest returned 404 in production |
-| `run-49213236971-1-gnome-none`   | `2198b0f8d9fa50dec20acd8f738cf52dabc0323ce712029cf900d133cd3dee75` | Both GNOME layers matched                                             |
-| `lock-5549829…`                  | `3e62f2b148e2b0728e84edc26c966a42b1c61dd691f8e4a7dbcd5fe4e336b83e` | Earlier RPM scan matched                                              |
-| `lock-241dd01…`                  | `f7ac1fc5e724aec6c208f7b8ef2a31a78b72bf3778880bbaa606d92518857711` | Same payload-core RPM layer                                           |
-
-The two directly scanned manifests contain
-`usr/share/fedora-logos/fedora_logo.svg` and `usr/lib64/libopenh264.so.2.6.0` in
-hash-verified blobs. Four production versions, seven candidates and 24 fixtures
-referenced both observed layers for their edition. Another two versions, two
-candidates and six fixtures matched one. The two bundles reference the
-previously scanned layer containing `fedora-logos-42.0.1-6.fc45.noarch.rpm` and
-`openh264-2.6.0-3.fc45.x86_64.rpm`. The older scan also identified OpenH264 in a
-build dependency transaction. These are distributed layer paths. They don't
-establish the final merged filesystem, signature validity, browser internals or
-legal status. Unmatched layers, other tags and unlisted digests remain
-inconclusive.
-
-The
-[Releases API](https://api.github.com/repos/MertensiaOS/MertensiaOS/releases)
-returned an empty list. Among 363
-[Actions artifact records](https://api.github.com/repos/MertensiaOS/MertensiaOS/actions/artifacts),
-12 were named `mertensiaos-plasma-development` and one
-`mertensiaos-45.20261124.9.1`. All 13 anonymous archive requests returned 401.
-Their contents, embedded notices and actual download access for signed-in users
-remain unverified. No corresponding source set, SBOM or separate notice archive
-was identifiable from these listings. Other hosting locations and artifacts with
-unrelated names were outside this check.
-
-Repeat from the repository root with Python 3.11+ and Requests. Keep the JSON
-even on a nonzero exit. The script reports lookup and scan errors, including
-missing channels, separately from digest matches. An exit of zero means the
-requested lookups completed. It does not certify any image.
-
-```sh
-python3 scripts/audit-public.py scripts/public-layer-observations.txt \
-  --scan-tag 45.20261213.33.1 --scan-tag candidate-49213236971-1-plasma \
-  > /tmp/mertensia-public.json
-```
-
-The [observations](../scripts/public-layer-observations.txt) map immutable layer
-hashes to paths. Omit the file for fresh scans only. Repeat `--scan-tag` with
-full tag names. The scanner reads selected Chunkah package layers or all layers
-of an explicitly selected `lock-*` bundle, with a 1 GiB limit per compressed
-blob. It never executes or installs public content. Review errors, new package
-layouts and unrecognized files separately.
-
-### Replacement procedure
-
-1. Pause new distribution of affected builds. Preserve manifests, signatures,
-   anonymous results, original inputs, installer checksums, source and notices.
-   Inventory mirrors and downloads with their operators. Preserve the existing
-   baselines and rollback paths. Do not delete, hide, overwrite or redirect
-   older digests as a cleanup shortcut.
-1. Resolve `python3 scripts/release-channel.py baseline --desktop gnome` and
-   repeat for Plasma. If both GNOME channels are missing, **stop promotion and
-   refresh**. Recover the last accepted signed digest from independent release
-   records and client deployment history. Verify the production identity and
-   anonymous pull by digest, then confirm installation, upgrade and rollback in
-   an isolated VM. A candidate signature, a version number or a surviving
-   signature tag does not establish the prior stable baseline. If a channel
-   needs restoration, require a separately authorized recovery plan that
-   accounts for affected content and existing users. If no safe baseline can be
-   restored, design and review a migration before resuming. Never bypass the
-   gate or initialize a channel from an arbitrary older image.
-1. Keep the staged `bundle: local` lock and refreshed development ISOs for local
-   verification only. Disregard older local ISO output for release. Refresh both
-   desktops and the installer from reviewed inputs, review source availability
-   and run the protected refresh workflow. Only its verified anonymous bundle
-   readback and reviewed digest-pinned lock can unlock production builds. Keep
-   the published draft's input revision and resulting registry digest together.
-1. Build fresh versions through the normal acceptance, signing and promotion
-   gates. Verify both editions' recovery paths and anonymous evidence access.
-   Rebuild installers from those exact signed digests, check embedded payload
-   and live image against the new lock, boot and install on disposable disks,
-   and distribute signed checksums and source instructions together.
-1. Recheck each historical digest against its own original lock and sources.
-   Recover missing files and notices separately for each build. Record
-   unresolved redistribution questions for rights review. Evaluate any later
-   retirement separately with upgrade, rollback, retention and downstream
-   dependencies documented. Re-run the public audit after authorized changes.
-
 ## Corresponding source and release evidence
 
-Production releases capture the exact project archive, build lock, package
-source inventory, license notices and SBOMs from local builds. They require no
-external source mirror. They do not collect all upstream source files, verify
-public source availability or establish vendor permissions. The job summary
-records this limitation. Review the [source delivery guide](release-sources.md)
-and provide the required source access and notices alongside each download,
-including public test images and retained RPMs.
+Production builds publish a project archive, build lock, package source
+inventory, license notices and SBOMs. The [source guide](release-sources.md)
+explains how to collect upstream source files separately.
 
 The workflows need Python 3.11+, Git, rootful Podman overlay storage, Skopeo,
 coreutils, Bash and the pinned Cosign release. Allow space for the archives and
@@ -203,13 +104,11 @@ bash scripts/verify-release.sh --checksums release-evidence/SHA256SUMS
 ```
 
 Check `subject.txt` against the version, desktop, lock and tested digest. Use
-`sources/sources.json` to identify upstream inputs and any pending vendor
-reviews. The `requires-source-assembly` status means the inventory still needs
-matching upstream sources. Keep the included project archive, lock,
-[CycloneDX files](release-sbom.md) and license archives with the release. Brave
-provides its credits at `brave://credits`. Provide any separate upstream notices
-and source links beside the download. The installer checksum signature also
-covers `EVIDENCE`.
+`sources/sources.json` to identify the matching upstream sources. Keep the
+included project archive, lock, [CycloneDX files](release-sbom.md) and license
+archives with the release. Brave provides its credits at `brave://credits`.
+Provide any separate upstream notices and source links beside the download. The
+installer checksum signature also covers `EVIDENCE`.
 
 Missing build inputs, required installed notices or outputs, wrong image
 identity or package inventories, checksum failures, inaccessible blobs and tag

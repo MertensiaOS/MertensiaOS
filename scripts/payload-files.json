@@ -1,5 +1,13 @@
 [
   [
+    "LICENSE",
+    "/usr/share/licenses/mertensiaos/LICENSE"
+  ],
+  [
+    "LICENSES",
+    "/usr/share/licenses/mertensiaos"
+  ],
+  [
     "system/licenses",
     "/usr/share/licenses/mertensiaos"
   ],

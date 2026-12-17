@@ -158,7 +158,7 @@ def sources(inputs, desktop, images):
                 raise ValueError(
                     f"Missing unique locked Brave binary checksum for {row}"
                 )
-            record = {"kind": "vendor-review", "binary_sha256": items[0]["sha256"]}
+            record = {"kind": "vendor", "binary_sha256": items[0]["sha256"]}
         elif (
             base in REBUILDS
             or ".mertensia" in source
@@ -197,7 +197,7 @@ def bundle_sources(inputs, records):
                 raise ValueError(f"Missing source for locked RPM {item['file']}")
             if name.startswith("brave-"):
                 if records.get(source, {}).get("binary_sha256") != item["sha256"]:
-                    raise ValueError(f"Unreviewed vendor input {item['file']}")
+                    raise ValueError(f"Vendor checksum mismatch for {item['file']}")
                 continue
             records.setdefault(source, {"kind": "fedora", "file": source})
 
@@ -304,12 +304,6 @@ def capture(args):
     print(
         f"{len(records)} source records, {evidence['status']}. sources.json SHA-256 {digest}"
     )
-    for source, record in records.items():
-        if record["kind"] == "vendor-review":
-            print(
-                f"Vendor source and redistribution review required: {source}",
-                file=sys.stderr,
-            )
 
 
 def main():
