@@ -1,24 +1,14 @@
 # Brave Origin
 
-MertensiaOS includes the native stable Brave Origin RPM. GNOME and Plasma open
-HTTP, HTTPS, HTML and XHTML with the upstream `brave-origin.desktop` entry.
-Choose another browser in the desktop’s default application settings. Origin
-stores profiles under `~/.config/BraveSoftware/Brave-Origin` inside the user's
-encrypted home. MertensiaOS passes `--skip-origin-startup-dialog` through both
-packaged desktop entries so the free Linux edition opens directly, including on
-a fresh profile. The [standalone build](https://brave.com/origin/) omits Brave's
-product analytics, usage ping and Web Discovery Project.
+MertensiaOS ships the stable Brave Origin RPM. Desktop launchers pass
+`--skip-origin-startup-dialog`. Profiles live in
+`~/.config/BraveSoftware/Brave-Origin` inside each encrypted home.
 
 ## System H.264 support
 
-Both desktops install Fedora's `noopenh264`. It supplies the shared library
-interface needed to load native applications, without implementing the codec.
-H.264 playback, recording, calls and remote desktop sessions that depend on that
-backend can fail or negotiate a different codec. This affects consumers such as
-FFmpeg, FreeRDP, libheif and Plasma's Qt WebEngine. Other backends, including
-hardware acceleration and applications with bundled codecs, have their own
-capabilities. The Brave Origin package and browser policy are unchanged by this
-substitution.
+Both desktops use Fedora® `noopenh264`, which provides a library interface
+without the codec. Apps that rely on it may fail to play or record H.264.
+Hardware and bundled codecs vary by application.
 
 ## Policies
 
@@ -42,15 +32,9 @@ defaults. For protected media, use Brave's
 
 ## Updates and rollback
 
-Brave Origin security fixes reach installed systems through signed bootc
-releases. They take effect after a restart. Every four hours, the upstream
-checker resolves Brave Origin from its stable repository with RPM signature
-checks, even when the Fedora® base digest is unchanged. Release builds install
-the verified RPM recorded in the reviewed build-input lock. See
-[automatic updates](updates.md) and [releases](releases.md).
-
-An OS rollback also rolls back Origin's executable while keeping the newer
-browser profile in the home. Resume browsing on a current patched release.
+Brave updates with the [OS](updates.md) and requires a restart. Rolling back
+restores the older executable but keeps the newer browser profile. Return to a
+patched release before resuming browsing.
 
 ## Source and redistribution
 
@@ -69,32 +53,17 @@ modified launchers remains unconfirmed. See
 
 ## Acceptance checks
 
-The [installed-system ISO probe](testing.md) exercises the upstream launcher as
-an unprivileged account. It checks effective policies, namespace and seccomp
-sandboxing, site isolation, local HTTP rendering and link navigation, site
-storage, and GNOME default handlers and user overrides. The release workflow
-repeats this probe after booting the exact signed candidate.
+The [ISO tests](testing.md) check policies, sandboxing, site isolation,
+rendering, storage and default handlers. In a logged-in session, also check
 
-For deeper troubleshooting and periodic desktop compatibility checks, use a
-normal installed GNOME session:
-
-1. Open a link from another app on a fresh profile and verify it opens directly.
-   Check that **New Window** and **New Incognito Window** also open directly
-   when Origin is closed. Check `brave://policy`, `brave://sandbox` and the
-   window system in `brave://gpu`. Open a local HTML file, then test downloads
-   and uploads.
-1. Test password save and retrieval after logout/login, an extension, video
-   calls, and PipeWire screen sharing with both approval and cancellation. Check
-   ordinary H.264/AAC and opt-in Widevine playback separately.
-1. Create distinct browser data in two homed accounts and verify it persists
-   separately across a restart. Change the default browser for one account and
-   verify the choice survives login and an update.
-1. With standard protection enabled, open **Database Manager** in
-   `brave://safe-browsing`. After the first scheduled refresh, reload the page
-   and verify that the database has populated. Open the phishing and malware
-   test pages linked by
-   [Brave's Safe Browsing guide](https://support.brave.app/hc/en-us/articles/15222663599629-Safe-Browsing-in-Brave).
-   Both should display an interstitial. Record the RPM version and results.
+- Links, local HTML, normal and private windows, downloads and uploads.
+- Password retrieval after sign-in, extensions, calls, screen-sharing approval
+  and cancellation, and H.264/AAC and Widevine playback.
+- Separate profiles across two accounts after restart, and persistence of
+  default browser changes after updates.
+- Database refresh in `brave://safe-browsing` and warnings on the official
+  [Safe Browsing test pages](https://support.brave.app/hc/en-us/articles/15222663599629-Safe-Browsing-in-Brave).
+  Record the RPM version and results.
 
 ______________________________________________________________________
 

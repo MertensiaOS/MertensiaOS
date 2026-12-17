@@ -30,68 +30,47 @@ For an existing installation, sign in and run:
 sudo mertensia-reseal-root --disable-tpm-unlock
 ```
 
-The tool verifies the saved root recovery key before removing TPM enrollments
-from the LUKS header, then checks that the key still works. The header is shared
-across OS deployments, so upgrades and rollbacks keep the manual unlock
-requirement. To restore automatic unlock, follow the reseal procedure below.
-
-Requiring manual unlock removes unattended TPM unlock. The standalone initramfs
-still needs a separate integrity solution. If you suspect boot files were
-changed, use trusted recovery media before entering the key.
+The tool checks the key before and after removing TPM unlock. The change
+persists across upgrades and rollbacks. To restore automatic unlock,
+[reseal the root volume](#tpm-or-secure-boot-changes). If you suspect boot files
+were changed, use trusted recovery media before entering the key.
 
 ## Interrupted installation
 
-On the **Installation stopped** screen, read **What to do next**. If the
-installer says it still has your recovery key, keep the computer running. Use
-the recovery command shown under **Error details** to save the key before
-restarting. The report tells you whether you can finish installation or only
-recover the key.
-
-If you need help, select **Copy error details** and save them somewhere outside
-the live session. See [support](../SUPPORT.md) before sharing the report.
+**Keep the computer running until you have saved the recovery key.** Restarting
+erases any keys held only in the live session. On **Installation stopped**, read
+**What to do next** and use the command shown under **Error details**. If you
+need help, copy the report outside the live session and follow the
+[support guidance](../SUPPORT.md) before sharing it.
 
 ### Installer recovery commands
 
-The installer keeps temporary keys in the root-only directory
-`/run/mertensia-install-state` until reboot. The commands below use the target's
-stable `/dev/disk/by-id/...` path shown in the installer.
+Use only the command offered by the installer, with the exact disk path from its
+report. Never delete temporary key files or change their permissions.
+
+**Finish installation.** `resume` checks the disk and unlock methods without
+repartitioning. Save the displayed key outside the live system, then type
+`confirm-recovery` and press Enter.
 
 ```sh
 pkexec /usr/libexec/mertensia-installer-helper resume --disk /dev/disk/by-id/REPLACE_WITH_TARGET
 ```
 
-`resume` never repartitions. It checks the disk identity and LUKS UUID, verifies
-unlock methods and shows the retained recovery key. Save it outside the live
-system, then type `confirm-recovery` and press Enter to finalize.
-
-If deployment creation did not finish, recover the key first:
+**Recover just the key.** If deployment failed, use `recover`. Save the key
+before entering `confirm-recovery`. This releases the retained state. The disk
+may still be unbootable, and reinstalling will erase it.
 
 ```sh
 pkexec /usr/libexec/mertensia-installer-helper recover --disk /dev/disk/by-id/REPLACE_WITH_TARGET
 ```
 
-Save the displayed key, then type `confirm-recovery` and press Enter. This
-completes key recovery and releases the retained state. A partial deployment may
-not be bootable. A fresh installation will erase the selected disk again. If you
-reboot before saving retained keys, the live session's temporary key files are
-lost.
-
-Never delete retained state or change its permissions to bypass a recovery
-error. The helper refuses another installation while a recoverable attempt is
-pending and prevents concurrent helpers from operating on the shared target or
-mapping.
-
-If formatting failed before an encrypted header was created, the error can
-instead offer `discard-prepared`. This command independently verifies the disk,
-partition and absence of an encrypted header before deleting unused key state:
+**Discard an unused preparation.** Only use `discard-prepared` when the
+installer offers it after formatting failed. The helper must confirm that the
+selected partition has no encrypted header before discarding unused keys.
 
 ```sh
 pkexec /usr/libexec/mertensia-installer-helper discard-prepared --disk /dev/disk/by-id/REPLACE_WITH_TARGET
 ```
-
-Use it only when offered by the helper. Any probe error, unreadable device or
-existing header prevents discarding. The diagnostic explicitly identifies when
-restarting an unused preparation attempt is safe.
 
 ## TPM or Secure Boot changes
 
@@ -107,28 +86,16 @@ Enter the root recovery key when prompted. The tool verifies it, replaces the
 TPM enrollment for the current Secure Boot state and retains the recovery slot.
 Restart and verify automatic unlock before putting the saved key away.
 
-On a sealed composefs boot, resealing requires the PCR policy supplied by the
-signed UKI. It binds unlock to that policy's signing key for PCR 11 and to the
-current Secure Boot and EFI companion measurements in PCRs 7, 12 and 13. The
-sealed UKI provides policy signatures for early root unlock and for enrollment
-from the running system. The disposable encrypted VM test confirmed recovery-key
-boot, signed-policy enrollment from the running system, and a subsequent boot
-that unlocked root through the same virtual TPM without prompting.
+For [experimental sealed images](building.md#owner-enrolled-uki-prototype),
+resealing also requires the signed UKI's PCR policy.
 
 ## Homes and account passwords
 
-Your home folder has its own encryption. Even an administrator needs your
-password to unlock it. If you forget the password, use a separate backup of your
-files. Another administrator can help you
-[create an account](accounts.md#add-a-user) to restore them into.
-
-While you can still sign in, copy important files to a separate drive or backup
-service and test that you can open them from there.
-
-First-boot account creation is retryable before its completion marker commits.
-Once the marker commits, the setup identity loses authorization and the app
-moves to login. If the handoff fails, restart as instructed on the completion
-screen. Your first account is already set up.
+While signed in, copy important files to a separate drive or backup service.
+Check that you can open the copies. If you forget your password, neither an
+administrator nor the root recovery key can unlock your home. Ask another
+administrator to [create an account](accounts.md#add-a-user) and restore your
+backup there.
 
 ## After an update fails
 

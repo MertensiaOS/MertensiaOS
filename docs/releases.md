@@ -1,17 +1,9 @@
 # Releases and updates
 
-## Plasma releases
-
-Lock changes on `main` trigger signed releases for both GNOME and Plasma. Each
-edition must pass its own acceptance gates. GNOME waits for the Plasma
-publication job to finish so the first Plasma promotion can use the verified
-GNOME baseline before that channel advances. If either edition fails, the other
-can still publish. Dispatch a fresh run to retry an edition after its baseline
-has advanced. Later Plasma releases use the previous Plasma release as their
-baseline. Plasma uses `plasma-testing` and `plasma-latest` in the same trusted
-repository. For signed Plasma installation media, select `plasma` in **Publish
-signed release** on `main` and enable `build_iso`. The release artifact contains
-`mertensiaos-plasma-installer.iso` and the same verification files as GNOME.
+Lock changes on `main` trigger independent GNOME and Plasma releases. Each
+edition must pass its own checks. GNOME uses `testing` and `latest`. Plasma uses
+`plasma-testing` and `plasma-latest`. Retry a failed edition with a fresh run if
+its baseline has advanced.
 
 ## Trust and credentials
 
@@ -52,11 +44,9 @@ Production builds publish a project archive, build lock, package source
 inventory, license notices and SBOMs. The [source guide](release-sources.md)
 explains how to collect upstream source files separately.
 
-The workflows need Python 3.11+, Git, rootful Podman overlay storage, Skopeo,
-coreutils, Bash and the pinned Cosign release. Allow space for the archives and
-anonymous registry readback. From a clean checkout of the build commit, for an
-existing local production image and unused external output directory, reproduce
-the checks with
+Use a clean checkout of the build commit and trusted final images in the rootful
+Podman store. Set `VERSION` to the full release tag, including any desktop
+prefix. Run these checks with Python 3.11+, Git, Bash and Skopeo.
 
 ```sh
 out="$(mktemp -d)"
@@ -76,13 +66,12 @@ notices for the live image too. For a staged refresh use the exact
 `lock-REVISION` and refresh images in the workflow. Development `--check-only`
 inventories omit the source archive and build lock.
 
-Only production payloads and installers publish signed evidence images in
-`ghcr.io/mertensiaos/mertensiaos-integration`. Test fixtures, candidates and
-dependency refreshes do not push separate evidence images. Keep `evidence-*`
-outside fixture cleanup. The workflow records the digest in the run summary. Use
-the full binary tag as `VERSION`, including any desktop prefix. Set `stage` to
-`payload` or `installer` and use the run ID and attempt from the successful
-workflow run.
+### Retrieve signed evidence
+
+Keep `evidence-*` tags outside fixture cleanup. Set `VERSION`, `RUN_ID` and
+`RUN_ATTEMPT` from the successful workflow. Choose the matching stage and
+desktop below. Set `EVIDENCE_DIGEST` from the release record or signed installer
+`EVIDENCE` and check it against the registry before copying.
 
 ```sh
 repo=ghcr.io/mertensiaos/mertensiaos-integration
@@ -103,42 +92,36 @@ bash scripts/verify-release.sh --checksums release-evidence/SHA256SUMS
 (cd release-evidence && sha256sum --check SHA256SUMS)
 ```
 
-Check `subject.txt` against the version, desktop, lock and tested digest. Use
-`sources/sources.json` to identify the matching upstream sources. Keep the
-included project archive, lock, [CycloneDX files](release-sbom.md) and license
-archives with the release. Brave provides its credits at `brave://credits`.
-Provide any separate upstream notices and source links beside the download. The
-installer checksum signature also covers `EVIDENCE`.
+Check `subject.txt` against the desktop, version, lock and tested digest. Retain
+the archive, lock, SBOMs, checksums and notices with the release. Use
+`sources/sources.json` to locate upstream sources. Publish required notices and
+source links alongside downloads. If publishing fails after evidence is signed,
+preserve the evidence and retry with a fresh version.
 
-Missing build inputs, required installed notices or outputs, wrong image
-identity or package inventories, checksum failures, inaccessible blobs and tag
-collisions stop the affected publication. Only the protected publication jobs
-can sign production evidence. A failed run can leave evidence without a binary.
-Preserve it and retry with a fresh version. The
-[Plasma smoke test](testing.md#plasma-acceptance) also uploads an unsigned
-development ISO for seven days on pull requests and manual runs. Temporary CI
-artifacts do not provide lasting source access.
+### Review the software bill of materials
+
+Each `*.cdx.json` covers one final container. Retain both payload and installer
+documents for an ISO. Validate them against the
+[CycloneDX 1.6 schema](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json)
+and its sibling schemas. Check image IDs, revision and lock against the release
+record. Local and registry manifest digests can differ.
+
+- The inventory covers installed RPMs, declared bundled components and selected
+  file hashes. It excludes historical layers, generated ISO structures, nested
+  initramfs contents and later downloads.
+- RPM license strings are declarations, not verified SPDX expressions. Review
+  missing suppliers, bundled licenses and unresolved file notices. Installed
+  notices live under `/usr/share/licenses/mertensiaos/`.
+- Never publish output from a failed scan. Review
+  [component licenses](../THIRD_PARTY.md) separately before distribution.
 
 ## Upstream changes
 
-**Check upstream build inputs** runs every four hours and supports manual
-dispatch from `main`. Its report compares the AMD64 Fedora bootc digest, stable
-Fedora and Brave RPM inputs, Chunkah and Image Builder with the
-[build-input lock](building.md#build-input-lock). It checks stable Bodhi
-advisories against the RPM inventory of signed `latest` and the proposed
-payload. This includes packages inherited from Fedora bootc. The report
-distinguishes fixes present in the proposed payload from advisories that have
-yet to reach it. A failed upstream or registry request fails the workflow.
-Unresolved security advisories appear at the top of the run summary and trigger
-a workflow warning even when the resolved inputs are unchanged. Once the enabled
-Fedora mirrors serve the fixed RPMs, dispatch the refresh to resolve them again.
-
-Review the run summary or download `upstream-input-report` for the complete
-package and advisory diff. If the inputs resolve differently, the workflow opens
-or updates one dependency refresh PR. PRs that include a Fedora security fix
-receive the `security` label. An unchanged resolution closes any outstanding
-refresh PR without changing its branch or the release channels. Dependabot
-proposes GitHub Actions updates separately.
+**Check upstream build inputs** runs every four hours or on demand from `main`.
+Review `upstream-input-report` for changes to the
+[build-input lock](building.md#build-input-lock) and unresolved Fedora security
+advisories. Rerun once mirrors have the fixes. The workflow maintains one
+refresh PR and labels security fixes. Dependabot handles Actions updates.
 
 Install a private GitHub App on this repository with **Contents**, **Pull
 requests** and **Issues** write access. Store its App ID as the Actions variable
@@ -147,22 +130,10 @@ requests** and **Issues** write access. Store its App ID as the Actions variable
 the RPM bundle and a short-lived app installation token to update the refresh
 PR.
 
-GitHub signs refresh commits and appends them to an
-`automation/refresh-build-inputs-<main SHA>` branch. The workflow checks the
-signature, parent and contents before reconciling the PR. Refreshes resolved
-against the same `main` revision reuse its branch and PR. When `main` advances,
-the next changed resolution starts a branch from the new revision and closes the
-superseded PR. Older branches remain available under the repository's branch
-deletion rule.
-
-The refresh verifies that both `ci.yml` and `iso-smoke.yml` start for the exact
-PR head, then uses the refresh app to request squash auto-merge. Enable
-auto-merge and squash merging in the repository settings. Require the source and
-payload checks in the `main` ruleset and keep the refresh app subject to that
-ruleset. GitHub waits for the checks and reviews required by `main`. ISO smoke
-runs on lock changes and gates the PR merge if its check is required. The
-release workflow independently requires the installation suite.
-[GitHub workflow-event authentication](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+Enable squash auto-merge and require the source and payload checks on `main`.
+Keep the refresh app subject to those rules. The workflow verifies the signed
+refresh commit and checks that CI and ISO smoke tests started for that revision
+before requesting auto-merge.
 
 ## Automated publication
 
@@ -172,32 +143,33 @@ build a single candidate manually, dispatch **Publish signed release** from
 tag. The default version includes the OS version, UTC date, workflow run number
 and attempt.
 
-1. The workflow builds a locked payload, rechunks it with the pinned Chunkah
-   container, and requires successful CI for the exact source commit. It runs
-   the installation, signed upgrade and Greenboot suites on disposable
-   integration fixtures.
-1. The acceptance job uses a disposable signing key for its fixtures and pushes
-   an immutable signed candidate to the integration repository under a
-   `candidate-*` tag. A separate VM boots the exact signed `latest` digest,
-   temporarily trusts that integration digest, and tests the upgrade and
-   rollback. If no `latest` exists, the gate uses signed `testing`. Signature
-   failures and registry errors fail the gate. After the gate passes, the
-   publisher verifies and copies the exact tested digest before signing it for
-   the production repository. The installed repository-matching policy continues
-   to work for existing clients.
-1. If requested, the workflow builds the distributable production ISO from the
-   same digest and lock. The signed `SHA256SUMS` covers the ISO, `EVIDENCE` and
-   `release.json`, which records the source commit, lock revision, inventory,
-   baseline and final OCI digest.
-1. After the gates and any requested ISO build succeed, the workflow advances
-   `testing` and then copies that same signed digest to `latest`. It checks the
-   ordering, current testing digest and stable baseline before moving the tags.
-   A failed upgrade gate can leave a signed tag in the integration repository
-   for diagnosis. A failure after production signing can leave an official
-   version tag that has passed the upgrade gate. Only the publication job
-   receives the production workflow's OIDC credential, after acceptance has
-   succeeded. It verifies the candidate again with the public key and exact
-   digest passed from acceptance. Both jobs require registry write access.
+1. Build the locked payload, rechunk it with the pinned Chunkah image and
+   require CI for the same commit. Run the
+   [installation, signed upgrade and recovery tests](testing.md) on disposable
+   fixtures.
+1. Sign the candidate with a disposable key in the integration repository. Test
+   the exact digest through upgrade and rollback from the signed baseline. Use
+   signed `testing` only when `latest` is absent. Signature or registry errors
+   stop publication.
+1. The publication job verifies the tested digest and key, copies the same
+   digest to production and signs it with the release workflow identity. Only
+   this job receives production signing credentials.
+1. Build any requested ISO, then advance the testing and stable tags in that
+   order. Check release order and baseline before promotion. A failed run can
+   leave a candidate or version tag without advancing the channels.
+
+### Rechunk a payload locally
+
+Run in the source image's Podman store with Skopeo, the payload validation
+dependencies and space for a temporary OCI layout. For rootful builds use
+`sudo`.
+
+```sh
+sudo bash scripts/rechunk-image.sh localhost/mertensiaos:base localhost/mertensiaos:rechunked
+```
+
+Rechunking changes the digest. Test, publish and sign the resulting image.
+Development builds normally keep their cached layers.
 
 ### Publish an installer
 
@@ -250,47 +222,11 @@ sudo bootc upgrade
 sudo systemctl reboot
 ```
 
-`upgrade` stages the image for the next boot. bootc verifies registry pulls
-against `/etc/containers/mertensia-bootc-policy.json`. The installed update
-reference follows the selected signed channel. A digest target remains pinned
-until it is explicitly switched. The bootc timer stages signed updates daily on
-unmetered connections. Users choose when to restart. See
-[automatic updates](updates.md) for controls, GNOME Software permission review
-and recovery acknowledgement.
-
-Greenboot evaluates local desktop readiness after an update and can initiate
-automatic retry reboots and rollback. This does not schedule update downloads.
-See [boot health](boot-health.md) for the checks, notifications and recovery
-limits.
-
-Before a manual rollback, disable automatic staging so it cannot replace the
-rollback with another upgrade. Then return to the previous deployment:
-
-```sh
-sudo systemctl disable --now bootc-fetch-apply-updates.timer
-sudo bootc rollback
-sudo systemctl reboot
-```
-
-Re-enable the timer when ready with
-`sudo systemctl enable --now bootc-fetch-apply-updates.timer`. After automatic
-Greenboot recovery, also run `sudo mertensia-update resume` when the problem has
-been resolved; this acknowledgement does not itself download or restart.
-
-If a new deployment cannot boot, choose the previous deployment in the firmware
-bootloader menu. Rollback does not undo changes to `/var` or encrypted homes;
-keep separate user-data backups. See [recovery](recovery.md) if firmware or
-Secure Boot changes cause the TPM to request the root recovery key.
-
-The release workflow additionally requires signed persistent/transient failure
-fixtures, automatic rollback, GRUB fallback, recovery-event publication and
-bounded first-install/unhealthy-fallback retries. See
-[automatic recovery tests](testing.md#automatic-greenboot-recovery).
-
-The release workflow requires the integration harness's signed update and
-rollback checks before promoting a channel. Ordinary offline CI ISO runs
-explicitly skip that coverage; the separate public signed fixture supplies it
-for a release.
+For automatic staging, timer settings and manual rollback, see the
+[update reference](update-reference.md#after-recovery-or-manual-rollback). If
+the deployment cannot boot, select the previous one in the boot menu and follow
+the [recovery guide](recovery.md). Rollback preserves changes to `/var` and
+encrypted homes.
 
 ______________________________________________________________________
 

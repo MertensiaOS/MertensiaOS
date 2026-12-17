@@ -4,10 +4,10 @@
 import argparse
 import sys
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 import mertensia.installer.ui as ui
+from preview_common import run_preview, save_preview
 
 Adw, Gio, GLib, Gtk = ui.Adw, ui.Gio, ui.GLib, ui.Gtk
 
@@ -35,25 +35,23 @@ DISKS = [
         "serial": "PREVIEW-002",
     },
 ]
+PROBE = {
+    "ok": True,
+    "architecture_ok": True,
+    "uefi": True,
+    "secure_boot": True,
+    "tpm2": True,
+    "memory_bytes": 3907680 * 1024,
+    "memory_ok": True,
+    "memory_recommended": True,
+}
+
 KEY = "ABCDEF-GHJKLM-NPQRST-UVWXYZ-234567-89ABCD-EFGHJK-LMNPQR"
 
 
 class PreviewWindow(ui.InstallerWindow):
     def _helper_once(self, command, callback):
-        data = (
-            {
-                "ok": True,
-                "architecture_ok": True,
-                "uefi": True,
-                "secure_boot": True,
-                "tpm2": True,
-                "memory_bytes": 3907680 * 1024,
-                "memory_ok": True,
-                "memory_recommended": True,
-            }
-            if command == "probe"
-            else {"event": "disks", "disks": DISKS}
-        )
+        data = PROBE if command == "probe" else {"event": "disks", "disks": DISKS}
         GLib.idle_add(callback, data)
 
     def _install(self):
@@ -88,9 +86,8 @@ def main():
         application_id="org.mertensia.Installer.Preview",
         flags=Gio.ApplicationFlags.NON_UNIQUE,
     )
-    errors = []
 
-    def activate(app):
+    def activate(app, schedule):
         Adw.StyleManager.get_default().set_color_scheme(
             Adw.ColorScheme.FORCE_DARK
             if args.theme == "dark"
@@ -101,7 +98,17 @@ def main():
         window.set_default_size(args.width, args.height)
         window.set_title("Installer preview - sample data")
         theme = Gtk.IconTheme.get_for_display(window.get_display())
-        for path in (ui.BRANDING / "icons").glob("*.svg"):
+        icons = ui.BRANDING / "icons/hicolor/scalable/actions"
+        for name in (
+            "check",
+            "computer",
+            "disk",
+            "install",
+            "key",
+            "pending",
+            "warning",
+        ):
+            path = icons / f"mertensia-{name}-symbolic.svg"
             assert theme.has_icon(path.stem), f"Missing icon: {path.stem}"
             icon = theme.lookup_icon(
                 path.stem,
@@ -115,18 +122,7 @@ def main():
             assert icon.get_file().get_basename() == path.name, (
                 f"Substituted icon: {path.stem}"
             )
-        window._probe_done(
-            {
-                "ok": True,
-                "architecture_ok": True,
-                "uefi": True,
-                "secure_boot": True,
-                "tpm2": True,
-                "memory_bytes": 3907680 * 1024,
-                "memory_ok": True,
-                "memory_recommended": True,
-            }
-        )
+        window._probe_done(PROBE)
         window._disks_done({"event": "disks", "disks": DISKS})
         window.disk_list.select_row(window.disk_list.get_row_at_index(0))
         window._show_confirmation()
@@ -156,35 +152,18 @@ def main():
             window.stack.set_transition_duration(0)
 
             def capture(page, bottom=False):
-                try:
-                    paintable = Gtk.WidgetPaintable.new(window)
-                    snapshot = Gtk.Snapshot.new()
-                    paintable.snapshot(
-                        snapshot, window.get_width(), window.get_height()
+                suffix = "-bottom" if bottom else ""
+                path = args.capture / f"{args.theme}-{args.width}-{page}{suffix}.png"
+                if not save_preview(window, path):
+                    raise RuntimeError(f"No rendered frame for {page}")
+                adjustment = window.stack.get_visible_child().get_vadjustment()
+                if not bottom and adjustment.get_upper() > adjustment.get_page_size():
+                    adjustment.set_value(
+                        adjustment.get_upper() - adjustment.get_page_size()
                     )
-                    texture = window.get_renderer().render_texture(
-                        snapshot.to_node(), None
-                    )
-                    suffix = "-bottom" if bottom else ""
-                    path = (
-                        args.capture / f"{args.theme}-{args.width}-{page}{suffix}.png"
-                    )
-                    assert texture.save_to_png(str(path))
-                    print(path, flush=True)
-                    adjustment = window.stack.get_visible_child().get_vadjustment()
-                    if (
-                        not bottom
-                        and adjustment.get_upper() > adjustment.get_page_size()
-                    ):
-                        adjustment.set_value(
-                            adjustment.get_upper() - adjustment.get_page_size()
-                        )
-                        GLib.timeout_add(250, capture, page, True)
-                        return False
-                    advance()
-                except Exception as error:
-                    errors.append(error)
-                    app.quit()
+                    schedule(250, capture, page, True)
+                    return False
+                advance()
                 return False
 
             def advance():
@@ -193,24 +172,12 @@ def main():
                     app.quit()
                     return False
                 window.stack.set_visible_child_name(page)
-                GLib.timeout_add(250, capture, page)
+                schedule(250, capture, page)
                 return False
 
-            GLib.timeout_add(300, advance)
+            schedule(300, advance)
 
-    app.connect("activate", activate)
-    # Fail closed if a future UI change bypasses the preview overrides.
-    with (
-        mock.patch.object(
-            ui.subprocess, "Popen", side_effect=RuntimeError("Preview blocks processes")
-        ),
-        mock.patch.object(
-            ui.subprocess, "run", side_effect=RuntimeError("Preview blocks processes")
-        ),
-    ):
-        app.run([])
-    if errors:
-        raise errors[0]
+    run_preview(app, activate, capture=args.capture)
 
 
 if __name__ == "__main__":

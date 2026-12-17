@@ -4,7 +4,6 @@
 import argparse
 import copy
 from pathlib import Path
-import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
@@ -13,7 +12,7 @@ from mertensia.accounts.ui import AccountsView, Adw, Gio, GLib, Gtk
 from mertensia.system.ui import SystemWindow
 from mertensia.updates.backend import UpdateError
 from mertensia.updates.ui import UpdatesView
-from gi.repository import Graphene
+from preview_common import run_preview, save_preview
 
 
 class UpdatesFixture:
@@ -57,21 +56,18 @@ def main():
     parser.add_argument("--theme", choices=("light", "dark"), default="light")
     parser.add_argument("--width", type=int, default=780)
     parser.add_argument("--height", type=int, default=760)
-    args = parser.parse_args()
+    preview(parser.parse_args())
+
+
+def preview(args, *, add_user=False):
     accounts, updates = Fixture(), UpdatesFixture()
-    errors = []
 
-    def forbidden(*_args, **_kwargs):
-        raise AssertionError("System preview attempted to run a host command")
-
-    # Fixture callbacks supply every system interaction, including restart.
-    subprocess.run = subprocess.Popen = forbidden
     app = Adw.Application(
         application_id="org.mertensia.System.Preview",
         flags=Gio.ApplicationFlags.NON_UNIQUE,
     )
 
-    def activate(app):
+    def activate(app, schedule):
         Gtk.Settings.get_default().set_property("gtk-icon-theme-name", "Adwaita")
         Adw.StyleManager.get_default().set_color_scheme(
             Adw.ColorScheme.FORCE_DARK
@@ -93,6 +89,8 @@ def main():
         window.set_default_size(args.width, args.height)
         window.present()
         if not args.capture:
+            if add_user:
+                window.show_page("accounts", add_user=True)
             return
         args.capture.mkdir(parents=True, exist_ok=True)
         steps = iter(
@@ -113,41 +111,27 @@ def main():
                 "unsupported",
             )
         )
+        if add_user:
+            steps = iter(("add-user",))
         view = window.updates
+        # Each step drives its own refresh. A background poll can clear the
+        # cancellation state between the failed request and its screenshot.
+        poll = GLib.MainContext.default().find_source_by_id(view.poll_source)
+        poll.set_ready_time(-1)
 
         def capture(name):
-            target = (
-                window.accounts.active_form.get_child()
-                if window.accounts.active_form
-                else window
-            )
-            paintable = Gtk.WidgetPaintable.new(target)
-            snapshot = Gtk.Snapshot.new()
-            paintable.snapshot(snapshot, target.get_width(), target.get_height())
-            node = snapshot.to_node()
-            if node is None:
-                window.queue_draw()
-                return False
-            filled = Gtk.Snapshot.new()
-            found, background = window.get_style_context().lookup_color(
-                "window_bg_color"
-            )
-            assert found
-            filled.append_color(
-                background,
-                Graphene.Rect().init(0, 0, target.get_width(), target.get_height()),
-            )
-            filled.append_node(node)
-            texture = window.get_renderer().render_texture(filled.to_node(), None)
             path = args.capture / f"system-{args.theme}-{name}.png"
-            assert texture.save_to_png(str(path))
-            print(path, flush=True)
-            return True
+            return save_preview(
+                window, path, form=window.accounts.active_form, background=True
+            )
 
         def advance():
             if view.busy or window.accounts.busy or not window.accounts.loaded:
                 return GLib.SOURCE_CONTINUE
             name = next(steps, None)
+            if name is None and add_user:
+                app.quit()
+                return GLib.SOURCE_REMOVE
             if name is None:
                 assert updates.operations == ["download", "resume", "disable"]
                 print(
@@ -224,43 +208,15 @@ def main():
                     assert not view.download_button.get_sensitive()
                 if not capture(name):
                     return GLib.SOURCE_CONTINUE
-                GLib.timeout_add(250, checked_advance)
+                schedule(250, advance)
                 return GLib.SOURCE_REMOVE
 
-            GLib.timeout_add(350, lambda: checked(after))
+            schedule(350, after)
             return GLib.SOURCE_REMOVE
 
-        def checked(callback):
-            try:
-                return callback()
-            except Exception as error:
-                errors.append(error)
-                app.quit()
-                return GLib.SOURCE_REMOVE
+        schedule(350, advance)
 
-        def checked_advance():
-            return checked(advance)
-
-        GLib.timeout_add(350, checked_advance)
-
-        def timed_out():
-            errors.append(RuntimeError("System preview timed out"))
-            app.quit()
-            return GLib.SOURCE_REMOVE
-
-        GLib.timeout_add_seconds(30, timed_out)
-
-    def checked_activate(app):
-        try:
-            activate(app)
-        except Exception as error:
-            errors.append(error)
-            app.quit()
-
-    app.connect("activate", checked_activate)
-    app.run([])
-    if errors:
-        raise errors[0]
+    run_preview(app, activate, capture=args.capture)
 
 
 if __name__ == "__main__":

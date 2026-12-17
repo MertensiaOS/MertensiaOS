@@ -1,11 +1,10 @@
 #!/usr/bin/python3
-"""First-boot and additional encrypted-account UI."""
+"""First-boot setup for the device and its first administrator."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import threading
 from pathlib import Path
@@ -14,16 +13,15 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
-from mertensia.ui.branding import BRANDING, load_brand_style
+from mertensia.accounts.validation import HOSTNAME_RE, account_error
+from mertensia.ui.branding import load_brand_style
 from mertensia.ui.session import foreground_setup
+from mertensia.ui.setup import SetupWindowBase, handle_exit, show_exit_dialog
 from .picker import RegionalPicker
-
-# Keep the regional API available to the developer previews.
 from .regions import (
     REGIONAL_FIELDS,
-    RegionalChoice,
     preferred_option,
     regional_choices,
     regional_options,
@@ -33,197 +31,110 @@ from .regions import (
 
 MARKER = Path("/var/lib/mertensia/firstboot-complete")
 HELPER = "/usr/libexec/mertensia-accounts-helper"
-MAX_PASSWORD_BYTES = 256
 
 
-def account_error(values: dict) -> tuple[str, str] | None:
-    if not values["real_name"].strip() or len(values["real_name"].strip()) > 128:
-        return "real_name", "Enter a full name (up to 128 characters)."
-    username = values["username"].strip()
-    if (
-        not re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", username)
-        or username == "mertensia-setup"
-    ):
-        return (
-            "username",
-            "Use up to 31 lowercase letters, numbers, underscores or hyphens. Start with a letter or underscore.",
-        )
-    password = values["password"]
-    try:
-        password_bytes = len(password.encode("utf-8"))
-    except UnicodeEncodeError:
-        return "password", "The password contains an unsupported character."
-    if len(password) < 8 or any(c in password for c in "\x00\n\r"):
-        return (
-            "password",
-            "Choose a password with at least 8 characters and no line breaks.",
-        )
-    if password_bytes > MAX_PASSWORD_BYTES:
-        return (
-            "password",
-            "Shorten the password to at most 256 bytes. Some characters use more than one byte.",
-        )
-    if password != values["confirm"]:
-        return "confirm", "The passwords do not match. Enter the same password again."
-    return None
-
-
-class SetupWindow(Adw.ApplicationWindow):
-    def __init__(self, app: Adw.Application, firstboot: bool):
-        super().__init__(
-            application=app,
-            title="MertensiaOS Setup" if firstboot else "Mertensia Accounts",
-        )
-        self.firstboot = firstboot
+class SetupWindow(SetupWindowBase):
+    def __init__(self, app: Adw.Application):
+        super().__init__(app, "MertensiaOS Setup", 900)
+        self.add_css_class("firstboot")
         self.busy = False
-        self._close_dialog = None
         self.entries = {}
         self.selectors = {}
         self.region_choices = {}
         self.selected_regions = {}
-        self.set_default_size(900, 760)
-        self.add_css_class("installer")
-        self.add_css_class("firstboot")
-        Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(
-            str(BRANDING / "icons")
-        )
-        if not firstboot:
-            self.set_icon_name("org.mertensia.Accounts")
-        self.style_manager = Adw.StyleManager.get_default()
-        self.css_provider = None
-        self._update_style()
-        self.style_manager.connect("notify::dark", self._update_style)
-        self.style_manager.connect("notify::high-contrast", self._update_style)
-        self.connect("close-request", self._close_requested)
-        if firstboot:
-            self.fullscreen()
-        toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar()
-        header.set_title_widget(
-            Gtk.Label(label="MertensiaOS", css_classes=["brand-name"])
-        )
-        header.add_css_class("flat")
-        toolbar.add_top_bar(header)
-        self.stack = Gtk.Stack(
-            transition_type=Gtk.StackTransitionType.CROSSFADE,
-            transition_duration=180,
-            vhomogeneous=False,
-            hhomogeneous=False,
-        )
-        toolbar.set_content(self.stack)
-        self.set_content(toolbar)
-        if firstboot:
-            box = self._page(
-                "device",
-                "Make this computer yours",
-                "Choose a device name and the regional settings for your system.",
-                "Step 1 of 2 · Your computer",
-                "mertensia-computer-symbolic",
-            )
-            group = Adw.PreferencesGroup(
-                title="Device",
-                description="The name used to identify this computer on your network.",
-            )
-            self._entry(group, "hostname", "Device name")
-            box.append(group)
-            group = Adw.PreferencesGroup(
-                title="Language and region",
-                description="Make yourself at home. You can change these later in Settings.",
-            )
-            icons = {
-                "locale": "preferences-desktop-locale-symbolic",
-                "keymap": "input-keyboard-symbolic",
-                "timezone": "alarm-symbolic",
-            }
-            for key, title, _default, _command in REGIONAL_FIELDS:
-                row = Adw.ActionRow(
-                    title=title,
-                    subtitle="Loading available options…",
-                    sensitive=False,
-                    activatable=True,
-                    subtitle_lines=2,
-                    use_markup=False,
-                )
-                row.add_prefix(
-                    Gtk.Image(
-                        icon_name=icons[key], pixel_size=20, css_classes=["accent"]
-                    )
-                )
-                row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
-                row.connect("activated", lambda _row, key=key: self._choose_region(key))
-                self.selectors[key] = row
-                group.add(row)
-            box.append(group)
-            self.time_preview = Gtk.Label(
-                xalign=0, wrap=True, visible=False, css_classes=["secondary-text"]
-            )
-            box.append(self.time_preview)
-            self.device_message = self._message(box)
-            self.retry_regions = Gtk.Button(
-                label="Retry loading settings", visible=False, halign=Gtk.Align.START
-            )
-            self.retry_regions.connect("clicked", self._load_regions)
-            box.append(self.retry_regions)
-            self.continue_button = self._actions(
-                box, ("Continue", self._next, "suggested-action")
-            )[0]
-            self.continue_button.set_sensitive(False)
-            self._load_regions()
-            self.clock_source = GLib.timeout_add_seconds(30, self._update_time_preview)
-            self.connect("unrealize", lambda *_: GLib.source_remove(self.clock_source))
         box = self._page(
-            "account",
-            "Create your account" if firstboot else "Create an account",
-            "Your password protects your personal files and unlocks your encrypted home."
-            if firstboot
-            else "Create an account for another person. Their password protects their personal files and unlocks their encrypted home.",
-            "Step 2 of 2 · Your account"
-            if firstboot
-            else "A private space of their own",
-            "mertensia-key-symbolic",
+            "device",
+            "Make this computer yours",
+            "Choose a device name and the regional settings for your system.",
+            "Step 1 of 2 · Your computer",
+            "mertensia-computer-symbolic",
         )
         group = Adw.PreferencesGroup(
-            title="About you" if firstboot else "About the new user"
+            title="Device",
+            description="The name used to identify this computer on your network.",
         )
+        self._entry(group, "hostname", "Device name")
+        box.append(group)
+        group = Adw.PreferencesGroup(
+            title="Language and region",
+            description="Make yourself at home. You can change these later in Settings.",
+        )
+        icons = {
+            "locale": "preferences-desktop-locale-symbolic",
+            "keymap": "input-keyboard-symbolic",
+            "timezone": "alarm-symbolic",
+        }
+        for key, title, _default, _command in REGIONAL_FIELDS:
+            row = Adw.ActionRow(
+                title=title,
+                subtitle="Loading available options…",
+                sensitive=False,
+                activatable=True,
+                subtitle_lines=2,
+                use_markup=False,
+            )
+            row.add_prefix(
+                Gtk.Image(icon_name=icons[key], pixel_size=20, css_classes=["accent"])
+            )
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            row.connect("activated", lambda _row, key=key: self._choose_region(key))
+            self.selectors[key] = row
+            group.add(row)
+        box.append(group)
+        self.time_preview = Gtk.Label(
+            xalign=0, wrap=True, visible=False, css_classes=["secondary-text"]
+        )
+        box.append(self.time_preview)
+        self.device_message = self._message(box)
+        self.retry_regions = Gtk.Button(
+            label="Retry loading settings", visible=False, halign=Gtk.Align.START
+        )
+        self.retry_regions.connect("clicked", self._load_regions)
+        box.append(self.retry_regions)
+        self.continue_button = self._actions(
+            box, ("Continue", self._next, "suggested-action")
+        )[0]
+        self.continue_button.set_sensitive(False)
+        self._load_regions()
+        self.clock_source = GLib.timeout_add_seconds(30, self._update_time_preview)
+        self.connect("unrealize", lambda *_: GLib.source_remove(self.clock_source))
+        box = self._page(
+            "account",
+            "Create your account",
+            "Your password protects your personal files and unlocks your encrypted home.",
+            "Step 2 of 2 · Your account",
+            "mertensia-key-symbolic",
+        )
+        group = Adw.PreferencesGroup(title="About you")
         self._entry(group, "real_name", "Full name")
         self._entry(group, "username", "Username")
         box.append(group)
         group = Adw.PreferencesGroup(
-            title="Protect your files" if firstboot else "Protect their files",
-            description="Use at least 8 characters. There is no separate recovery key for your home; keep your password somewhere safe."
-            if firstboot
-            else "Use at least 8 characters. Their encrypted home has no separate recovery key. Make sure they keep the password somewhere safe.",
+            title="Protect your files",
+            description="Use at least 8 characters. There is no separate recovery key for your home; keep your password somewhere safe.",
         )
         self._entry(group, "password", "Password", password=True)
         self._entry(group, "confirm", "Confirm password", password=True)
         box.append(group)
-        if not firstboot:
-            self.admin = Gtk.CheckButton(label="Make this user an administrator")
-            box.append(self.admin)
-        else:
-            box.append(
-                Gtk.Label(
-                    label="Your first account will be an administrator.",
-                    xalign=0,
-                    wrap=True,
-                    css_classes=["secondary-text"],
-                )
+        box.append(
+            Gtk.Label(
+                label="Your first account will be an administrator.",
+                xalign=0,
+                wrap=True,
+                css_classes=["secondary-text"],
             )
-        self.message = self._message(box)
-        actions = (
-            [("Back", lambda *_: self.stack.set_visible_child_name("device"), "flat")]
-            if firstboot
-            else []
         )
-        actions.append(("Create account", self._submit, "suggested-action"))
-        self.submit = self._actions(box, *actions)[-1]
+        self.message = self._message(box)
+        self.submit = self._actions(
+            box,
+            ("Back", lambda *_: self.stack.set_visible_child_name("device"), "flat"),
+            ("Create account", self._submit, "suggested-action"),
+        )[-1]
         box = self._page(
             "working",
-            "Creating your account" if firstboot else "Creating the account",
-            "Setting up your encrypted home. This may take a little while."
-            if firstboot
-            else "Setting up their encrypted home. This may take a little while.",
-            "Finishing setup" if firstboot else "Creating a private space",
+            "Creating your account",
+            "Setting up your encrypted home. This may take a little while.",
+            "Finishing setup",
             "mertensia-install-symbolic",
         )
         self.spinner = Gtk.Spinner(
@@ -232,67 +143,38 @@ class SetupWindow(Adw.ApplicationWindow):
         box.append(self.spinner)
         box = self._page(
             "complete",
-            "You’re all set" if firstboot else "Account created",
-            "Your encrypted account is ready. Use your new password to sign in."
-            if firstboot
-            else "Their encrypted account is ready. They can sign in with the password set here.",
-            "Welcome to MertensiaOS" if firstboot else "Ready to sign in",
+            "You’re all set",
+            "Your encrypted account is ready. Use your new password to sign in.",
+            "Welcome to MertensiaOS",
             "mertensia-check-symbolic",
         )
         self.completion_message = Gtk.Label(
-            label="Opening the sign-in screen…"
-            if firstboot
-            else "This user will appear on the sign-in screen.",
+            label="Opening the sign-in screen…",
             wrap=True,
             xalign=0,
             css_classes=["secondary-text"],
         )
         box.append(self.completion_message)
-        if not firstboot:
-            self._actions(box, ("Done", lambda *_: self.close(), "suggested-action"))
-        self.stack.set_visible_child_name("device" if firstboot else "account")
+        self.stack.set_visible_child_name("device")
 
     def _close_requested(self, *_args) -> bool:
-        # Additional-account management remains a normal closable desktop app.
-        if not self.firstboot:
-            return self.busy
         if self._close_dialog is not None:
             return True
-        if self.busy:
+        busy = self.busy
+        if busy:
             dialog = Adw.AlertDialog(
                 heading="Your account is being created",
                 body="Keep setup open until your encrypted account is ready.",
             )
-            dialog.add_response("return", "Return to setup")
         else:
             dialog = Adw.AlertDialog(
                 heading="Leave setup?",
                 body="You can return to setup, restart, or shut down this computer. Restarting or shutting down loses any unsaved setup choices.",
             )
-            dialog.add_response("return", "Return to setup")
-            dialog.add_response("restart", "Restart")
-            dialog.add_response("shutdown", "Shut down")
-            dialog.set_response_appearance(
-                "restart", Adw.ResponseAppearance.DESTRUCTIVE
-            )
-            dialog.set_response_appearance(
-                "shutdown", Adw.ResponseAppearance.DESTRUCTIVE
-            )
-        dialog.set_default_response("return")
-        dialog.set_close_response("return")
-        dialog.connect("response", self._close_response)
-        self._close_dialog = dialog
-        dialog.present(self)
-        return True
+        return show_exit_dialog(self, dialog, "Return to setup", busy)
 
     def _close_response(self, _dialog, response: str) -> None:
-        self._close_dialog = None
-        if self.busy:
-            return
-        if response in {"restart", "shutdown"}:
-            subprocess.Popen(
-                ["systemctl", "reboot" if response == "restart" else "poweroff"]
-            )
+        handle_exit(self, response, self.busy)
 
     def _update_style(self, *_args):
         if self.css_provider:
@@ -463,10 +345,7 @@ class SetupWindow(Adw.ApplicationWindow):
 
     def _next(self, *_args):
         hostname = self.entries["hostname"].get_text().strip()
-        if not re.fullmatch(
-            r"(?=.{1,253}$)(?!-)(?:[a-zA-Z0-9-]{1,63})(?<!-)(?:\.(?!-)[a-zA-Z0-9-]{1,63}(?<!-))*",
-            hostname,
-        ):
+        if not HOSTNAME_RE.fullmatch(hostname):
             self.device_message.set_text(
                 "Enter a device name using letters, numbers or hyphens. Start and end each part with a letter or number."
             )
@@ -499,10 +378,7 @@ class SetupWindow(Adw.ApplicationWindow):
             self.entries[key].grab_focus()
             return
         values.pop("confirm")
-        if self.firstboot:
-            values.update(self._regional_values())
-        values["firstboot"] = self.firstboot
-        values["admin"] = True if self.firstboot else self.admin.get_active()
+        values.update(self._regional_values(), firstboot=True, admin=True)
         self.submit.set_sensitive(False)
         self.busy = True
         self.message.set_visible(False)
@@ -564,27 +440,19 @@ class SetupWindow(Adw.ApplicationWindow):
 
 
 class SetupApp(Adw.Application):
-    def __init__(self, firstboot: bool):
-        super().__init__(
-            application_id="org.mertensia.Firstboot"
-            if firstboot
-            else "org.mertensia.Accounts"
-        )
-        self.firstboot = firstboot
+    def __init__(self):
+        super().__init__(application_id="org.mertensia.Firstboot")
 
     def do_activate(self):
-        if self.firstboot and MARKER.exists():
+        if MARKER.exists():
             self.quit()
             return
         if window := self.get_active_window():
             window.present()
             return
-        window = SetupWindow(self, self.firstboot)
-        if self.firstboot:
-            window.fullscreen()
+        window = SetupWindow(self)
         window.present()
-        if self.firstboot:
-            threading.Thread(target=foreground_setup, daemon=True).start()
+        threading.Thread(target=foreground_setup, daemon=True).start()
 
 
 def main() -> int:
@@ -595,7 +463,7 @@ def main() -> int:
         from mertensia.accounts.ui import main as accounts_main
 
         return accounts_main(["--add-user"])
-    return SetupApp(True).run()
+    return SetupApp().run()
 
 
 if __name__ == "__main__":

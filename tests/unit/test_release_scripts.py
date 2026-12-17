@@ -479,7 +479,6 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_version_is_validated_signed_and_verified_without_advancing_channels(self):
         result = self.publish()
         self.assertEqual(result.returncode, 0, result.stderr)
-        records = self.commands()
         validation = self.calls("podman", "run")[0]
         self.assertIn(LOCAL_IMAGE_ID, validation["args"])
         validation_script = validation["args"][validation["args"].index("-euc") + 1]

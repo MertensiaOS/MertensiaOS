@@ -317,7 +317,7 @@ def main() -> int:
     ) as error:
         _reply({"event": "error", "ok": False, "message": str(error)})
         return 1
-    except Exception as error:
+    except Exception:
         _reply(
             {
                 "event": "error",

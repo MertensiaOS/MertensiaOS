@@ -2,6 +2,9 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
+from mertensia.accounts.validation import account_error
+from mertensia.firstboot.regions import RegionalChoice
+
 
 class FirstbootTests(unittest.TestCase):
     @classmethod
@@ -25,7 +28,7 @@ class FirstbootTests(unittest.TestCase):
         )
 
     def test_valid_account(self):
-        self.assertIsNone(self.ui.account_error(self.values()))
+        self.assertIsNone(account_error(self.values()))
 
     def test_password_limit_counts_utf8_bytes(self):
         for password, accepted in (
@@ -36,9 +39,7 @@ class FirstbootTests(unittest.TestCase):
             ("a" * 8 + "\ud800", False),
         ):
             with self.subTest(password=repr(password)):
-                error = self.ui.account_error(
-                    self.values(password=password, confirm=password)
-                )
+                error = account_error(self.values(password=password, confirm=password))
                 if accepted:
                     self.assertIsNone(error)
                 else:
@@ -49,7 +50,7 @@ class FirstbootTests(unittest.TestCase):
         window = SimpleNamespace(
             selectors=dict.fromkeys(values),
             selected_regions={
-                key: self.ui.RegionalChoice(value, "Friendly name", "Native name")
+                key: RegionalChoice(value, "Friendly name", "Native name")
                 for key, value in values.items()
             },
         )
@@ -87,9 +88,7 @@ class FirstbootTests(unittest.TestCase):
             ("confirm", "different"),
         ):
             with self.subTest(key=key, value=value):
-                self.assertEqual(
-                    self.ui.account_error(self.values(**{key: value}))[0], key
-                )
+                self.assertEqual(account_error(self.values(**{key: value}))[0], key)
 
     def test_duplicate_submission_is_ignored(self):
         window = SimpleNamespace(busy=True)
@@ -101,7 +100,6 @@ class FirstbootTests(unittest.TestCase):
         for busy in (False, True):
             with self.subTest(busy=busy):
                 window = SimpleNamespace(
-                    firstboot=True,
                     busy=busy,
                     _close_dialog=None,
                     _close_response=mock.Mock(),
@@ -124,10 +122,15 @@ class FirstbootTests(unittest.TestCase):
                     self.assertTrue(self.ui.SetupWindow._close_requested(window))
                     repeated.assert_not_called()
 
-    def test_add_user_window_can_close_unless_creating_an_account(self):
-        for busy in (False, True):
-            window = SimpleNamespace(firstboot=False, busy=busy)
-            self.assertEqual(self.ui.SetupWindow._close_requested(window), busy)
+    def test_add_user_opens_accounts_without_starting_setup(self):
+        with (
+            mock.patch("sys.argv", ["mertensia-firstboot", "--add-user"]),
+            mock.patch("mertensia.accounts.ui.main", return_value=0) as accounts,
+            mock.patch.object(self.ui, "SetupApp") as setup,
+        ):
+            self.assertEqual(self.ui.main(), 0)
+            accounts.assert_called_once_with(["--add-user"])
+            setup.assert_not_called()
 
     def test_firstboot_power_choices_recheck_account_creation(self):
         for busy in (False, True):

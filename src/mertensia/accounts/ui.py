@@ -21,7 +21,7 @@ from .client import (
     current_identity,
     error_message,
 )
-from .validation import RequestError, validate_password
+from .validation import RequestError, account_error, validate_password
 
 
 def language_name(code):
@@ -514,8 +514,6 @@ class AccountsView(Adw.Bin):
         form.group.add(administrator)
 
         def submit(*_args):
-            from mertensia.firstboot.ui import account_error
-
             values = {key: entry.get_text() for key, entry in form.fields.items()}
             error = account_error(values)
             if error:

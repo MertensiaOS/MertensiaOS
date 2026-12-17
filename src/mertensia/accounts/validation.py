@@ -55,6 +55,35 @@ def validate_password(password: Any) -> None:
         raise RequestError("password is invalid")
 
 
+def account_error(values: dict) -> tuple[str, str] | None:
+    if not values["real_name"].strip() or len(values["real_name"].strip()) > 128:
+        return "real_name", "Enter a full name (up to 128 characters)."
+    username = values["username"].strip()
+    if not USERNAME_RE.fullmatch(username) or username == SETUP_USER:
+        return (
+            "username",
+            "Use up to 31 lowercase letters, numbers, underscores or hyphens. Start with a letter or underscore.",
+        )
+    password = values["password"]
+    try:
+        password_bytes = len(password.encode("utf-8"))
+    except UnicodeEncodeError:
+        return "password", "The password contains an unsupported character."
+    if len(password) < 8 or any(c in password for c in "\x00\n\r"):
+        return (
+            "password",
+            "Choose a password with at least 8 characters and no line breaks.",
+        )
+    if password_bytes > MAX_PASSWORD_BYTES:
+        return (
+            "password",
+            "Shorten the password to at most 256 bytes. Some characters use more than one byte.",
+        )
+    if password != values["confirm"]:
+        return "confirm", "The passwords do not match. Enter the same password again."
+    return None
+
+
 def validate_request(data: Any, initial_setup: bool) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise RequestError("request must be a JSON object")

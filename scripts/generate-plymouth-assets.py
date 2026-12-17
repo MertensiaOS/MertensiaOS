@@ -63,7 +63,9 @@ def generate(output):
     surface.write_to_png(str(output / "bullet.png"))
 
     # Reuse the symbolic key master without changing GTK's source artwork.
-    source = (ROOT / "branding/icons/mertensia-key-symbolic.svg").read_text()
+    source = (
+        ROOT / "branding/icons/hicolor/scalable/actions/mertensia-key-symbolic.svg"
+    ).read_text()
     key = Rsvg.Handle.new_from_data(source.replace("#2e3436", palette["tint"]).encode())
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 35, 44)
     viewport.x, viewport.y, viewport.width, viewport.height = 5, 10, 24, 24

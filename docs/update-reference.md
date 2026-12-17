@@ -18,37 +18,18 @@ view.
 
 ## Application update policy
 
-Use **Discover** on Plasma or **Software** on GNOME for Flathub apps. GNOME
-Software handles background updates on both desktops, with its native daily
-checks, network and power policy. Downloads may be deferred. It does not run in
-the setup session or the live installer. User installations become accessible
-when their encrypted home is unlocked at login.
-
-Updates with unchanged or reduced permissions can install automatically. An
-update requesting additional permissions remains pending and is marked
-accordingly. Open the app's update details to review the new access before
-manually updating it. Discover compares permissions independently and may show
-different results. For the background updater's classification on Plasma, open
-`gnome-software --mode=updates`. The Plasma edition omits the Discover notifier
-and its unattended update scheduler to avoid a second automatic update path.
-
-Neither store requires opening these details before a manual update. **Update
-All** can approve pending permission changes, so inspect flagged apps first.
-Portal prompts and local permission overrides are separate Flatpak features.
-
-Use Software's update preferences to turn automatic application updates and
-notifications on or off. Software manages apps only; its status does not report
-whether the OS image is current. Running applications use their new version the
-next time they start; automatic updates do not close applications.
+GNOME Software runs background Flatpak updates on both desktops, except during
+setup and live installation. User installations become available when the home
+unlocks. Plasma omits Discover's unattended scheduler to avoid duplicate
+updates. See [app permissions](updates.md#application-updates-and-permissions)
+for review and notification settings.
 
 ## OS staging and restart
 
-The packaged `bootc-fetch-apply-updates.timer` checks daily, catches up missed
-runs after boot, and adds up to one hour of random delay. Its service is
-overridden to run `mertensia-update stage`, which calls `bootc upgrade` without
-`--apply`. Updates activate on the next normal restart. Each user receives one
-notification per staged digest: “An OS update is ready. Restart when
-convenient.”
+The `bootc-fetch-apply-updates.timer` runs daily with up to an hour of random
+delay and catches up missed runs after boot. Its service calls
+`mertensia-update stage`. Users receive one notification per staged digest and
+choose when to restart.
 
 Staging requires successful Greenboot checks and completed recovery collection.
 It defers on offline, metered or unknown connections, and accepts
@@ -57,12 +38,8 @@ staged deployments, queued manual rollbacks and digest pins. Local development
 references and references without container signature policy enforcement are
 skipped. Live installers and direct development VM images mask the updater.
 
-The installed signed channel and container policy remain authoritative.
-Signature rejection, download failure and insufficient storage leave the running
-OS in place and do not affect boot-health checks. Failures retry on the next
-scheduled run; after fixing connectivity or storage, an administrator can
-trigger an earlier attempt. Automatic staging does not request a restart,
-although Greenboot can still restart to recover from a failed boot.
+Failed checks leave the running deployment in place. Inspect the status and
+journal before starting a new attempt.
 
 ```sh
 mertensia-update status
@@ -72,21 +49,12 @@ journalctl -u bootc-fetch-apply-updates.service
 sudo systemctl start bootc-fetch-apply-updates.service
 ```
 
-`status` prints JSON. For desktop users, it reads the public status file; root
-refreshes that file from bootc. The record contains its boot ID, staged digest,
-running/staged image version and digest summaries, queued rollback flag, pending
-recovery event ID, last attempt/check timestamps, activity and the last
-deferral/failure reason. `attempt.json` preserves attempt history across status
-refreshes and boots; a status refresh alone never records a successful channel
-check. The desktop also reads systemd's timer and service state, so an old
-download record cannot appear as a still-running download. State lives in
-`/var/lib/mertensia/updates/`; only root can write it. Notifications ignore
-records from older boots and retry if the notification service is unavailable.
-The publisher runs after boot health collection and whenever bootc activates
-`bootc-status-updated.target`. Manual bootc upgrades, rollbacks and removal of
-staged deployments therefore refresh the desktop record without waiting for the
-automatic update timer. The publisher only reads status; it does not stage an
-update or request a restart.
+`status` prints JSON. Desktop users read the public record under
+`/var/lib/mertensia/updates/`. Root refreshes it from bootc. The publisher runs
+after boot health collection and on `bootc-status-updated.target`. It records
+boot and deployment identity, staged updates, queued rollback and recovery
+state. `attempt.json` retains the last check, activity and reason for deferral
+or failure. Refreshing status alone does not check the channel.
 
 To disable or enable automatic OS staging:
 
