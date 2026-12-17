@@ -1,7 +1,6 @@
 from pathlib import Path
 import runpy
 import subprocess
-import tempfile
 import unittest
 
 import yaml

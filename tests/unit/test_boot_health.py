@@ -209,14 +209,17 @@ class RecoveryEventTests(unittest.TestCase):
         )
         self.assertFalse(backend.confirmed_fallback([], ["Rollback successful"]))
 
+    def healthy_service(self):
+        return mock.patch.object(
+            backend,
+            "service_state",
+            return_value={"ActiveState": "active", "Result": "success"},
+        )
+
     def test_collector_writes_readable_event_only_after_health_succeeds(self):
         digest = self.record["restored_image_digest"]
         with (
-            mock.patch.object(
-                backend,
-                "service_state",
-                return_value={"ActiveState": "active", "Result": "success"},
-            ),
+            self.healthy_service(),
             mock.patch.object(
                 backend,
                 "journal_messages",
@@ -250,11 +253,7 @@ class RecoveryEventTests(unittest.TestCase):
 
     def test_normal_and_first_boot_do_not_publish_events(self):
         with (
-            mock.patch.object(
-                backend,
-                "service_state",
-                return_value={"ActiveState": "active", "Result": "success"},
-            ),
+            self.healthy_service(),
             mock.patch.object(
                 backend,
                 "journal_messages",
@@ -280,11 +279,7 @@ class RecoveryEventTests(unittest.TestCase):
             "FALLBACK BOOT DETECTED! Default bootc deployment has been rolled back."
         )
         with (
-            mock.patch.object(
-                backend,
-                "service_state",
-                return_value={"ActiveState": "active", "Result": "success"},
-            ),
+            self.healthy_service(),
             mock.patch.object(
                 backend,
                 "journal_messages",
