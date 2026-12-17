@@ -32,27 +32,27 @@ recovery works on an installed, encrypted system.
 ## Retry and rollback behavior
 
 Greenboot owns the GRUB retry counter and boot-success flags. MertensiaOS sets
-`GREENBOOT_MAX_BOOT_ATTEMPTS=3` in `/etc/greenboot/greenboot.conf`, retaining the
-packaged implementation's retry behavior. This is a retry budget, not a promise
-that the initial failed boot counts as one of three total boots. The
+`GREENBOOT_MAX_BOOT_ATTEMPTS=3` in `/etc/greenboot/greenboot.conf`, retaining
+the packaged implementation's retry behavior. This is a retry budget, not a
+promise that the initial failed boot counts as one of three total boots. The
 competing boot-success service and user timer are masked.
 
 On a failed health check, Greenboot retries and, when the budget is exhausted
 and a rollback trigger exists, requests `bootc rollback`. A successful boot
-clears the retry counter. The installed GRUB fragment also permits fallback
-when GRUB cannot load an updated boot entry. Greenboot makes a detected fallback
+clears the retry counter. The installed GRUB fragment also permits fallback when
+GRUB cannot load an updated boot entry. Greenboot makes a detected fallback
 permanent. The automatic recovery tests exercise both paths.
 
 A fresh installation has no previous deployment to restore. A failed fallback
 can also require manual intervention. These cases must stop after bounded
 retries. The installer writes a GRUB configuration that selects the previous
-menu entry after retry exhaustion only when Greenboot has armed a rollback.
-The release tests check that a repaired installation boots after manual
-intervention. Firmware failures, an unavailable encrypted root or a hung
-kernel can prevent Greenboot from running. A hang may require a reset before
-another attempt, and a kernel panic is not equivalent to GRUB failing to load
-a boot entry. Recovery is not a watchdog or a guarantee against every
-pre-userspace failure.
+menu entry after retry exhaustion only when Greenboot has armed a rollback. The
+release tests check that a repaired installation boots after manual
+intervention. Firmware failures, an unavailable encrypted root or a hung kernel
+can prevent Greenboot from running. A hang may require a reset before another
+attempt, and a kernel panic is not equivalent to GRUB failing to load a boot
+entry. Recovery is not a watchdog or a guarantee against every pre-userspace
+failure.
 
 Rollback preserves `/var` and encrypted homes. Keep separate data backups. The
 root recovery key and TPM recovery procedures are described in
@@ -67,18 +67,19 @@ restored image digest. Event collection never controls boot success.
 
 At login, each ordinary GNOME user receives:
 
-> MertensiaOS restored the previous OS version because an update could not start correctly.
+> MertensiaOS restored the previous OS version because an update could not start
+> correctly.
 
 The recovery notification also explains that automatic OS updates pause. Click
 it to open Mertensia System's OS Updates view, review the failure, and use
 **Resume Updates…** as an administrator. The CLI equivalent is
 `sudo mertensia-update resume`. The notifier also watches for events recorded
 after login. It remembers the last delivered event in
-`$XDG_STATE_HOME/mertensia/boot-health-notification.json`
-(normally `~/.local/state/mertensia/boot-health-notification.json`). Each user
-sees an event once. An unavailable notification service leaves the event pending
-for retry. The setup account is excluded; normal boots, healthy updates and
-manual rollbacks do not create notifications. The latest recovery event remains
+`$XDG_STATE_HOME/mertensia/boot-health-notification.json` (normally
+`~/.local/state/mertensia/boot-health-notification.json`). Each user sees an
+event once. An unavailable notification service leaves the event pending for
+retry. The setup account is excluded; normal boots, healthy updates and manual
+rollbacks do not create notifications. The latest recovery event remains
 available to users who have not yet logged in.
 
 ## Inspect and configure
@@ -94,10 +95,10 @@ journalctl -b -u mertensia-boot-health-status.service
 ```
 
 The event file does not exist until the first confirmed automatic recovery.
-Greenboot also writes `/etc/motd.d/boot-status`. Persistent journaling is enabled
-with a 128 MiB journal limit so previous-boot rollback diagnostics survive.
-Health-check output reports local service states without home records, account
-passwords or recovery keys.
+Greenboot also writes `/etc/motd.d/boot-status`. Persistent journaling is
+enabled with a 128 MiB journal limit so previous-boot rollback diagnostics
+survive. Health-check output reports local service states without home records,
+account passwords or recovery keys.
 
 Administrators can change the retry budget in `/etc/greenboot/greenboot.conf`.
 To exclude the MertensiaOS desktop check temporarily, add its exact basename:
@@ -108,9 +109,10 @@ DISABLED_HEALTHCHECKS=("50-mertensia-desktop.sh")
 
 This removes the desktop check from the acceptance criteria, so use it only
 while diagnosing a failed system. Remove that entry to restore the check.
-Greenboot also supports administrator checks in `/etc/greenboot/check/required.d`
-and non-blocking checks in `/etc/greenboot/check/wanted.d`. Changes take effect
-on the next boot; the packaged health service refuses manual restarts.
+Greenboot also supports administrator checks in
+`/etc/greenboot/check/required.d` and non-blocking checks in
+`/etc/greenboot/check/wanted.d`. Changes take effect on the next boot; the
+packaged health service refuses manual restarts.
 
 If recovery fails, select a working deployment in GRUB, inspect the journal and
 use `sudo bootc rollback` followed by a reboot as appropriate. If no deployment
@@ -118,7 +120,7 @@ can unlock root or reach userspace, use the live installer and the documented
 root recovery procedures. Changing TPM or Secure Boot state may require the
 saved root recovery key regardless of Greenboot.
 
----
+______________________________________________________________________
 
 Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
 United States and other countries.

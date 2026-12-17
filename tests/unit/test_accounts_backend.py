@@ -12,8 +12,12 @@ from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
-from mertensia.accounts import backend as accounts, operations as system_ops, state as storage, validation
-
+from mertensia.accounts import (
+    backend as accounts,
+    operations as system_ops,
+    state as storage,
+    validation,
+)
 
 
 def setup_request(username="alice", firstboot=True):
@@ -119,13 +123,23 @@ class AccountBackendStaticTests(unittest.TestCase):
     def test_local_user_and_group_conflicts_are_rejected(self):
         operations = accounts.SystemOperations()
         for user_exists, group_exists in ((True, False), (False, True), (False, False)):
-            with self.subTest(user_exists=user_exists, group_exists=group_exists), mock.patch.object(
-                accounts.pwd, "getpwnam", side_effect=None if user_exists else KeyError
-            ), mock.patch.object(
-                accounts.grp, "getgrnam", side_effect=None if group_exists else KeyError
+            with (
+                self.subTest(user_exists=user_exists, group_exists=group_exists),
+                mock.patch.object(
+                    accounts.pwd,
+                    "getpwnam",
+                    side_effect=None if user_exists else KeyError,
+                ),
+                mock.patch.object(
+                    accounts.grp,
+                    "getgrnam",
+                    side_effect=None if group_exists else KeyError,
+                ),
             ):
                 if user_exists or group_exists:
-                    with self.assertRaisesRegex(accounts.RequestError, "already in use"):
+                    with self.assertRaisesRegex(
+                        accounts.RequestError, "already in use"
+                    ):
                         operations.ensure_name_available("candidate")
                 else:
                     operations.ensure_name_available("candidate")
@@ -141,13 +155,16 @@ class AccountBackendStaticTests(unittest.TestCase):
             with self.subTest(password_bytes=len(password.encode("utf-8"))):
                 hashed = system_ops.hash_password(password).encode("ascii")
                 self.assertEqual(crypt(password.encode("utf-8"), hashed), hashed)
-                self.assertNotEqual(crypt(password[:-1].encode("utf-8"), hashed), hashed)
+                self.assertNotEqual(
+                    crypt(password[:-1].encode("utf-8"), hashed), hashed
+                )
 
     def test_hashing_rejects_oversized_password_before_invoking_openssl(self):
         for password in ("a" * 257, "é" * 129):
-            with self.subTest(password_bytes=len(password.encode("utf-8"))), mock.patch.object(
-                accounts.subprocess, "run"
-            ) as run:
+            with (
+                self.subTest(password_bytes=len(password.encode("utf-8"))),
+                mock.patch.object(accounts.subprocess, "run") as run,
+            ):
                 with self.assertRaisesRegex(accounts.RequestError, "256 UTF-8 bytes"):
                     system_ops.hash_password(password)
                 run.assert_not_called()
@@ -158,8 +175,12 @@ class AccountBackendStaticTests(unittest.TestCase):
         self.assertIn("DefaultFileSystemType=ext4", config)
 
     def test_polkit_setup_access_checks_lifecycle(self):
-        rule = (ROOT / "system/config/polkit/49-mertensia-accounts.rules").read_text(encoding="utf-8")
-        checker = (ROOT / "system/bin/mertensia-setup-authorized").read_text(encoding="utf-8")
+        rule = (ROOT / "system/config/polkit/49-mertensia-accounts.rules").read_text(
+            encoding="utf-8"
+        )
+        checker = (ROOT / "system/bin/mertensia-setup-authorized").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("mertensia-setup-authorized", rule)
         self.assertIn("firstboot-complete", checker)
         self.assertIn("setup-account-disabled", checker)
@@ -167,17 +188,21 @@ class AccountBackendStaticTests(unittest.TestCase):
         self.assertIn("polkit.Result.NO", rule)
 
     def test_retirement_recovery_is_enabled_in_the_image(self):
-        containerfile = (ROOT / "scripts/configure-payload.sh").read_text(encoding="utf-8")
-        self.assertIn("systemctl enable mertensia-firstboot-retire.path", containerfile)
-        service = (ROOT / "system/config/systemd/mertensia-firstboot-retire.service").read_text(
+        containerfile = (ROOT / "scripts/configure-payload.sh").read_text(
             encoding="utf-8"
         )
+        self.assertIn("systemctl enable mertensia-firstboot-retire.path", containerfile)
+        service = (
+            ROOT / "system/config/systemd/mertensia-firstboot-retire.service"
+        ).read_text(encoding="utf-8")
         self.assertIn("--retire-setup-account", service)
 
     def test_homed_create_uses_one_complete_user_record(self):
         operations = accounts.SystemOperations()
         operations._manager = SimpleNamespace(CreateHome=mock.Mock())
-        with mock.patch.object(system_ops, "hash_password", return_value="$6$test-hash"):
+        with mock.patch.object(
+            system_ops, "hash_password", return_value="$6$test-hash"
+        ):
             operations.create_home(
                 {
                     "username": "alice",
@@ -198,7 +223,9 @@ class AccountBackendStaticTests(unittest.TestCase):
 
     def test_password_hash_is_not_passed_in_argv(self):
         completed = SimpleNamespace(stdout="$6$generated\n")
-        with mock.patch.object(accounts.subprocess, "run", return_value=completed) as run:
+        with mock.patch.object(
+            accounts.subprocess, "run", return_value=completed
+        ) as run:
             self.assertEqual(system_ops.hash_password("secret value"), "$6$generated")
         self.assertNotIn("secret value", run.call_args.args[0])
         self.assertEqual(run.call_args.kwargs["input"], "secret value\n")
@@ -213,11 +240,19 @@ class AccountBackendStaticTests(unittest.TestCase):
 
     def test_home_timeout_does_not_resubmit_or_report_a_wrong_password(self):
         operations = accounts.SystemOperations()
-        timeout = system_ops.dbus.DBusException(name="org.freedesktop.DBus.Error.NoReply")
-        operations._manager = SimpleNamespace(CreateHome=mock.Mock(side_effect=timeout),
-                                               AuthenticateHome=mock.Mock(side_effect=timeout))
-        with mock.patch.object(system_ops, "hash_password", return_value="$6$test-hash"), \
-             self.assertRaisesRegex(validation.RequestError, "same username and password"):
+        timeout = system_ops.dbus.DBusException(
+            name="org.freedesktop.DBus.Error.NoReply"
+        )
+        operations._manager = SimpleNamespace(
+            CreateHome=mock.Mock(side_effect=timeout),
+            AuthenticateHome=mock.Mock(side_effect=timeout),
+        )
+        with (
+            mock.patch.object(system_ops, "hash_password", return_value="$6$test-hash"),
+            self.assertRaisesRegex(
+                validation.RequestError, "same username and password"
+            ),
+        ):
             operations.create_home(setup_request() | {"admin": True})
         operations.manager.CreateHome.assert_called_once()
         with self.assertRaisesRegex(validation.RequestError, "timed out"):
@@ -226,15 +261,21 @@ class AccountBackendStaticTests(unittest.TestCase):
 
 class CallerIdentityTests(unittest.TestCase):
     def test_missing_or_malformed_pkexec_identity_fails_closed(self):
-        for environment in ({}, {"PKEXEC_UID": ""}, {"PKEXEC_UID": "12x"}, {"PKEXEC_UID": "0"}):
+        for environment in (
+            {},
+            {"PKEXEC_UID": ""},
+            {"PKEXEC_UID": "12x"},
+            {"PKEXEC_UID": "0"},
+        ):
             with self.subTest(environment=environment):
                 with self.assertRaises(accounts.RequestError):
                     accounts.identify_pkexec_caller(environment)
 
     def test_pkexec_uid_resolves_original_user(self):
         passwd = SimpleNamespace(pw_uid=1001, pw_name="owner", pw_gid=1001)
-        with mock.patch.object(accounts.pwd, "getpwuid", return_value=passwd), mock.patch.object(
-            accounts, "_is_administrator", return_value=True
+        with (
+            mock.patch.object(accounts.pwd, "getpwuid", return_value=passwd),
+            mock.patch.object(accounts, "_is_administrator", return_value=True),
         ):
             caller = accounts.identify_pkexec_caller({"PKEXEC_UID": "1001"})
         self.assertEqual(caller, accounts.Caller(1001, "owner", True))
@@ -246,7 +287,10 @@ class AccountLifecycleTests(BackendTestCase):
         for plasma in (False, True):
             if plasma:
                 self.paths.plasma_session.touch()
-            with self.subTest(plasma=plasma), mock.patch.object(system_ops.subprocess, "run"):
+            with (
+                self.subTest(plasma=plasma),
+                mock.patch.object(system_ops.subprocess, "run"),
+            ):
                 operations.retire_setup_account(self.paths)
                 config = self.paths.gdm_config.read_text()
                 self.assertIn("AutomaticLoginEnable=False", config)
@@ -255,36 +299,61 @@ class AccountLifecycleTests(BackendTestCase):
     def run_setup_helper(self, operations):
         process_request = accounts.process_request
         output = io.StringIO()
-        with mock.patch.object(accounts.os, "geteuid", return_value=0), \
-             mock.patch.object(accounts, "identify_pkexec_caller", return_value=self.setup_caller), \
-             mock.patch.object(accounts, "process_request", side_effect=lambda request, caller:
-                               process_request(request, caller, self.paths, operations)), \
-             mock.patch.object(accounts, "SystemOperations", return_value=operations), \
-             mock.patch.object(accounts.sys, "argv", ["mertensia-accounts-helper"]), \
-             mock.patch.object(accounts.sys, "stdin", io.StringIO(json.dumps(setup_request()) + "\n")), \
-             mock.patch.object(accounts.sys, "stdout", output), \
-             mock.patch.object(accounts.sys, "stderr", io.StringIO()):
+        with (
+            mock.patch.object(accounts.os, "geteuid", return_value=0),
+            mock.patch.object(
+                accounts, "identify_pkexec_caller", return_value=self.setup_caller
+            ),
+            mock.patch.object(
+                accounts,
+                "process_request",
+                side_effect=lambda request, caller: process_request(
+                    request, caller, self.paths, operations
+                ),
+            ),
+            mock.patch.object(accounts, "SystemOperations", return_value=operations),
+            mock.patch.object(accounts.sys, "argv", ["mertensia-accounts-helper"]),
+            mock.patch.object(
+                accounts.sys, "stdin", io.StringIO(json.dumps(setup_request()) + "\n")
+            ),
+            mock.patch.object(accounts.sys, "stdout", output),
+            mock.patch.object(accounts.sys, "stderr", io.StringIO()),
+        ):
             status = accounts.main()
         return status, json.loads(output.getvalue())
 
     def test_local_name_conflict_does_not_commit_setup_identity(self):
         operations = FakeOperations()
-        with mock.patch.object(operations, "ensure_name_available", side_effect=accounts.RequestError("already in use")):
+        with mock.patch.object(
+            operations,
+            "ensure_name_available",
+            side_effect=accounts.RequestError("already in use"),
+        ):
             with self.assertRaisesRegex(accounts.RequestError, "already in use"):
-                accounts.process_request(setup_request("root"), self.setup_caller, self.paths, operations)
+                accounts.process_request(
+                    setup_request("root"), self.setup_caller, self.paths, operations
+                )
         self.assertFalse(self.paths.state.exists())
         self.assertEqual(operations.create_count, 0)
-        result = accounts.process_request(setup_request(), self.setup_caller, self.paths, operations)
+        result = accounts.process_request(
+            setup_request(), self.setup_caller, self.paths, operations
+        )
         self.assertEqual(result.username, "alice")
 
     def test_failed_creation_without_home_allows_username_correction(self):
         operations = FakeOperations()
-        with mock.patch.object(operations, "create_home", side_effect=OSError("creation failed")):
+        with mock.patch.object(
+            operations, "create_home", side_effect=OSError("creation failed")
+        ):
             with self.assertRaisesRegex(OSError, "creation failed"):
-                accounts.process_request(setup_request("root"), self.setup_caller, self.paths, operations)
+                accounts.process_request(
+                    setup_request("root"), self.setup_caller, self.paths, operations
+                )
         self.assertEqual(storage.load_state(self.paths)["phase"], "creating-home")
         self.assertEqual(operations.homes, {})
-        result = accounts.process_request(setup_request(), self.setup_caller, self.paths, operations)
+        result = accounts.process_request(
+            setup_request(), self.setup_caller, self.paths, operations
+        )
         self.assertEqual(result.username, "alice")
         self.assertEqual(storage.load_state(self.paths)["username"], "alice")
         self.assertEqual(set(operations.homes), {"alice"})
@@ -299,34 +368,55 @@ class AccountLifecycleTests(BackendTestCase):
 
         with mock.patch.object(operations, "create_home", side_effect=lost_reply):
             with self.assertRaisesRegex(OSError, "reply lost"):
-                accounts.process_request(setup_request(), self.setup_caller, self.paths, operations)
+                accounts.process_request(
+                    setup_request(), self.setup_caller, self.paths, operations
+                )
         self.assertEqual(storage.load_state(self.paths)["phase"], "creating-home")
         with self.assertRaisesRegex(accounts.RequestError, "different administrator"):
-            accounts.process_request(setup_request("mallory"), self.setup_caller, self.paths, operations)
-        result = accounts.process_request(setup_request(), self.setup_caller, self.paths, operations)
+            accounts.process_request(
+                setup_request("mallory"), self.setup_caller, self.paths, operations
+            )
+        result = accounts.process_request(
+            setup_request(), self.setup_caller, self.paths, operations
+        )
         self.assertEqual(result.username, "alice")
         self.assertEqual(operations.create_count, 1)
         self.assertEqual(operations.authenticate_count, 1)
 
     def test_username_correction_fails_closed_when_home_lookup_fails(self):
         operations = FakeOperations()
-        with mock.patch.object(operations, "create_home", side_effect=OSError("creation failed")):
+        with mock.patch.object(
+            operations, "create_home", side_effect=OSError("creation failed")
+        ):
             with self.assertRaises(OSError):
-                accounts.process_request(setup_request(), self.setup_caller, self.paths, operations)
+                accounts.process_request(
+                    setup_request(), self.setup_caller, self.paths, operations
+                )
         state = self.paths.state.read_bytes()
-        with mock.patch.object(operations, "home_record", side_effect=OSError("homed unavailable")):
+        with mock.patch.object(
+            operations, "home_record", side_effect=OSError("homed unavailable")
+        ):
             with self.assertRaisesRegex(OSError, "homed unavailable"):
-                accounts.process_request(setup_request("mallory"), self.setup_caller, self.paths, operations)
+                accounts.process_request(
+                    setup_request("mallory"), self.setup_caller, self.paths, operations
+                )
         self.assertEqual(self.paths.state.read_bytes(), state)
 
     def test_password_validation_enforces_utf8_byte_limit(self):
-        for password, accepted in (("a" * 256, True), ("a" * 257, False),
-                                   ("é" * 128, True), ("é" * 129, False),
-                                   ("a" * 8 + "\ud800", False)):
+        for password, accepted in (
+            ("a" * 256, True),
+            ("a" * 257, False),
+            ("é" * 128, True),
+            ("é" * 129, False),
+            ("a" * 8 + "\ud800", False),
+        ):
             with self.subTest(password=repr(password)):
                 request = dict(normal_request(), password=password)
                 if accepted:
-                    self.assertEqual(validation.validate_request(request, False)["password"], password)
+                    self.assertEqual(
+                        validation.validate_request(request, False)["password"],
+                        password,
+                    )
                 else:
                     with self.assertRaises(accounts.RequestError):
                         validation.validate_request(request, False)
@@ -352,7 +442,7 @@ class AccountLifecycleTests(BackendTestCase):
     def test_corrupt_recovery_state_fails_closed(self):
         self.paths.state.parent.mkdir(parents=True)
         operations = FakeOperations()
-        for contents in ('{', '{"version":1,"phase":"unknown"}'):
+        for contents in ("{", '{"version":1,"phase":"unknown"}'):
             with self.subTest(contents=contents):
                 self.paths.state.write_text(contents, encoding="utf-8")
                 with self.assertRaises(accounts.RequestError):
@@ -364,9 +454,14 @@ class AccountLifecycleTests(BackendTestCase):
 
     def test_setup_caller_cannot_select_normal_admin_creation(self):
         operations = FakeOperations()
-        with self.assertRaisesRegex(accounts.RequestError, "only perform initial setup"):
+        with self.assertRaisesRegex(
+            accounts.RequestError, "only perform initial setup"
+        ):
             accounts.process_request(
-                setup_request(firstboot=False), self.setup_caller, self.paths, operations
+                setup_request(firstboot=False),
+                self.setup_caller,
+                self.paths,
+                operations,
             )
         self.assertEqual(operations.create_count, 0)
 
@@ -374,8 +469,9 @@ class AccountLifecycleTests(BackendTestCase):
         self.paths.marker.parent.mkdir(parents=True)
         self.paths.marker.write_text("complete\n", encoding="utf-8")
         for firstboot in (True, False):
-            with self.subTest(firstboot=firstboot), self.assertRaisesRegex(
-                accounts.RequestError, "already complete"
+            with (
+                self.subTest(firstboot=firstboot),
+                self.assertRaisesRegex(accounts.RequestError, "already complete"),
             ):
                 accounts.process_request(
                     setup_request(firstboot=firstboot),
@@ -405,8 +501,12 @@ class AccountLifecycleTests(BackendTestCase):
             thread.join()
 
         self.assertEqual(operations.create_count, 1)
-        self.assertEqual(sum(isinstance(value, accounts.RequestResult) for value in outcomes), 1)
-        self.assertEqual(sum(isinstance(value, accounts.RequestError) for value in outcomes), 1)
+        self.assertEqual(
+            sum(isinstance(value, accounts.RequestResult) for value in outcomes), 1
+        )
+        self.assertEqual(
+            sum(isinstance(value, accounts.RequestError) for value in outcomes), 1
+        )
 
     def test_partial_failure_reuses_created_admin_and_can_finish(self):
         operations = FakeOperations(configure_failures=1)
@@ -451,14 +551,20 @@ class AccountLifecycleTests(BackendTestCase):
         original_state = self.paths.state.read_bytes()
 
         corrected = setup_request()
-        corrected.update(hostname="corrected-host", locale="en_NZ.UTF-8", timezone="UTC")
+        corrected.update(
+            hostname="corrected-host", locale="en_NZ.UTF-8", timezone="UTC"
+        )
         wrong_password = dict(corrected, password="a different password")
         with self.assertRaises(accounts.RequestError):
-            accounts.process_request(wrong_password, self.setup_caller, self.paths, operations)
+            accounts.process_request(
+                wrong_password, self.setup_caller, self.paths, operations
+            )
         self.assertEqual(self.paths.state.read_bytes(), original_state)
         self.assertEqual(len(attempts), 1)
 
-        result = accounts.process_request(corrected, self.setup_caller, self.paths, operations)
+        result = accounts.process_request(
+            corrected, self.setup_caller, self.paths, operations
+        )
         self.assertTrue(result.initial_setup)
         self.assertTrue(self.paths.marker.exists())
         self.assertEqual(operations.create_count, 1)
@@ -477,9 +583,7 @@ class AccountLifecycleTests(BackendTestCase):
         changed = setup_request()
         changed["password"] = "a different retry password"
         with self.assertRaisesRegex(accounts.RequestError, "does not unlock"):
-            accounts.process_request(
-                changed, self.setup_caller, self.paths, operations
-            )
+            accounts.process_request(changed, self.setup_caller, self.paths, operations)
 
         self.assertEqual(operations.create_count, 1)
         self.assertEqual(operations.configure_count, 1)
@@ -520,7 +624,9 @@ class AccountLifecycleTests(BackendTestCase):
                 raise OSError("injected final state-write failure")
             write_state(paths, state)
 
-        with mock.patch.object(storage, "write_state", side_effect=fail_completed_state):
+        with mock.patch.object(
+            storage, "write_state", side_effect=fail_completed_state
+        ):
             status, response = self.run_setup_helper(operations)
 
         self.assertEqual(status, 0)
@@ -532,10 +638,14 @@ class AccountLifecycleTests(BackendTestCase):
         self.assertTrue(self.paths.disabled_marker.exists())
         self.assertEqual(storage.load_state(self.paths)["phase"], "machine-configured")
         with self.assertRaisesRegex(accounts.RequestError, "already complete"):
-            accounts.process_request(setup_request(), self.setup_caller, self.paths, operations)
+            accounts.process_request(
+                setup_request(), self.setup_caller, self.paths, operations
+            )
 
-        with mock.patch.object(accounts.os, "geteuid", return_value=0), \
-             mock.patch.object(accounts, "SystemOperations", return_value=operations):
+        with (
+            mock.patch.object(accounts.os, "geteuid", return_value=0),
+            mock.patch.object(accounts, "SystemOperations", return_value=operations),
+        ):
             self.assertEqual(accounts._retire_from_systemd(self.paths), 0)
         self.assertEqual(storage.load_state(self.paths)["phase"], "complete")
 
@@ -548,7 +658,9 @@ class AccountLifecycleTests(BackendTestCase):
                 raise OSError("injected retirement state-write failure")
             write_state(paths, state)
 
-        with mock.patch.object(storage, "write_state", side_effect=fail_retirement_state):
+        with mock.patch.object(
+            storage, "write_state", side_effect=fail_retirement_state
+        ):
             status, response = self.run_setup_helper(operations)
 
         self.assertEqual(status, 0)
@@ -557,8 +669,10 @@ class AccountLifecycleTests(BackendTestCase):
         self.assertEqual(operations.schedule_count, 1)
         self.assertTrue(self.paths.marker.exists())
         self.assertFalse(self.paths.disabled_marker.exists())
-        with mock.patch.object(accounts.os, "geteuid", return_value=0), \
-             mock.patch.object(accounts, "SystemOperations", return_value=operations):
+        with (
+            mock.patch.object(accounts.os, "geteuid", return_value=0),
+            mock.patch.object(accounts, "SystemOperations", return_value=operations),
+        ):
             self.assertEqual(accounts._retire_from_systemd(self.paths), 0)
         self.assertTrue(self.paths.disabled_marker.exists())
         self.assertEqual(storage.load_state(self.paths)["phase"], "complete")
@@ -604,7 +718,11 @@ class AccountLifecycleTests(BackendTestCase):
 
     def test_session_scheduling_failure_reports_success_with_restart_guidance(self):
         operations = FakeOperations()
-        with mock.patch.object(operations, "schedule_session_termination", side_effect=OSError("timer unavailable")) as schedule:
+        with mock.patch.object(
+            operations,
+            "schedule_session_termination",
+            side_effect=OSError("timer unavailable"),
+        ) as schedule:
             status, response = self.run_setup_helper(operations)
 
         self.assertEqual(status, 0)
@@ -630,7 +748,10 @@ class AccountLifecycleTests(BackendTestCase):
         self.paths.marker.write_text("complete\n", encoding="utf-8")
         with self.assertRaisesRegex(accounts.RequestError, "not an administrator"):
             accounts.process_request(
-                normal_request(), accounts.Caller(1002, "guest", False), self.paths, FakeOperations()
+                normal_request(),
+                accounts.Caller(1002, "guest", False),
+                self.paths,
+                FakeOperations(),
             )
         with self.assertRaisesRegex(accounts.RequestError, "only be performed"):
             accounts.process_request(

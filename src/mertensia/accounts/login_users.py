@@ -34,7 +34,10 @@ def sync_users(bus):
     cached = set(accounts.ListCachedUsers())
     for username, path in requested.items():
         if path not in cached:
-            print(f"Login user {username} is absent from AccountsService's login list", file=sys.stderr)
+            print(
+                f"Login user {username} is absent from AccountsService's login list",
+                file=sys.stderr,
+            )
             failed = True
     return 1 if failed else 0
 

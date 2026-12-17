@@ -17,9 +17,13 @@ import time
 
 POLICIES = {
     "mandatory": {"SitePerProcess": True},
-    "recommended": {"SafeBrowsingProtectionLevel": 1, "BackgroundModeEnabled": False,
-                    "SearchSuggestEnabled": False, "NetworkPredictionOptions": 2,
-                    "SpellCheckServiceEnabled": False},
+    "recommended": {
+        "SafeBrowsingProtectionLevel": 1,
+        "BackgroundModeEnabled": False,
+        "SearchSuggestEnabled": False,
+        "NetworkPredictionOptions": 2,
+        "SpellCheckServiceEnabled": False,
+    },
 }
 
 
@@ -42,15 +46,31 @@ def validate_policies(export):
         raise RuntimeError("Brave policy export is missing or ambiguous")
     policies = candidates[0]
     for name, entry in policies.items():
-        if any(entry.get(key) for key in ("error", "warning", "ignored", "unknown", "deprecated", "conflicts")):
+        if any(
+            entry.get(key)
+            for key in (
+                "error",
+                "warning",
+                "ignored",
+                "unknown",
+                "deprecated",
+                "conflicts",
+            )
+        ):
             raise RuntimeError(f"Brave rejected or conflicted policy: {name}")
     for level, expected in POLICIES.items():
         for name, value in expected.items():
             entry = policies[name]
-            if (type(entry.get("value")) is not type(value) or entry["value"] != value
-                    or entry.get("level") != level or entry.get("scope") != "machine"
-                    or entry.get("source") != "platform"):
-                raise RuntimeError(f"Brave policy has incorrect value or enforcement: {name}")
+            if (
+                type(entry.get("value")) is not type(value)
+                or entry["value"] != value
+                or entry.get("level") != level
+                or entry.get("scope") != "machine"
+                or entry.get("source") != "platform"
+            ):
+                raise RuntimeError(
+                    f"Brave policy has incorrect value or enforcement: {name}"
+                )
     return sorted(names)
 
 
@@ -71,10 +91,20 @@ class Browser:
         self.log = tempfile.TemporaryFile()
         try:
             self.process = subprocess.Popen(
-                [sys.executable, "-I", str(Path(__file__).resolve()), "--browser",
-                 str(command_read), str(response_write), str(profile)],
-                pass_fds=(command_read, response_write), stdin=subprocess.DEVNULL,
-                stdout=self.log, stderr=self.log, start_new_session=True,
+                [
+                    sys.executable,
+                    "-I",
+                    str(Path(__file__).resolve()),
+                    "--browser",
+                    str(command_read),
+                    str(response_write),
+                    str(profile),
+                ],
+                pass_fds=(command_read, response_write),
+                stdin=subprocess.DEVNULL,
+                stdout=self.log,
+                stderr=self.log,
+                start_new_session=True,
             )
         finally:
             os.close(command_read)
@@ -95,33 +125,53 @@ class Browser:
                     if "error" in reply:
                         raise RuntimeError(f"Brave {method} failed: {reply['error']}")
                     return reply.get("result", {})
-            if select.select([self.response_read], [], [], max(0, deadline - time.monotonic()))[0]:
+            if select.select(
+                [self.response_read], [], [], max(0, deadline - time.monotonic())
+            )[0]:
                 data = os.read(self.response_read, 65536)
                 if not data:
-                    raise RuntimeError("Brave closed its diagnostic pipe: " + self.diagnostics())
+                    raise RuntimeError(
+                        "Brave closed its diagnostic pipe: " + self.diagnostics()
+                    )
                 self.buffer += data
-        raise RuntimeError(f"Brave {method} timed out after {timeout}s: {self.diagnostics()}")
+        raise RuntimeError(
+            f"Brave {method} timed out after {timeout}s: {self.diagnostics()}"
+        )
 
     def diagnostics(self):
         end = os.fstat(self.log.fileno()).st_size
-        return os.pread(self.log.fileno(), 3000, max(0, end - 3000)).decode(errors="replace")
+        return os.pread(self.log.fileno(), 3000, max(0, end - 3000)).decode(
+            errors="replace"
+        )
 
     def evaluate(self, session, expression):
-        reply = self.call("Runtime.evaluate", {"expression": expression, "returnByValue": True,
-                                              "awaitPromise": True}, session)
+        reply = self.call(
+            "Runtime.evaluate",
+            {"expression": expression, "returnByValue": True, "awaitPromise": True},
+            session,
+        )
         if "exceptionDetails" in reply:
-            raise RuntimeError(f"Brave diagnostic evaluation failed: {reply['exceptionDetails']}")
+            raise RuntimeError(
+                f"Brave diagnostic evaluation failed: {reply['exceptionDetails']}"
+            )
         return reply["result"].get("value")
 
     def page(self, url):
         # The first renderer can take substantially longer on software-emulated QEMU.
-        target = self.call("Target.createTarget", {"url": "about:blank"}, timeout=120)["targetId"]
-        session = self.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+        target = self.call("Target.createTarget", {"url": "about:blank"}, timeout=120)[
+            "targetId"
+        ]
+        session = self.call(
+            "Target.attachToTarget", {"targetId": target, "flatten": True}
+        )["sessionId"]
         self.call("Page.navigate", {"url": url}, session)
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             try:
-                if self.evaluate(session, f"location.href.split('#')[0] === {json.dumps(url)} && document.readyState === 'complete'"):
+                if self.evaluate(
+                    session,
+                    f"location.href.split('#')[0] === {json.dumps(url)} && document.readyState === 'complete'",
+                ):
                     return session
             except RuntimeError:
                 pass  # Navigation replaces the initial JS execution context.
@@ -148,12 +198,20 @@ def browser_child(command_fd, response_fd, profile):
     response = fcntl.fcntl(response_fd, fcntl.F_DUPFD_CLOEXEC, 10)
     os.dup2(command, 3)
     os.dup2(response, 4)
-    os.execv("/usr/bin/brave-origin-stable", [
-        "/usr/bin/brave-origin-stable", "--headless=new", "--remote-debugging-pipe",
-        "--skip-origin-startup-dialog",
-        "--no-first-run", "--no-default-browser-check", "--lang=en-US",
-        "--user-data-dir=" + profile, "about:blank",
-    ])
+    os.execv(
+        "/usr/bin/brave-origin-stable",
+        [
+            "/usr/bin/brave-origin-stable",
+            "--headless=new",
+            "--remote-debugging-pipe",
+            "--skip-origin-startup-dialog",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--lang=en-US",
+            "--user-data-dir=" + profile,
+            "about:blank",
+        ],
+    )
 
 
 def check_handlers():
@@ -164,30 +222,61 @@ def check_handlers():
         config.mkdir()
         applications = data / "applications"
         applications.mkdir(parents=True)
-        environment = dict(os.environ, LC_ALL="C", XDG_CURRENT_DESKTOP="GNOME",
-                           XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(data),
-                           XDG_CONFIG_DIRS="/etc/xdg", XDG_DATA_DIRS="/usr/local/share:/usr/share")
+        environment = dict(
+            os.environ,
+            LC_ALL="C",
+            XDG_CURRENT_DESKTOP="GNOME",
+            XDG_CONFIG_HOME=str(config),
+            XDG_DATA_HOME=str(data),
+            XDG_CONFIG_DIRS="/etc/xdg",
+            XDG_DATA_DIRS="/usr/local/share:/usr/share",
+        )
         alternative = "mertensia-browser-alternative.desktop"
         (applications / alternative).write_text(
-            "[Desktop Entry]\nType=Application\nName=Disposable alternative\nExec=/usr/bin/true %U\n")
-        for mime in ("x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"):
+            "[Desktop Entry]\nType=Application\nName=Disposable alternative\nExec=/usr/bin/true %U\n"
+        )
+        for mime in (
+            "x-scheme-handler/http",
+            "x-scheme-handler/https",
+            "text/html",
+            "application/xhtml+xml",
+        ):
+
             def selected():
-                output = subprocess.run(["gio", "mime", mime], env=environment, check=True,
-                                        capture_output=True, text=True, timeout=10).stdout
+                output = subprocess.run(
+                    ["gio", "mime", mime],
+                    env=environment,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                ).stdout
                 return output.splitlines()[0].rsplit(": ", 1)[-1]
 
             if selected() != "brave-origin.desktop":
-                raise RuntimeError(f"GNOME does not select Brave Origin by default for {mime}")
-            subprocess.run(["gio", "mime", mime, alternative], env=environment, check=True,
-                           capture_output=True, timeout=10)
+                raise RuntimeError(
+                    f"GNOME does not select Brave Origin by default for {mime}"
+                )
+            subprocess.run(
+                ["gio", "mime", mime, alternative],
+                env=environment,
+                check=True,
+                capture_output=True,
+                timeout=10,
+            )
             if selected() != alternative:
-                raise RuntimeError(f"System browser default overrides user choice for {mime}")
+                raise RuntimeError(
+                    f"System browser default overrides user choice for {mime}"
+                )
 
 
 def check_web_navigation(browser):
     class PageHandler(BaseHTTPRequestHandler):
         def do_GET(self):
-            pages = {"/": b'<h1>Brave test</h1><a href="/next">Next</a>', "/next": b"<h1>Next page</h1>"}
+            pages = {
+                "/": b'<h1>Brave test</h1><a href="/next">Next</a>',
+                "/next": b"<h1>Next page</h1>",
+            }
             if self.path not in pages:
                 self.send_error(404)
                 return
@@ -202,20 +291,31 @@ def check_web_navigation(browser):
         try:
             url = f"http://127.0.0.1:{server.server_port}"
             session = browser.page(url + "/")
-            if browser.evaluate(session, "document.querySelector('h1')?.textContent") != "Brave test":
+            if (
+                browser.evaluate(session, "document.querySelector('h1')?.textContent")
+                != "Brave test"
+            ):
                 raise RuntimeError("Brave did not render the HTTP test page")
-            browser.evaluate(session, "localStorage.setItem('probe', 'saved'); document.querySelector('a').click()")
+            browser.evaluate(
+                session,
+                "localStorage.setItem('probe', 'saved'); document.querySelector('a').click()",
+            )
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 try:
-                    if browser.evaluate(session, """location.pathname === '/next' &&
+                    if browser.evaluate(
+                        session,
+                        """location.pathname === '/next' &&
                         document.querySelector('h1')?.textContent === 'Next page' &&
-                        localStorage.getItem('probe') === 'saved'"""):
+                        localStorage.getItem('probe') === 'saved'""",
+                    ):
                         return
                 except RuntimeError:
                     pass  # The link replaces the current execution context.
                 time.sleep(0.1)
-            raise RuntimeError("Brave did not follow the HTTP link and preserve site storage")
+            raise RuntimeError(
+                "Brave did not follow the HTTP link and preserve site storage"
+            )
         finally:
             server.shutdown()
             worker.join()
@@ -230,30 +330,49 @@ def probe():
         try:
             # Brave exposes these WebUI pages to CDP under chrome://.
             policy_page = browser.page("chrome://policy/")
-            exported = browser.evaluate(policy_page, """(async () => {
+            exported = browser.evaluate(
+                policy_page,
+                """(async () => {
                 const {sendWithPromise} = await import('chrome://resources/js/cr.js');
                 return await sendWithPromise('getPoliciesJson', 0);
-            })()""")
-            policies = validate_policies(json.loads(exported) if isinstance(exported, str) else exported)
+            })()""",
+            )
+            policies = validate_policies(
+                json.loads(exported) if isinstance(exported, str) else exported
+            )
             sandbox_page = browser.page("chrome://sandbox/")
-            sandbox = browser.evaluate(sandbox_page, """(async () => {
+            sandbox = browser.evaluate(
+                sandbox_page,
+                """(async () => {
                 const {loadTimeData} = await import('chrome://resources/js/load_time_data.js');
                 return Object.fromEntries(['suid', 'userNs', 'pidNs', 'netNs',
                     'seccompBpf', 'seccompTsync'].map(key => [key, loadTimeData.getBoolean(key)]));
-            })()""")
+            })()""",
+            )
             validate_sandbox(sandbox)
             process_page = browser.page("chrome://process-internals/")
-            mode = browser.evaluate(process_page, """(async () => {
+            mode = browser.evaluate(
+                process_page,
+                """(async () => {
                 const {ProcessInternalsHandler} = await import('./process_internals.mojom-webui.js');
                 return (await ProcessInternalsHandler.getRemote().getIsolationMode()).mode;
-            })()""")
-            if "site per process" not in mode.lower().replace('-', ' '):
+            })()""",
+            )
+            if "site per process" not in mode.lower().replace("-", " "):
                 raise RuntimeError(f"Brave site isolation is inactive: {mode}")
             check_web_navigation(browser)
-            return {"policies": policies, "sandbox": sandbox, "site_isolation": mode, "page_rendered": True,
-                    "http_navigation": True, "site_storage": True,
-                    "default_handlers": True, "user_default_override": True,
-                    "graphical_session_tested": False, "safe_browsing_network_tested": False}
+            return {
+                "policies": policies,
+                "sandbox": sandbox,
+                "site_isolation": mode,
+                "page_rendered": True,
+                "http_navigation": True,
+                "site_storage": True,
+                "default_handlers": True,
+                "user_default_override": True,
+                "graphical_session_tested": False,
+                "safe_browsing_network_tested": False,
+            }
         finally:
             browser.close()
 

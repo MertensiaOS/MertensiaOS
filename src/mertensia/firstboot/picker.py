@@ -21,32 +21,63 @@ class RegionalPicker(Adw.Dialog):
         self.on_selected = on_selected
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(Adw.HeaderBar())
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
-                      margin_start=20, margin_end=20, margin_bottom=20)
-        box.append(Gtk.Label(label=description, wrap=True, xalign=0, css_classes=["dim-label"]))
-        self.search = Gtk.SearchEntry(placeholder_text=placeholder, hexpand=True, css_classes=["regional-search"])
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            margin_start=20,
+            margin_end=20,
+            margin_bottom=20,
+        )
+        box.append(
+            Gtk.Label(label=description, wrap=True, xalign=0, css_classes=["dim-label"])
+        )
+        self.search = Gtk.SearchEntry(
+            placeholder_text=placeholder, hexpand=True, css_classes=["regional-search"]
+        )
         self.search.update_property([Gtk.AccessibleProperty.LABEL], [placeholder])
         box.append(self.search)
         self.count = Gtk.Label(xalign=0, css_classes=["dim-label", "caption"])
         box.append(self.count)
-        self.results = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START,
-                                   css_classes=["boxed-list"])
+        self.results = Gtk.ListBox(
+            selection_mode=Gtk.SelectionMode.NONE,
+            valign=Gtk.Align.START,
+            css_classes=["boxed-list"],
+        )
         self.rows = []
         for choice in self.choices:
-            row = Adw.ActionRow(title=choice.title, subtitle=choice.subtitle, activatable=True,
-                                title_lines=2, subtitle_lines=2, use_markup=False)
+            row = Adw.ActionRow(
+                title=choice.title,
+                subtitle=choice.subtitle,
+                activatable=True,
+                title_lines=2,
+                subtitle_lines=2,
+                use_markup=False,
+            )
             row.choice = choice
             row.search_terms = search_text(" ".join(choice))
             if choice.value == selected:
-                row.add_suffix(Gtk.Image(icon_name="object-select-symbolic", css_classes=["accent"]))
-                row.update_property([Gtk.AccessibleProperty.DESCRIPTION], ["Current selection"])
+                row.add_suffix(
+                    Gtk.Image(
+                        icon_name="object-select-symbolic", css_classes=["accent"]
+                    )
+                )
+                row.update_property(
+                    [Gtk.AccessibleProperty.DESCRIPTION], ["Current selection"]
+                )
             row.connect("activated", self._select)
             self.results.append(row)
             self.rows.append(row)
-        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.scroll = Gtk.ScrolledWindow(
+            hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True
+        )
         self.scroll.set_child(self.results)
-        self.empty = Adw.StatusPage(title="No matches found", description="Try another name or a shorter search.",
-                                    icon_name="system-search-symbolic", visible=False, vexpand=True)
+        self.empty = Adw.StatusPage(
+            title="No matches found",
+            description="Try another name or a shorter search.",
+            icon_name="system-search-symbolic",
+            visible=False,
+            vexpand=True,
+        )
         box.append(self.scroll)
         box.append(self.empty)
         toolbar.set_content(box)
@@ -69,7 +100,11 @@ class RegionalPicker(Adw.Dialog):
             if visible:
                 self.visible_rows.append(row)
         count = len(self.visible_rows)
-        self.count.set_text(f"{count} {'match' if count == 1 else 'matches'}" if terms else "Current selection first · All available options")
+        self.count.set_text(
+            f"{count} {'match' if count == 1 else 'matches'}"
+            if terms
+            else "Current selection first · All available options"
+        )
         self.scroll.set_visible(count > 0)
         self.empty.set_visible(count == 0)
         self.scroll.get_vadjustment().set_value(0)

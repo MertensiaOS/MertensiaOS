@@ -26,12 +26,21 @@ REGIONAL_FIELDS = (
 )
 
 REGIONAL_HELP = {
-    "locale": ("Choose your language", "The language and regional formats used after setup.",
-               "Search languages or countries"),
-    "keymap": ("Choose your keyboard layout", "Match the layout printed on your keyboard. It takes effect after setup.",
-               "Search layouts, e.g. English or Dvorak"),
-    "timezone": ("Choose your time zone", "Choose a nearby city in your time zone. Daylight saving is handled automatically.",
-                 "Search cities, countries or time zones"),
+    "locale": (
+        "Choose your language",
+        "The language and regional formats used after setup.",
+        "Search languages or countries",
+    ),
+    "keymap": (
+        "Choose your keyboard layout",
+        "Match the layout printed on your keyboard. It takes effect after setup.",
+        "Search layouts, e.g. English or Dvorak",
+    ),
+    "timezone": (
+        "Choose your time zone",
+        "Choose a nearby city in your time zone. Daylight saving is handled automatically.",
+        "Search cities, countries or time zones",
+    ),
 }
 
 
@@ -44,22 +53,32 @@ class RegionalChoice(NamedTuple):
 def search_text(text: str) -> str:
     """Match names without requiring accents, punctuation or exact casing."""
     text = unicodedata.normalize("NFKD", text.casefold())
-    return "".join(c if c.isalnum() else " " for c in text if not unicodedata.combining(c))
+    return "".join(
+        c if c.isalnum() else " " for c in text if not unicodedata.combining(c)
+    )
 
 
 @lru_cache(maxsize=None)
 def iso_names(standard: str) -> dict[str, str]:
     try:
-        records = json.loads(Path(f"/usr/share/iso-codes/json/iso_{standard}.json").read_text())[standard]
+        records = json.loads(
+            Path(f"/usr/share/iso-codes/json/iso_{standard}.json").read_text()
+        )[standard]
     except (OSError, ValueError, KeyError):
         return {}
-    return {record[key]: record.get("common_name", record["name"])
-            for record in records for key in ("alpha_2", "alpha_3") if key in record}
+    return {
+        record[key]: record.get("common_name", record["name"])
+        for record in records
+        for key in ("alpha_2", "alpha_3")
+        if key in record
+    }
 
 
 @lru_cache(maxsize=None)
 def native_language(language: str, name: str) -> str:
-    return gettext.translation("iso_639-3", languages=[language], fallback=True).gettext(name)
+    return gettext.translation(
+        "iso_639-3", languages=[language], fallback=True
+    ).gettext(name)
 
 
 @lru_cache(maxsize=1)
@@ -109,7 +128,9 @@ def timezone_countries() -> dict[str, str]:
             fields = line.split("\t")
             if line.startswith("#") or len(fields) < 3:
                 continue
-            zones[fields[2]] = ", ".join(countries.get(code, code) for code in fields[0].split(","))
+            zones[fields[2]] = ", ".join(
+                countries.get(code, code) for code in fields[0].split(",")
+            )
     return zones
 
 
@@ -137,12 +158,18 @@ def regional_choices(key: str, values: list[str]) -> list[RegionalChoice]:
             title = f"{name} ({region})"
             subtitle = f"{native} · {value}" if native != name else value
         elif key == "keymap":
-            title = keyboard_names().get(value, value.replace("_", " ").replace("-", " · "))
+            title = keyboard_names().get(
+                value, value.replace("_", " ").replace("-", " · ")
+            )
             subtitle = value
         else:
             parts = value.replace("_", " ").split("/")
             country = timezone_countries().get(value, "")
-            title = "Coordinated Universal Time" if value in ("UTC", "Etc/UTC") else parts[-1]
+            title = (
+                "Coordinated Universal Time"
+                if value in ("UTC", "Etc/UTC")
+                else parts[-1]
+            )
             if country:
                 title += f" ({country})"
             subtitle = value.replace("_", " ").replace("/", " / ")
@@ -155,11 +182,19 @@ def regional_options() -> dict[str, list[str]]:
     options = {}
     for key, title, _default, command in REGIONAL_FIELDS:
         # Allow the first localed activation and cold keymap scan to finish.
-        result = subprocess.run(command, text=True, capture_output=True, check=True, timeout=60)
+        result = subprocess.run(
+            command, text=True, capture_output=True, check=True, timeout=60
+        )
         values = sorted(set(result.stdout.splitlines()))
         if key == "locale":
             # C/POSIX are not regional locales accepted by the account helper.
-            values = [value for value in values if re.fullmatch(r"[A-Za-z]{2,3}_[A-Za-z]{2}(?:\.[A-Za-z0-9@_-]+)?", value)]
+            values = [
+                value
+                for value in values
+                if re.fullmatch(
+                    r"[A-Za-z]{2,3}_[A-Za-z]{2}(?:\.[A-Za-z0-9@_-]+)?", value
+                )
+            ]
         if not values:
             raise ValueError(f"No available options for {title.lower()}.")
         options[key] = values
@@ -169,5 +204,11 @@ def regional_options() -> dict[str, list[str]]:
 def preferred_option(values: list[str], preferred: str) -> int:
     # locale tools may spell the same encoding as UTF-8 or utf8.
     normalize = lambda value: value.lower().replace("-", "")
-    return next((index for index, value in enumerate(values)
-                 if normalize(value) == normalize(preferred)), 0)
+    return next(
+        (
+            index
+            for index, value in enumerate(values)
+            if normalize(value) == normalize(preferred)
+        ),
+        0,
+    )

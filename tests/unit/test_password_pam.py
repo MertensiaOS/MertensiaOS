@@ -1,4 +1,5 @@
 """Run the actual PAM conversation/module against private, non-mutating stacks."""
+
 import ctypes
 import os
 from pathlib import Path
@@ -23,11 +24,30 @@ class PasswordPamTests(unittest.TestCase):
         # The override permits local checks with public upstream headers when
         # pam-devel is unavailable. CI uses Fedora's installed pam-devel.
         headers = os.environ.get("MERTENSIA_PAM_INCLUDE_DIR", "/usr/include")
-        for source, name in (("system/pam/pam_mertensia_password.c", "tokens.so"),
-                             ("tests/fixtures/password-pam.c", "fixture.so")):
-            subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC",
-                            "-I" + headers, str(ROOT / source), "-Wl,-l:libpam.so.0", "-o", str(cls.root / name)],
-                           check=True, capture_output=True, env=dict(os.environ, CCACHE_DISABLE="1"))
+        for source, name in (
+            ("system/pam/pam_mertensia_password.c", "tokens.so"),
+            ("tests/fixtures/password-pam.c", "fixture.so"),
+        ):
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-O2",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-shared",
+                    "-fPIC",
+                    "-I" + headers,
+                    str(ROOT / source),
+                    "-Wl,-l:libpam.so.0",
+                    "-o",
+                    str(cls.root / name),
+                ],
+                check=True,
+                capture_output=True,
+                env=dict(os.environ, CCACHE_DISABLE="1"),
+            )
 
     def setUp(self):
         self.testdir = tempfile.TemporaryDirectory(dir=self.root)
@@ -35,22 +55,37 @@ class PasswordPamTests(unittest.TestCase):
         self.directory = Path(self.testdir.name)
         self.marker = self.directory / "calls"
         self.pam = passwords._libpam()
-        self.pam.pam_start_confdir.argtypes = [ctypes.c_char_p, ctypes.c_char_p,
-                                              ctypes.POINTER(passwords.Conversation), ctypes.c_char_p,
-                                              ctypes.POINTER(ctypes.c_void_p)]
+        self.pam.pam_start_confdir.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.POINTER(passwords.Conversation),
+            ctypes.c_char_p,
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
 
     def stack(self, home="home", keyring=True):
-        lines = [f"password requisite {self.root / 'tokens.so'}",
-                 f"password [success=ok default=die] {self.root / 'fixture.so'} {home} {self.marker}"]
+        lines = [
+            f"password requisite {self.root / 'tokens.so'}",
+            f"password [success=ok default=die] {self.root / 'fixture.so'} {home} {self.marker}",
+        ]
         if keyring:
-            lines.append(f"password optional {self.root / 'fixture.so'} keyring {self.marker}")
+            lines.append(
+                f"password optional {self.root / 'fixture.so'} keyring {self.marker}"
+            )
         (self.directory / "mertensia-password").write_text("\n".join(lines) + "\n")
 
     def change(self, current="old λ password", password="new λ password"):
         def start(service, username, conversation, handle):
             self.assertEqual(service, b"mertensia-password")
-            return self.pam.pam_start_confdir(service, username, conversation, os.fsencode(self.directory), handle)
-        adapter = SimpleNamespace(pam_start=start, pam_chauthtok=self.pam.pam_chauthtok, pam_end=self.pam.pam_end)
+            return self.pam.pam_start_confdir(
+                service, username, conversation, os.fsencode(self.directory), handle
+            )
+
+        adapter = SimpleNamespace(
+            pam_start=start,
+            pam_chauthtok=self.pam.pam_chauthtok,
+            pam_end=self.pam.pam_end,
+        )
         with mock.patch.object(passwords, "_libpam", return_value=adapter):
             passwords.change_password("alice", current, password)
 
@@ -95,13 +130,19 @@ class PasswordPamTests(unittest.TestCase):
         response = ctypes.POINTER(passwords.Response)()
         message = passwords.Message(1, b"Unexpected challenge")
         messages = (ctypes.POINTER(passwords.Message) * 1)(ctypes.pointer(message))
-        self.assertEqual(converse(1, messages, ctypes.byref(response), None), passwords.PAM_CONV_ERR)
+        self.assertEqual(
+            converse(1, messages, ctypes.byref(response), None), passwords.PAM_CONV_ERR
+        )
         self.assertFalse(response)
         message.text = b"Current password: "
-        self.assertEqual(converse(1, messages, ctypes.byref(response), None), passwords.PAM_SUCCESS)
+        self.assertEqual(
+            converse(1, messages, ctypes.byref(response), None), passwords.PAM_SUCCESS
+        )
         self.assertEqual(ctypes.string_at(response[0].text), b"old")
         libc.explicit_bzero(response[0].text, 3)
         libc.free(response[0].text)
         libc.free(response)
-        self.assertEqual(converse(1, messages, ctypes.byref(response), None), passwords.PAM_CONV_ERR)
+        self.assertEqual(
+            converse(1, messages, ctypes.byref(response), None), passwords.PAM_CONV_ERR
+        )
         self.assertFalse(response)

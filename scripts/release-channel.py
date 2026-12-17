@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Record candidate metadata and move release channels by verified digest."""
+
 import argparse
 import hashlib
 import json
@@ -25,10 +26,19 @@ def verify(image, destination=None):
 
 
 def resolve(channel, *, optional=False):
-    command = ["skopeo", "inspect", "--no-tags", "--format", "{{.Digest}}", f"docker://{REPO}:{channel}"]
+    command = [
+        "skopeo",
+        "inspect",
+        "--no-tags",
+        "--format",
+        "{{.Digest}}",
+        f"docker://{REPO}:{channel}",
+    ]
     result = subprocess.run(command, text=True, capture_output=True)
     if result.returncode:
-        if optional and re.search(r"manifest[ _]unknown|name[ _]unknown", result.stderr, re.I):
+        if optional and re.search(
+            r"manifest[ _]unknown|name[ _]unknown", result.stderr, re.I
+        ):
             return None
         raise ValueError(f"Unable to resolve {channel}: {result.stderr.strip()}")
     value = result.stdout.strip()
@@ -38,7 +48,9 @@ def resolve(channel, *, optional=False):
 
 
 def labels(digest):
-    data = json.loads(output("skopeo", "inspect", "--config", f"docker://{REPO}@{digest}"))
+    data = json.loads(
+        output("skopeo", "inspect", "--config", f"docker://{REPO}@{digest}")
+    )
     return data["config"].get("Labels") or {}
 
 
@@ -88,13 +100,17 @@ def promote(channel, digest, desktop="gnome"):
         verify(f"{REPO}@{latest}")
     elif desktop == "plasma":
         if (baseline_channel, baseline_digest) != baseline():
-            raise ValueError("Plasma bootstrap baseline changed since the upgrade gate ran")
+            raise ValueError(
+                "Plasma bootstrap baseline changed since the upgrade gate ran"
+            )
     elif baseline_channel != "testing":
         raise ValueError("Stable was deleted after the candidate's upgrade gate ran")
     else:
         verify(f"{REPO}@{baseline_digest}")
         if channel == "testing" and testing != baseline_digest:
-            raise ValueError("Initial testing baseline changed since the upgrade gate ran")
+            raise ValueError(
+                "Initial testing baseline changed since the upgrade gate ran"
+            )
     if channel == "latest" and testing != digest:
         raise ValueError("Stable promotion requires the current passing testing digest")
     if channel == "testing" and testing == digest:
@@ -115,16 +131,32 @@ def metadata(digest, destination):
     verify(image, f"containers-storage:{local}")
     config = labels(digest)
     lock = json.loads((ROOT / "build-inputs/lock.json").read_bytes())["inputs"]
-    revision = hashlib.sha256((json.dumps(lock, indent=2, sort_keys=True) + "\n").encode()).hexdigest()
+    revision = hashlib.sha256(
+        (json.dumps(lock, indent=2, sort_keys=True) + "\n").encode()
+    ).hexdigest()
     if config[PREFIX + "input-lock"] != revision:
         raise ValueError("Signed candidate is not built from the release lock")
-    rows = output("podman", "run", "--rm", "--network=none", "--entrypoint", "/usr/bin/rpm", local,
-                  "-qa", "--qf", "%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n")
-    packages = sorted(row for row in rows.splitlines() if not row.startswith("gpg-pubkey\t"))
+    rows = output(
+        "podman",
+        "run",
+        "--rm",
+        "--network=none",
+        "--entrypoint",
+        "/usr/bin/rpm",
+        local,
+        "-qa",
+        "--qf",
+        "%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n",
+    )
+    packages = sorted(
+        row for row in rows.splitlines() if not row.startswith("gpg-pubkey\t")
+    )
     desktop = config.get(PREFIX + "desktop", "gnome")
     inventory = "plasma_inventory" if desktop == "plasma" else "payload_inventory"
     if packages != lock[inventory]:
-        raise ValueError("Final signed candidate inventory differs from the release lock")
+        raise ValueError(
+            "Final signed candidate inventory differs from the release lock"
+        )
     data = {
         "schema": 1,
         "desktop": desktop,

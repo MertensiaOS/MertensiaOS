@@ -8,7 +8,17 @@ import sys
 
 
 def packages():
-    fields = ("NAME", "EPOCHNUM", "VERSION", "RELEASE", "ARCH", "VENDOR", "SOURCERPM", "URL", "LICENSE")
+    fields = (
+        "NAME",
+        "EPOCHNUM",
+        "VERSION",
+        "RELEASE",
+        "ARCH",
+        "VENDOR",
+        "SOURCERPM",
+        "URL",
+        "LICENSE",
+    )
     query = "\x1f".join("%{" + field + "}" for field in fields)
     query += "\x1f[%{PROVIDENAME}\t%{PROVIDEVERSION}\n]\x1e"
     data = subprocess.check_output(["rpm", "-qa", "--qf", query], text=True)
@@ -18,8 +28,11 @@ def packages():
         package = dict(zip(fields, values, strict=True))
         if package["NAME"] == "gpg-pubkey":  # RPM key database records
             continue
-        package["bundled"] = sorted(line.split("\t") for line in provides.splitlines()
-                                    if line.startswith("bundled("))
+        package["bundled"] = sorted(
+            line.split("\t")
+            for line in provides.splitlines()
+            if line.startswith("bundled(")
+        )
         result.append(package)
     return sorted(result, key=lambda p: tuple(p[field] for field in fields))
 
@@ -30,16 +43,24 @@ def inventory(request):
         raise ValueError("Incorrect payload/installer role")
     rpms = packages()
     names = {p["NAME"] for p in rpms}
-    if "plymouth-theme-spinner" not in names or ("plasma-desktop" in names) != request["plasma"]:
+    if (
+        "plymouth-theme-spinner" not in names
+        or ("plasma-desktop" in names) != request["plasma"]
+    ):
         raise ValueError("Unexpected desktop package set")
 
     files = {}
     paths = set(request["paths"])
     firmware = [p["NAME"] for p in rpms if "LicenseRef-Fedora-Firmware" in p["LICENSE"]]
     if firmware:
-        paths.update(subprocess.check_output(["rpm", "-qL", *firmware], text=True).splitlines())
+        paths.update(
+            subprocess.check_output(["rpm", "-qL", *firmware], text=True).splitlines()
+        )
     if request["plasma"]:
-        paths.update(str(p) for p in Path("/usr/share/wallpapers").glob("mertensia-*/metadata.json"))
+        paths.update(
+            str(p)
+            for p in Path("/usr/share/wallpapers").glob("mertensia-*/metadata.json")
+        )
     for name in sorted(paths):
         root = Path(name)
         if not root.is_absolute():

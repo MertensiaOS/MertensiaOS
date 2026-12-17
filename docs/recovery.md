@@ -2,10 +2,14 @@
 
 ## Which recovery steps do I need?
 
-- **The installer stopped.** [Stay in the live session and recover the key](#interrupted-installation).
-- **The computer asks for a key before sign-in.** [Unlock the system with your saved key](#tpm-or-secure-boot-changes).
-- **The computer started using an older system version.** [Review the recovery notification](#after-an-update-fails).
-- **You forgot your sign-in password.** [Use a backup to recover your files](#homes-and-account-passwords).
+- **The installer stopped.**
+  [Stay in the live session and recover the key](#interrupted-installation).
+- **The computer asks for a key before sign-in.**
+  [Unlock the system with your saved key](#tpm-or-secure-boot-changes).
+- **The computer started using an older system version.**
+  [Review the recovery notification](#after-an-update-fails).
+- **You forgot your sign-in password.**
+  [Use a backup to recover your files](#homes-and-account-passwords).
 
 ## The recovery key and your password
 
@@ -16,9 +20,9 @@ access to your account.
 
 ## Require the root recovery key at startup
 
-For a new installation, select **Require the root recovery key at every startup**
-on the disk erasure confirmation screen. Keep the generated key outside the
-computer and available when the machine starts.
+For a new installation, select **Require the root recovery key at every
+startup** on the disk erasure confirmation screen. Keep the generated key
+outside the computer and available when the machine starts.
 
 For an existing installation, sign in and run:
 
@@ -68,13 +72,14 @@ pkexec /usr/libexec/mertensia-installer-helper recover --disk /dev/disk/by-id/RE
 
 Save the displayed key, then type `confirm-recovery` and press Enter. This
 completes key recovery and releases the retained state. A partial deployment may
-not be bootable. A fresh installation will erase the selected disk again. If
-you reboot before saving retained keys, the live session's temporary key files
-are lost.
+not be bootable. A fresh installation will erase the selected disk again. If you
+reboot before saving retained keys, the live session's temporary key files are
+lost.
 
-Never delete retained state or change its permissions to bypass a recovery error.
-The helper refuses another installation while a recoverable attempt is pending
-and prevents concurrent helpers from operating on the shared target or mapping.
+Never delete retained state or change its permissions to bypass a recovery
+error. The helper refuses another installation while a recoverable attempt is
+pending and prevents concurrent helpers from operating on the shared target or
+mapping.
 
 If formatting failed before an encrypted header was created, the error can
 instead offer `discard-prepared`. This command independently verifies the disk,
@@ -104,19 +109,18 @@ Restart and verify automatic unlock before putting the saved key away.
 
 On a sealed composefs boot, resealing requires the PCR policy supplied by the
 signed UKI. It binds unlock to that policy's signing key for PCR 11 and to the
-current Secure Boot and EFI companion measurements in PCRs 7, 12 and 13.
-The sealed UKI provides policy signatures for early root unlock and for
-enrollment from the running system.
-The disposable encrypted VM test confirmed recovery-key boot, signed-policy
-enrollment from the running system, and a subsequent boot that unlocked root
-through the same virtual TPM without prompting.
+current Secure Boot and EFI companion measurements in PCRs 7, 12 and 13. The
+sealed UKI provides policy signatures for early root unlock and for enrollment
+from the running system. The disposable encrypted VM test confirmed recovery-key
+boot, signed-policy enrollment from the running system, and a subsequent boot
+that unlocked root through the same virtual TPM without prompting.
 
 ## Homes and account passwords
 
 Your home folder has its own encryption. Even an administrator needs your
-password to unlock it. If you forget the password, use a separate backup of
-your files. Another administrator can help you [create an account](accounts.md#add-a-user)
-to restore them into.
+password to unlock it. If you forget the password, use a separate backup of your
+files. Another administrator can help you
+[create an account](accounts.md#add-a-user) to restore them into.
 
 While you can still sign in, copy important files to a separate drive or backup
 service and test that you can open them from there.
@@ -128,12 +132,13 @@ screen. Your first account is already set up.
 
 ## After an update fails
 
-If an update cannot start, MertensiaOS can return to the previous system version.
-Your encrypted home and personal files stay in place. When you sign in, open the
-recovery notification to review what happened. Automatic system downloads stay
-paused until an administrator [resumes updates](updates.md#after-recovery-or-manual-rollback).
+If an update cannot start, MertensiaOS can return to the previous system
+version. Your encrypted home and personal files stay in place. When you sign in,
+open the recovery notification to review what happened. Automatic system
+downloads stay paused until an administrator
+[resumes updates](updates.md#after-recovery-or-manual-rollback).
 
 If the computer still won't start, use [support](../SUPPORT.md) and describe
-what you saw on the screen. For service diagnostics and manual intervention,
-see [boot health](boot-health.md#inspect-and-configure) and the
+what you saw on the screen. For service diagnostics and manual intervention, see
+[boot health](boot-health.md#inspect-and-configure) and the
 [update reference](update-reference.md#after-recovery-or-manual-rollback).

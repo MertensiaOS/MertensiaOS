@@ -18,7 +18,7 @@ def normalize_fat(path: Path, epoch: int) -> None:
     def read(offset, width):
         if offset < 0 or offset + width > len(image):
             raise ValueError("Invalid EFI FAT image offset")
-        return int.from_bytes(image[offset:offset + width], "little")
+        return int.from_bytes(image[offset : offset + width], "little")
 
     sector = read(11, 2)
     cluster_size = sector * read(13, 1)
@@ -26,7 +26,12 @@ def normalize_fat(path: Path, epoch: int) -> None:
     root_size = read(17, 2) * 32
     sectors = read(19, 2) or read(32, 4)
     fat_size = (read(22, 2) or read(36, 4)) * sector
-    if sector not in (512, 1024, 2048, 4096) or not cluster_size or not fat or not fat_size:
+    if (
+        sector not in (512, 1024, 2048, 4096)
+        or not cluster_size
+        or not fat
+        or not fat_size
+    ):
         raise ValueError("Invalid EFI FAT image geometry")
     root = fat + read(16, 1) * fat_size
     data = root + (root_size + sector - 1) // sector * sector
@@ -52,7 +57,10 @@ def normalize_fat(path: Path, epoch: int) -> None:
                 continue
             struct.pack_into("<BHHH", image, offset + 13, 0, time, date, date)
             struct.pack_into("<HH", image, offset + 22, time, date)
-            if attribute & 0x10 and image[offset:offset + 11].rstrip() not in (b".", b".."):
+            if attribute & 0x10 and image[offset : offset + 11].rstrip() not in (
+                b".",
+                b"..",
+            ):
                 cluster = read(offset + 26, 2)
                 if width == 32:
                     cluster |= read(offset + 20, 2) << 16
@@ -105,7 +113,9 @@ def normalize_store(store: Path, epoch: int) -> None:
             raise ValueError("Unexpected overlay link target")
         # Match the overlay driver's short base32 IDs and mount option length.
         links[old] = base64.b32encode(bytes.fromhex(layer_id)).decode("ascii")[:26]
-        layer["created"] = datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        layer["created"] = datetime.fromtimestamp(epoch, timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
 
     if not links or len(set(links.values())) != len(links):
         raise ValueError("Missing or colliding overlay layers")
@@ -120,7 +130,9 @@ def normalize_store(store: Path, epoch: int) -> None:
         lower = directory / "lower"
         if lower.exists():
             parents = lower.read_text().split(":")
-            lower.write_text(":".join("l/" + links[parent.removeprefix("l/")] for parent in parents))
+            lower.write_text(
+                ":".join("l/" + links[parent.removeprefix("l/")] for parent in parents)
+            )
     index.write_text(json.dumps(layers, separators=(",", ":")))
     # A fresh store has no readers. Drop the random last-writer tokens.
     for lock in ("overlay-images/images.lock", "overlay-layers/layers.lock"):

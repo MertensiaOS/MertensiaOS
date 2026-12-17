@@ -7,8 +7,8 @@ anything you want to keep before starting.
 
 ## Use your desktop
 
-- [Use the desktop](desktop.md) to install apps, choose a browser and personalize
-  GNOME.
+- [Use the desktop](desktop.md) to install apps, choose a browser and
+  personalize GNOME.
 - [Manage accounts](accounts.md) to add someone to the computer, change your
   password or back up your files.
 - [Update your system and apps](updates.md) to check for downloads, review new
@@ -16,8 +16,8 @@ anything you want to keep before starting.
 
 ## Get help
 
-Start with [recovery and backups](recovery.md) if the installer stops, the computer
-asks for a recovery key or an update fails. For questions, ask in
+Start with [recovery and backups](recovery.md) if the installer stops, the
+computer asks for a recovery key or an update fails. For questions, ask in
 [Discord](https://discord.gg/BXJByrmMr). See [support](../SUPPORT.md) for bug
 reports. Use the [security policy](../SECURITY.md) to report a vulnerability
 privately.

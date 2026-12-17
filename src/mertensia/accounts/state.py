@@ -1,4 +1,5 @@
 """Durable setup state and the lock protecting account lifecycle transitions."""
+
 from __future__ import annotations
 
 import fcntl
@@ -28,7 +29,9 @@ DEFAULT_PATHS = LifecyclePaths()
 
 def atomic_write(path: Path, contents: str, mode: int = 0o644) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", dir=path.parent
+    )
     temporary = Path(temporary_name)
     try:
         os.fchmod(descriptor, mode)

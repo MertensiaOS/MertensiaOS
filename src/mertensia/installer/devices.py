@@ -65,17 +65,28 @@ def live_backing_devices() -> set[str]:
     excluded: set[str] = set()
     for target in ("/", "/run/initramfs/live", "/run/initramfs/squashed"):
         found = subprocess.run(
-            ["findmnt", "-nro", "SOURCE", target], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+            ["findmnt", "-nro", "SOURCE", target],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
         ).stdout.strip()
         if not found.startswith("/dev/"):
             continue
         try:
-            tree = json.loads(commands.run(["lsblk", "-J", "-o", "PATH,PKNAME", found], capture=True).stdout)
+            tree = json.loads(
+                commands.run(
+                    ["lsblk", "-J", "-o", "PATH,PKNAME", found], capture=True
+                ).stdout
+            )
             for item in tree.get("blockdevices", []):
                 excluded.add(item.get("path", ""))
                 if item.get("pkname"):
                     excluded.add("/dev/" + item["pkname"])
-        except (commands.InstallError, subprocess.CalledProcessError, json.JSONDecodeError):
+        except (
+            commands.InstallError,
+            subprocess.CalledProcessError,
+            json.JSONDecodeError,
+        ):
             excluded.add(found)
     return excluded
 
@@ -111,7 +122,9 @@ def device_holders(device: dict[str, Any]) -> list[str]:
     if not name or "/" in name or name in {".", ".."}:
         raise commands.InstallError("Could not identify the disk's kernel device.")
     # Missing/inaccessible sysfs is an inspection failure, never proof of safety.
-    return [holder.name for holder in (constants.SYS_BLOCK / name / "holders").iterdir()]
+    return [
+        holder.name for holder in (constants.SYS_BLOCK / name / "holders").iterdir()
+    ]
 
 
 def disk_busy_reason(device: dict[str, Any], swaps: set[str]) -> str | None:
@@ -137,13 +150,21 @@ def list_disks() -> list[dict[str, Any]]:
             continue
         if int(item.get("size") or 0) < constants.MINIMUM_DISK_BYTES:
             continue
-        if any(p in excluded for p in (child.get("path", "") for child in flatten_devices(item.get("children", [])))):
+        if any(
+            p in excluded
+            for p in (
+                child.get("path", "")
+                for child in flatten_devices(item.get("children", []))
+            )
+        ):
             continue
         if disk_busy_reason(item, swaps):
             continue
         sequence = item.get("disk-seq")
         if type(sequence) is not int or sequence <= 0:
-            raise commands.InstallError("Could not determine the disk's kernel sequence number safely.")
+            raise commands.InstallError(
+                "Could not determine the disk's kernel sequence number safely."
+            )
         stable = ""
         if by_id.is_dir():
             candidates = []
@@ -156,7 +177,9 @@ def list_disks() -> list[dict[str, Any]]:
                 except OSError:
                     pass
             if candidates:
-                stable = sorted(candidates, key=lambda p: ("wwn-" not in p, len(p), p))[0]
+                stable = sorted(candidates, key=lambda p: ("wwn-" not in p, len(p), p))[
+                    0
+                ]
         disks.append(
             {
                 "path": path,
@@ -175,12 +198,19 @@ def list_disks() -> list[dict[str, Any]]:
 def assert_confirmed_disk(disk: dict[str, Any], expected: Any) -> None:
     # A sequence identifies this attachment, including disks without serials.
     # Unlike a path or major/minor number it changes when a disk is replaced.
-    fields = {"path": str, "stable_path": str, "size": int,
-              "serial": str, "disk_sequence": int}
-    if (not isinstance(expected, dict)
-            or any(type(expected.get(key)) is not kind for key, kind in fields.items())
-            or expected["disk_sequence"] <= 0
-            or any(disk.get(key) != expected[key] for key in fields)):
+    fields = {
+        "path": str,
+        "stable_path": str,
+        "size": int,
+        "serial": str,
+        "disk_sequence": int,
+    }
+    if (
+        not isinstance(expected, dict)
+        or any(type(expected.get(key)) is not kind for key, kind in fields.items())
+        or expected["disk_sequence"] <= 0
+        or any(disk.get(key) != expected[key] for key in fields)
+    ):
         raise commands.InstallError(
             "The selected disk changed since confirmation. Select the disk and confirm erasure again."
         )
@@ -189,15 +219,22 @@ def assert_confirmed_disk(disk: dict[str, Any], expected: Any) -> None:
 def resolve_selected_disk(requested: str) -> dict[str, Any]:
     requested_real = os.path.realpath(requested)
     for disk in list_disks():
-        if requested in (disk["path"], disk["stable_path"]) or requested_real == os.path.realpath(disk["path"]):
+        if requested in (
+            disk["path"],
+            disk["stable_path"],
+        ) or requested_real == os.path.realpath(disk["path"]):
             if disk["size"] < constants.MINIMUM_DISK_BYTES:
-                raise commands.InstallError("The selected disk must be at least 24 GiB.")
+                raise commands.InstallError(
+                    "The selected disk must be at least 24 GiB."
+                )
             info = os.stat(disk["path"])
             if not stat.S_ISBLK(info.st_mode):
                 raise commands.InstallError("The selected path is not a block device.")
             disk["device_id"] = info.st_rdev
             return disk
-    raise commands.InstallError("The selected disk is unavailable or contains the running live system.")
+    raise commands.InstallError(
+        "The selected disk is unavailable or contains the running live system."
+    )
 
 
 def assert_disk_identity(disk: dict[str, Any]) -> dict[str, Any]:
@@ -207,14 +244,23 @@ def assert_disk_identity(disk: dict[str, Any]) -> dict[str, Any]:
     if os.path.realpath(disk["stable_path"]) != os.path.realpath(disk["path"]):
         raise commands.InstallError("The selected disk's stable identifier changed.")
     devices = block_devices(disk["path"])
-    candidates = [item for item in devices if item.get("type") == "disk"
-                  and os.path.realpath(item.get("path", "")) == os.path.realpath(disk["path"])]
+    candidates = [
+        item
+        for item in devices
+        if item.get("type") == "disk"
+        and os.path.realpath(item.get("path", "")) == os.path.realpath(disk["path"])
+    ]
     if len(candidates) != 1:
-        raise commands.InstallError("Could not identify the selected whole disk safely.")
+        raise commands.InstallError(
+            "Could not identify the selected whole disk safely."
+        )
     item = candidates[0]
-    if (item.get("ro") or int(item.get("size") or 0) != disk["size"]
-            or (item.get("serial") or "").strip() != disk["serial"]
-            or item.get("disk-seq") != disk["disk_sequence"]):
+    if (
+        item.get("ro")
+        or int(item.get("size") or 0) != disk["size"]
+        or (item.get("serial") or "").strip() != disk["serial"]
+        or item.get("disk-seq") != disk["disk_sequence"]
+    ):
         raise commands.InstallError("The selected disk's properties changed.")
     return item
 
@@ -223,28 +269,48 @@ def assert_disk_idle(disk: dict[str, Any]) -> None:
     item = assert_disk_identity(disk)
     excluded = live_backing_devices()
     if any(node.get("path") in excluded for node in flatten_devices([item])):
-        raise commands.InstallError("The selected disk contains the running live system.")
+        raise commands.InstallError(
+            "The selected disk contains the running live system."
+        )
     reason = disk_busy_reason(item, swap_devices())
     if reason:
-        raise commands.InstallError(f"The selected disk is in use: {reason}. Unmount it before installing.")
+        raise commands.InstallError(
+            f"The selected disk is in use: {reason}. Unmount it before installing."
+        )
 
 
 def mount_targets() -> list[Path]:
     lines = Path("/proc/self/mountinfo").read_text(encoding="utf-8").splitlines()
     if not lines or any(len(line.split()) < 6 for line in lines):
-        raise commands.InstallError("Could not inspect the installer's mount namespace safely.")
-    return [Path(re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), line.split()[4]))
-            for line in lines]
+        raise commands.InstallError(
+            "Could not inspect the installer's mount namespace safely."
+        )
+    return [
+        Path(
+            re.sub(
+                r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), line.split()[4]
+            )
+        )
+        for line in lines
+    ]
 
 
 def assert_workspace_idle() -> None:
     if os.path.lexists(Path("/dev/mapper") / constants.MAPPER_NAME):
-        raise commands.InstallError("The installer encryption mapping is already active. Recover the previous attempt before installing another disk.")
+        raise commands.InstallError(
+            "The installer encryption mapping is already active. Recover the previous attempt before installing another disk."
+        )
     if constants.MOUNTPOINT.is_symlink():
-        raise commands.InstallError("The installer target is a symbolic link; refusing to modify any disk.")
+        raise commands.InstallError(
+            "The installer target is a symbolic link; refusing to modify any disk."
+        )
     target = constants.MOUNTPOINT.resolve()
-    if any(mount == target or mount.is_relative_to(target) for mount in mount_targets()):
-        raise commands.InstallError("The installer target is still mounted. Recover the previous attempt before installing another disk.")
+    if any(
+        mount == target or mount.is_relative_to(target) for mount in mount_targets()
+    ):
+        raise commands.InstallError(
+            "The installer target is still mounted. Recover the previous attempt before installing another disk."
+        )
 
 
 def partition_path(disk: str, number: int) -> str:

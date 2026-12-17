@@ -16,4 +16,5 @@ changes, identify the container/VM checks used and the image or source revision.
 
 ## Compatibility and recovery
 
-Describe any upgrade, data-format, authorization or recovery impact, if applicable.
+Describe any upgrade, data-format, authorization or recovery impact, if
+applicable.

@@ -10,15 +10,20 @@ import time
 
 
 PLATFORM = "org.mertensia.TestPlatform"
-APPLICATIONS = {"Unchanged": "shared=network;\n", "Reduced": "shared=network;\nfilesystems=home:ro;\n",
-                "Expanded": "shared=network;\n"}
+APPLICATIONS = {
+    "Unchanged": "shared=network;\n",
+    "Reduced": "shared=network;\nfilesystems=home:ro;\n",
+    "Expanded": "shared=network;\n",
+}
 
 
 def run(argv, timeout=120):
     # GTK/GIO helpers can outlive a command and inherit its output. A file keeps
     # those helpers from holding an output pipe open after the command exits.
     with tempfile.TemporaryFile(mode="w+") as log:
-        result = subprocess.run(argv, text=True, stdout=log, stderr=log, timeout=timeout)
+        result = subprocess.run(
+            argv, text=True, stdout=log, stderr=log, timeout=timeout
+        )
         log.seek(0)
         output = log.read()
     if result.returncode:
@@ -31,7 +36,9 @@ def export(repository, root, name, permissions, version):
     files = directory / "files"
     files.mkdir(parents=True)
     if name == PLATFORM:
-        metadata = f"[Runtime]\nname={name}\nruntime={name}/x86_64/1\nsdk={name}/x86_64/1\n"
+        metadata = (
+            f"[Runtime]\nname={name}\nruntime={name}/x86_64/1\nsdk={name}/x86_64/1\n"
+        )
     else:
         metadata = f"[Application]\nname={name}\nruntime={PLATFORM}/x86_64/1\nsdk={PLATFORM}/x86_64/1\ncommand=test-app\n[Context]\n{permissions}"
         binary = files / "bin/test-app"
@@ -40,7 +47,9 @@ def export(repository, root, name, permissions, version):
         binary.chmod(0o755)
         desktop = files / f"share/applications/{name}.desktop"
         desktop.parent.mkdir(parents=True)
-        desktop.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=test-app\nIcon=application-x-executable\n")
+        desktop.write_text(
+            f"[Desktop Entry]\nType=Application\nName={name}\nExec=test-app\nIcon=application-x-executable\n"
+        )
         metainfo = files / f"share/metainfo/{name}.metainfo.xml"
         metainfo.parent.mkdir(parents=True)
         metainfo.write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -56,34 +65,48 @@ def export(repository, root, name, permissions, version):
         catalog = files / f"share/app-info/xmls/{name}.xml.gz"
         catalog.parent.mkdir(parents=True)
         component = metainfo.read_text().split("?>", 1)[1].strip()
-        component = component.replace("</component>",
-                                      f'<bundle type="flatpak">app/{name}/x86_64/1</bundle>'
-                                      '<icon type="stock">application-x-executable</icon></component>')
+        component = component.replace(
+            "</component>",
+            f'<bundle type="flatpak">app/{name}/x86_64/1</bundle>'
+            '<icon type="stock">application-x-executable</icon></component>',
+        )
         with gzip.open(catalog, "wt") as stream:
-            stream.write('<components version="0.8">' + component + '</components>')
+            stream.write('<components version="0.8">' + component + "</components>")
     (directory / "metadata").write_text(metadata)
     if name != PLATFORM:
         run(["flatpak", "build-finish", str(directory)])
-    args = ["flatpak", "build-export", "--disable-sandbox", "--arch=x86_64", "--files=files"]
+    args = [
+        "flatpak",
+        "build-export",
+        "--disable-sandbox",
+        "--arch=x86_64",
+        "--files=files",
+    ]
     if name == PLATFORM:
         args.append("--runtime")
     run([*args, str(repository), str(directory), "1"])
 
 
 def commit(scope, name):
-    return run(["flatpak", "info", scope, "--show-commit", "org.mertensia.Test" + name]).strip()
+    return run(
+        ["flatpak", "info", scope, "--show-commit", "org.mertensia.Test" + name]
+    ).strip()
 
 
 def check_discover(before):
     """Read the real Discover Updates page on the private display."""
     import gi
+
     gi.require_version("Atspi", "2.0")
     gi.require_version("Gtk", "4.0")
     from gi.repository import Atspi, GLib, Gtk
 
     theme = Gtk.IconTheme.new()
     theme.set_theme_name("breeze")
-    for icon in ("software-update-available-symbolic", "system-software-install-symbolic"):
+    for icon in (
+        "software-update-available-symbolic",
+        "system-software-install-symbolic",
+    ):
         if not theme.has_icon(icon):
             raise AssertionError(f"Missing Plasma update icon: {icon}")
 
@@ -96,17 +119,27 @@ def check_discover(before):
             yield from items(node.get_child_at_index(index))
 
     desktop = Atspi.get_desktop(0)
-    env = dict(os.environ, QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1", QT_QUICK_BACKEND="software",
-               XDG_CURRENT_DESKTOP="KDE")
+    env = dict(
+        os.environ,
+        QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1",
+        QT_QUICK_BACKEND="software",
+        XDG_CURRENT_DESKTOP="KDE",
+    )
     expected = sorted("org.mertensia.Test" + name for _, name in before)
     with tempfile.TemporaryFile(mode="w+") as log:
-        app = subprocess.Popen(["plasma-discover", "--mode", "update"], env=env, stdout=log, stderr=log)
+        app = subprocess.Popen(
+            ["plasma-discover", "--mode", "update"], env=env, stdout=log, stderr=log
+        )
         try:
             deadline = time.monotonic() + 45
             found = []
             while app.poll() is None and time.monotonic() < deadline:
                 try:
-                    found = sorted(name for name in items(desktop) if name and name.startswith("org.mertensia.Test"))
+                    found = sorted(
+                        name
+                        for name in items(desktop)
+                        if name and name.startswith("org.mertensia.Test")
+                    )
                 except GLib.Error:
                     # The accessibility tree can change while the list is populated.
                     continue
@@ -115,7 +148,9 @@ def check_discover(before):
                 time.sleep(0.5)
             else:
                 log.seek(0)
-                raise AssertionError(f"Discover listed {found}, expected {expected}: {log.read()[-2000:]}")
+                raise AssertionError(
+                    f"Discover listed {found}, expected {expected}: {log.read()[-2000:]}"
+                )
         finally:
             app.terminate()
             app.wait(timeout=10)
@@ -128,36 +163,74 @@ def check_transactions(before):
     # Exercise the native Flatpak cancellation path. The GNOME session's
     # background scheduler and visual permission review are interactive tests.
     for scope in ("--system", "--user"):
-        result = subprocess.run(["flatpak", "update", scope, "org.mertensia.TestExpanded"],
-                                input="n\n", text=True, capture_output=True, timeout=30)
-        if (result.returncode == 0 or not re.search(r"Proceed with these changes.*\[Y/n\]: n", result.stdout + result.stderr)
-                or commit(scope, "Expanded") != before[scope, "Expanded"]):
-            raise AssertionError("Declining the permission-expanding update did not preserve the installed app: "
-                                 + result.stdout + result.stderr)
-        run(["flatpak", "update", scope, "--noninteractive", "org.mertensia.TestUnchanged", "org.mertensia.TestReduced"])
+        result = subprocess.run(
+            ["flatpak", "update", scope, "org.mertensia.TestExpanded"],
+            input="n\n",
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        if (
+            result.returncode == 0
+            or not re.search(
+                r"Proceed with these changes.*\[Y/n\]: n", result.stdout + result.stderr
+            )
+            or commit(scope, "Expanded") != before[scope, "Expanded"]
+        ):
+            raise AssertionError(
+                "Declining the permission-expanding update did not preserve the installed app: "
+                + result.stdout
+                + result.stderr
+            )
+        run(
+            [
+                "flatpak",
+                "update",
+                scope,
+                "--noninteractive",
+                "org.mertensia.TestUnchanged",
+                "org.mertensia.TestReduced",
+            ]
+        )
         for name in ("Unchanged", "Reduced"):
             if commit(scope, name) == before[scope, name]:
                 raise AssertionError("Unrelated update did not apply: " + name)
         if commit(scope, "Expanded") != before[scope, "Expanded"]:
-            raise AssertionError("Unrelated updates installed the held permission-expanding app")
-    print("Flatpak cancellation preserved expanded-access apps; unchanged/reduced updates applied in both scopes", flush=True)
+            raise AssertionError(
+                "Unrelated updates installed the held permission-expanding app"
+            )
+    print(
+        "Flatpak cancellation preserved expanded-access apps; unchanged/reduced updates applied in both scopes",
+        flush=True,
+    )
 
 
 def main():
-    if not Path("/usr/share/mertensia-flatpak-tests/check_updates.py").exists() or Path("/run/ostree-booted").exists():
+    if (
+        not Path("/usr/share/mertensia-flatpak-tests/check_updates.py").exists()
+        or Path("/run/ostree-booted").exists()
+    ):
         raise RuntimeError("run these checks only in the disposable test container")
     with tempfile.TemporaryDirectory(prefix="mertensia-flatpak-") as temporary:
         root = Path(temporary)
         home = root / "home"
         home.mkdir()
-        os.environ.update(HOME=str(home), XDG_DATA_HOME=str(home / ".local/share"),
-                          XDG_CACHE_HOME=str(home / ".cache"), XDG_CONFIG_HOME=str(home / ".config"),
-                          DISPLAY=":88", GSETTINGS_BACKEND="keyfile", GIO_USE_NETWORK_MONITOR="base",
-                          LC_ALL="C.UTF-8",
-                          GNOME_SOFTWARE_PLUGINS_ALLOWLIST="flatpak,appstream,generic-updates,os-release")
+        os.environ.update(
+            HOME=str(home),
+            XDG_DATA_HOME=str(home / ".local/share"),
+            XDG_CACHE_HOME=str(home / ".cache"),
+            XDG_CONFIG_HOME=str(home / ".config"),
+            DISPLAY=":88",
+            GSETTINGS_BACKEND="keyfile",
+            GIO_USE_NETWORK_MONITOR="base",
+            LC_ALL="C.UTF-8",
+            GNOME_SOFTWARE_PLUGINS_ALLOWLIST="flatpak,appstream,generic-updates,os-release",
+        )
         Path("/run/dbus").mkdir(exist_ok=True)
         run(["dbus-daemon", "--system", "--fork", "--nopidfile"])
-        display = subprocess.Popen(["Xvfb", ":88", "-screen", "0", "1280x1024x24", "-nolisten", "tcp"])
+        display = subprocess.Popen(
+            ["Xvfb", ":88", "-screen", "0", "1280x1024x24", "-nolisten", "tcp"]
+        )
         try:
             deadline = time.monotonic() + 10
             while not Path("/tmp/.X11-unix/X88").exists():
@@ -171,31 +244,91 @@ def main():
             export(repository, root, PLATFORM, "", "1")
             for name, permissions in APPLICATIONS.items():
                 export(repository, root, "org.mertensia.Test" + name, permissions, "1")
-            run(["flatpak", "build-update-repo", "--generate-static-deltas", str(repository)])
+            run(
+                [
+                    "flatpak",
+                    "build-update-repo",
+                    "--generate-static-deltas",
+                    str(repository),
+                ]
+            )
             for scope in ("--system", "--user"):
-                run(["flatpak", "remote-add", scope, "--no-gpg-verify", "fixtures", repository.as_uri()])
-                run(["flatpak", "install", scope, "--noninteractive", "fixtures", PLATFORM])
+                run(
+                    [
+                        "flatpak",
+                        "remote-add",
+                        scope,
+                        "--no-gpg-verify",
+                        "fixtures",
+                        repository.as_uri(),
+                    ]
+                )
+                run(
+                    [
+                        "flatpak",
+                        "install",
+                        scope,
+                        "--noninteractive",
+                        "fixtures",
+                        PLATFORM,
+                    ]
+                )
                 for name in APPLICATIONS:
-                    run(["flatpak", "install", scope, "--noninteractive", "fixtures", "org.mertensia.Test" + name])
+                    run(
+                        [
+                            "flatpak",
+                            "install",
+                            scope,
+                            "--noninteractive",
+                            "fixtures",
+                            "org.mertensia.Test" + name,
+                        ]
+                    )
             print("Local Flatpak fixtures installed in both scopes", flush=True)
-            before = {(scope, name): commit(scope, name) for scope in ("--system", "--user") for name in APPLICATIONS}
+            before = {
+                (scope, name): commit(scope, name)
+                for scope in ("--system", "--user")
+                for name in APPLICATIONS
+            }
             for name in APPLICATIONS:
                 permissions = "shared=network;\n"
                 if name == "Expanded":
                     permissions += "filesystems=home;\n"
                 export(repository, root, "org.mertensia.Test" + name, permissions, "2")
             run(["flatpak", "build-update-repo", str(repository)])
-            cmd = ["/usr/libexec/gnome-software-cmd", "--plugin-allowlist=flatpak,appstream"]
+            cmd = [
+                "/usr/libexec/gnome-software-cmd",
+                "--plugin-allowlist=flatpak,appstream",
+            ]
             run([*cmd, "refresh", "--cache-age=0"])
-            output = run([*cmd, "updates", "--show-results", "--refine-flags=permissions"])
+            output = run(
+                [*cmd, "updates", "--show-results", "--refine-flags=permissions"]
+            )
             for scope in ("system", "user"):
                 for name in APPLICATIONS:
                     identity = f"{scope}/flatpak/fixtures/org.mertensia.Test{name}/1"
-                    matches = [block for block in output.split("GsApp:")
-                               if re.search(r"^unique-id:\s+" + re.escape(identity) + r"$", block, re.MULTILINE)]
-                    if len(matches) != 1 or ("new-permissions" in matches[0]) != (name == "Expanded"):
-                        raise AssertionError("Incorrect native permission classification for " + identity + "\n" + output)
-            print("Native permission classification passed for unchanged/reduced/expanded access in both scopes", flush=True)
+                    matches = [
+                        block
+                        for block in output.split("GsApp:")
+                        if re.search(
+                            r"^unique-id:\s+" + re.escape(identity) + r"$",
+                            block,
+                            re.MULTILINE,
+                        )
+                    ]
+                    if len(matches) != 1 or ("new-permissions" in matches[0]) != (
+                        name == "Expanded"
+                    ):
+                        raise AssertionError(
+                            "Incorrect native permission classification for "
+                            + identity
+                            + "\n"
+                            + output
+                        )
+            print(
+                "Native permission classification passed for unchanged/reduced/expanded access in both scopes",
+                flush=True,
+            )
             if Path("/usr/share/wayland-sessions/plasma.desktop").is_file():
                 check_discover(before)
             check_transactions(before)

@@ -34,7 +34,9 @@ def command(argv, timeout=15):
     if result.returncode:
         # Full bootc diagnostics remain in its service journal, rather than in
         # public desktop state. Do not publish registry authentication details.
-        raise UpdateError(f"{Path(argv[0]).name} exited with status {result.returncode}")
+        raise UpdateError(
+            f"{Path(argv[0]).name} exited with status {result.returncode}"
+        )
     return result.stdout
 
 
@@ -52,15 +54,21 @@ def recovery_pending():
     event = read_record(EVENT)
     if not event and not EVENT.exists():
         return None
-    if (event.get("version") != 1 or not isinstance(event.get("event_id"), str)
-            or not event["event_id"].startswith("rollback-") or not event.get("restored_image_digest")):
+    if (
+        event.get("version") != 1
+        or not isinstance(event.get("event_id"), str)
+        or not event["event_id"].startswith("rollback-")
+        or not event.get("restored_image_digest")
+    ):
         raise UpdateError("Invalid recovery event; automatic OS updates remain paused")
     acknowledged = read_record(ACKNOWLEDGEMENT).get("event_id")
     return event["event_id"] if event["event_id"] != acknowledged else None
 
 
 def bootc_status():
-    data = json.loads(command(["bootc", "status", "--json", "--format-version=1"], timeout=60))
+    data = json.loads(
+        command(["bootc", "status", "--json", "--format-version=1"], timeout=60)
+    )
     status = data["status"]
     if not isinstance(status, dict) or not isinstance(status.get("booted"), dict):
         raise UpdateError("No booted bootc deployment")
@@ -73,15 +81,21 @@ def publish(status, reason=None):
         staged = None
     digest = staged.get("image", {}).get("imageDigest") if staged else None
     attempt = read_record(STATE / "attempt.json")
-    record = {"version": 1, "boot_id": BOOT_ID.read_text().strip(),
-              "staged_digest": digest, "recovery_pending": recovery_pending(),
-              "reason": reason if reason is not None else attempt.get("reason"),
-              "booted": deployment_summary(status.get("booted")),
-              "staged": deployment_summary(staged),
-              "rollback_queued": bool(status.get("rollbackQueued")),
-              "last_attempt": attempt.get("last_attempt"),
-              "last_successful_check": attempt.get("last_successful_check"),
-              "activity": attempt.get("activity") if attempt.get("boot_id") == BOOT_ID.read_text().strip() else None}
+    record = {
+        "version": 1,
+        "boot_id": BOOT_ID.read_text().strip(),
+        "staged_digest": digest,
+        "recovery_pending": recovery_pending(),
+        "reason": reason if reason is not None else attempt.get("reason"),
+        "booted": deployment_summary(status.get("booted")),
+        "staged": deployment_summary(staged),
+        "rollback_queued": bool(status.get("rollbackQueued")),
+        "last_attempt": attempt.get("last_attempt"),
+        "last_successful_check": attempt.get("last_successful_check"),
+        "activity": attempt.get("activity")
+        if attempt.get("boot_id") == BOOT_ID.read_text().strip()
+        else None,
+    }
     atomic_json(STATUS, record)
     return record
 
@@ -95,19 +109,43 @@ def deployment_summary(deployment):
 def record_attempt(activity, reason=None, *, successful=False):
     previous = read_record(STATE / "attempt.json")
     now = datetime.now(timezone.utc).isoformat()
-    atomic_json(STATE / "attempt.json", {
-        "boot_id": BOOT_ID.read_text().strip(), "activity": activity, "reason": reason,
-        "last_attempt": now if activity in {"downloading", "deferred"} else previous.get("last_attempt"),
-        "last_successful_check": now if successful else previous.get("last_successful_check"),
-    })
+    atomic_json(
+        STATE / "attempt.json",
+        {
+            "boot_id": BOOT_ID.read_text().strip(),
+            "activity": activity,
+            "reason": reason,
+            "last_attempt": now
+            if activity in {"downloading", "deferred"}
+            else previous.get("last_attempt"),
+            "last_successful_check": now
+            if successful
+            else previous.get("last_successful_check"),
+        },
+    )
 
 
 def healthy_boot():
-    for unit in ("greenboot-healthcheck.service", "mertensia-boot-health-status.service"):
-        properties = command(["systemctl", "show", unit, "--property=ActiveState,Result,ExecMainStartTimestampMonotonic"])
-        state = dict(line.split("=", 1) for line in properties.splitlines() if "=" in line)
-        if (state.get("ActiveState") != "active" or state.get("Result") != "success"
-                or state.get("ExecMainStartTimestampMonotonic", "0") == "0"):
+    for unit in (
+        "greenboot-healthcheck.service",
+        "mertensia-boot-health-status.service",
+    ):
+        properties = command(
+            [
+                "systemctl",
+                "show",
+                unit,
+                "--property=ActiveState,Result,ExecMainStartTimestampMonotonic",
+            ]
+        )
+        state = dict(
+            line.split("=", 1) for line in properties.splitlines() if "=" in line
+        )
+        if (
+            state.get("ActiveState") != "active"
+            or state.get("Result") != "success"
+            or state.get("ExecMainStartTimestampMonotonic", "0") == "0"
+        ):
             return False
     return True
 
@@ -116,8 +154,17 @@ def unmetered_network():
     # NetworkManager's global state is CONNECTED_GLOBAL=70.
     # NO=2 and GUESS_NO=4 are unmetered; UNKNOWN, YES and GUESS_YES defer.
     for property_name, expected in (("State", {"u 70"}), ("Metered", {"u 2", "u 4"})):
-        output = command(["busctl", "--system", "get-property", "org.freedesktop.NetworkManager",
-                          "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", property_name])
+        output = command(
+            [
+                "busctl",
+                "--system",
+                "get-property",
+                "org.freedesktop.NetworkManager",
+                "/org/freedesktop/NetworkManager",
+                "org.freedesktop.NetworkManager",
+                property_name,
+            ]
+        )
         if output.strip() not in expected:
             return False
     return True
@@ -154,22 +201,33 @@ def locked(*, blocking=True):
         try:
             fcntl.flock(stream, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
         except BlockingIOError as error:
-            raise UpdateError("An OS update operation is already running. Try again when it finishes.") from error
+            raise UpdateError(
+                "An OS update operation is already running. Try again when it finishes."
+            ) from error
         yield
 
 
 def official_reference(deployment):
     image = (deployment.get("image") or {}).get("image") or {}
     reference = image.get("image", "")
-    if (image.get("transport") == "registry" and image.get("signature") == "containerPolicy"
-            and re.fullmatch(re.escape(RELEASE_REPOSITORY) + r"(?::[\w][\w.-]{0,127})?", reference)):
+    if (
+        image.get("transport") == "registry"
+        and image.get("signature") == "containerPolicy"
+        and re.fullmatch(
+            re.escape(RELEASE_REPOSITORY) + r"(?::[\w][\w.-]{0,127})?", reference
+        )
+    ):
         return reference
     return None
 
 
 def deployment_digest(deployment):
     digest = (deployment.get("image") or {}).get("imageDigest", "")
-    if not isinstance(digest, str) or not digest.startswith("sha256:") or not SHA256.fullmatch(digest[7:]):
+    if (
+        not isinstance(digest, str)
+        or not digest.startswith("sha256:")
+        or not SHA256.fullmatch(digest[7:])
+    ):
         raise UpdateError("Missing image digest for release verification")
     return digest
 
@@ -182,9 +240,13 @@ def tracked_download(status):
     booted = status["booted"]
     reference = official_reference(booted)
     staged = status.get("staged") or {}
-    return (reference is not None and staged.get("downloadOnly") is True
-            and official_reference(staged) == reference
-            and read_record(STATE / "download-intent.json") == download_intent(booted, reference))
+    return (
+        reference is not None
+        and staged.get("downloadOnly") is True
+        and official_reference(staged) == reference
+        and read_record(STATE / "download-intent.json")
+        == download_intent(booted, reference)
+    )
 
 
 def ostree_release_config(deployment):
@@ -193,12 +255,23 @@ def ostree_release_config(deployment):
     checksum = (deployment.get("ostree") or {}).get("checksum", "")
     if not isinstance(checksum, str) or not SHA256.fullmatch(checksum):
         raise UpdateError("Missing OSTree deployment checksum for release verification")
-    variant = command(["ostree", "show", "--repo=/sysroot/ostree/repo",
-                       "--print-metadata-key=ostree.container.image-config", checksum])
+    variant = command(
+        [
+            "ostree",
+            "show",
+            "--repo=/sysroot/ostree/repo",
+            "--print-metadata-key=ostree.container.image-config",
+            checksum,
+        ]
+    )
     try:
-        return GLib.Variant.parse(GLib.VariantType.new("s"), variant.strip(), None, None).unpack()
+        return GLib.Variant.parse(
+            GLib.VariantType.new("s"), variant.strip(), None, None
+        ).unpack()
     except GLib.Error as error:
-        raise UpdateError("Invalid release metadata in the verified deployment") from error
+        raise UpdateError(
+            "Invalid release metadata in the verified deployment"
+        ) from error
 
 
 def release_order(deployment):
@@ -206,18 +279,37 @@ def release_order(deployment):
     if composefs is None:
         serialized = ostree_release_config(deployment)
     else:
-        if not isinstance(composefs, dict) or composefs.get("missingVerityAllowed") is not False:
-            raise UpdateError("Composefs deployment requires strict fs-verity for automatic updates")
-        serialized = command(["bootc", "internals", "cfs", "--system", "oci", "inspect",
-                              "--config", "@" + deployment_digest(deployment)])
+        if (
+            not isinstance(composefs, dict)
+            or composefs.get("missingVerityAllowed") is not False
+        ):
+            raise UpdateError(
+                "Composefs deployment requires strict fs-verity for automatic updates"
+            )
+        serialized = command(
+            [
+                "bootc",
+                "internals",
+                "cfs",
+                "--system",
+                "oci",
+                "inspect",
+                "--config",
+                "@" + deployment_digest(deployment),
+            ]
+        )
     try:
         config = json.loads(serialized)
         order = (config.get("config", {}).get("Labels") or {}).get(RELEASE_LABEL)
     except (ValueError, TypeError, AttributeError) as error:
-        raise UpdateError("Invalid release metadata in the verified deployment") from error
+        raise UpdateError(
+            "Invalid release metadata in the verified deployment"
+        ) from error
     if order is None:
         return (0, 0)
-    if not isinstance(order, str) or not re.fullmatch(r"[1-9][0-9]{0,19}\.[1-9][0-9]{0,19}", order):
+    if not isinstance(order, str) or not re.fullmatch(
+        r"[1-9][0-9]{0,19}\.[1-9][0-9]{0,19}", order
+    ):
         raise UpdateError("Invalid release order in the verified deployment")
     return tuple(map(int, order.split(".")))
 
@@ -227,23 +319,37 @@ def remember_release(deployment, *, candidate=False):
     previous = read_record(path)
     highest = previous.get("order", [0, 0])
     previous_digest = previous.get("digest")
-    if (not isinstance(highest, list) or len(highest) != 2
-            or any(type(value) is not int or value < 0 for value in highest)
-            or previous and (not isinstance(previous_digest, str)
-                             or not re.fullmatch(r"sha256:[0-9a-f]{64}", previous_digest))):
+    if (
+        not isinstance(highest, list)
+        or len(highest) != 2
+        or any(type(value) is not int or value < 0 for value in highest)
+        or previous
+        and (
+            not isinstance(previous_digest, str)
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", previous_digest)
+        )
+    ):
         raise UpdateError("Invalid saved release order")
     order = release_order(deployment)
     digest = deployment_digest(deployment)
-    if candidate and (order == (0, 0) or order < tuple(highest)
-                      or order == tuple(highest) and digest != previous_digest):
-        raise UpdateError("Automatic update rejected an older or conflicting signed release")
+    if candidate and (
+        order == (0, 0)
+        or order < tuple(highest)
+        or order == tuple(highest)
+        and digest != previous_digest
+    ):
+        raise UpdateError(
+            "Automatic update rejected an older or conflicting signed release"
+        )
     if order > tuple(highest):
         atomic_json(path, {"order": list(order), "digest": digest}, mode=0o600)
 
 
 def bootc_upgrade(*options):
     try:
-        result = subprocess.run(["bootc", "upgrade", *options], timeout=3600, check=False)
+        result = subprocess.run(
+            ["bootc", "upgrade", *options], timeout=3600, check=False
+        )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise UpdateError("OS update download was interrupted or timed out") from error
     if result.returncode:
@@ -262,7 +368,9 @@ def stage_official(status, reference):
     status = bootc_status()
     if status.get("staged"):
         if not tracked_download(status):
-            raise UpdateError("Downloaded deployment changed before release verification")
+            raise UpdateError(
+                "Downloaded deployment changed before release verification"
+            )
         remember_release(status["staged"], candidate=True)
         bootc_upgrade("--from-downloaded")
         status = bootc_status()
@@ -299,7 +407,9 @@ def stage():
 def resume():
     # Resumption is an explicit acknowledgement, not an upgrade or a reboot.
     if not healthy_boot():
-        raise UpdateError("Wait for successful boot health and recovery collection before resuming")
+        raise UpdateError(
+            "Wait for successful boot health and recovery collection before resuming"
+        )
     event_id = recovery_pending()
     if event_id:
         atomic_json(ACKNOWLEDGEMENT, {"event_id": event_id}, mode=0o600)
@@ -329,6 +439,14 @@ def main(argv=None):
                 record = publish(bootc_status())
         print(json.dumps(record, sort_keys=True))
         return 0
-    except (UpdateError, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as error:
+    except (
+        UpdateError,
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ) as error:
         print(f"MertensiaOS updates: {error}", flush=True)
         return 1

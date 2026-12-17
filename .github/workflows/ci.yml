@@ -11,6 +11,22 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  python-format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Ruff
+        run: python3 -m pip install --user ruff==0.11.13
+      - name: Check Python formatting
+        run: git ls-files -z '*.py' | xargs -0 python3 -m ruff format --check
+  markdown:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Markdown formatter
+        run: python3 -m pip install --user -r requirements-markdown.txt
+      - name: Check Markdown formatting
+        run: git ls-files -z '*.md' | xargs -0 python3 -m mdformat --wrap 80 --check
   tests:
     runs-on: ubuntu-24.04
     container: registry.fedoraproject.org/fedora:45

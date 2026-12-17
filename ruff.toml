@@ -1,0 +1,4 @@
+line-length = 88
+# This script is hashed into the retained RPM build recipe.
+extend-exclude = ["scripts/locked-rpms.py"]
+force-exclude = true

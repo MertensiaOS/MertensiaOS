@@ -15,9 +15,10 @@ with tempfile.TemporaryDirectory(prefix="desktop-activation-") as directory:
     # A deliberately failing service proves the bus actually attempts Exec
     # activation. Otherwise an incorrectly configured bus could pass the test.
     (services / "org.mertensia.PolicyTest.service").write_text(
-        "[D-BUS Service]\nName=org.mertensia.PolicyTest\nExec=/usr/bin/false\nUser=root\n")
+        "[D-BUS Service]\nName=org.mertensia.PolicyTest\nExec=/usr/bin/false\nUser=root\n"
+    )
     config = root / "bus.conf"
-    config.write_text(f'''<busconfig>
+    config.write_text(f"""<busconfig>
   <type>system</type>
   <listen>unix:tmpdir={root}</listen>
   <auth>EXTERNAL</auth>
@@ -28,18 +29,25 @@ with tempfile.TemporaryDirectory(prefix="desktop-activation-") as directory:
   <policy context="default">
     <allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/>
   </policy>
-</busconfig>''')
-    daemon = subprocess.Popen(["dbus-daemon", "--nofork", "--print-address=1",
-                               f"--config-file={config}"], stdout=subprocess.PIPE, text=True)
+</busconfig>""")
+    daemon = subprocess.Popen(
+        ["dbus-daemon", "--nofork", "--print-address=1", f"--config-file={config}"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
     try:
         address = daemon.stdout.readline().strip()
         if not address:
             raise RuntimeError("Private bus did not start")
         bus = dbus.bus.BusConnection(address)
-        manager = dbus.Interface(bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"),
-                                 "org.freedesktop.DBus")
+        manager = dbus.Interface(
+            bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"),
+            "org.freedesktop.DBus",
+        )
         try:
-            manager.StartServiceByName("org.mertensia.PolicyTest", dbus.UInt32(0), timeout=10)
+            manager.StartServiceByName(
+                "org.mertensia.PolicyTest", dbus.UInt32(0), timeout=10
+            )
         except dbus.DBusException as error:
             if error.get_dbus_name() != "org.freedesktop.DBus.Error.Spawn.ChildExited":
                 raise

@@ -71,7 +71,9 @@ def identify_pkexec_caller(environment: Mapping[str, str] | None = None) -> Call
     try:
         record = pwd.getpwuid(uid)
     except KeyError as error:
-        raise RequestError("the pkexec caller does not resolve to a local user") from error
+        raise RequestError(
+            "the pkexec caller does not resolve to a local user"
+        ) from error
     if record.pw_uid != uid or not record.pw_name:
         raise RequestError("the pkexec caller identity is inconsistent")
     return Caller(uid, record.pw_name, _is_administrator(record.pw_name, record.pw_gid))
@@ -102,7 +104,10 @@ def _process_initial_setup(
         # A failed creation may have left only our intent record. Never switch
         # identity once homed knows the original account (including an ongoing
         # creation), or after setup has progressed beyond creating it.
-        if state["phase"] != "creating-home" or operations.home_record(state["username"]) is not None:
+        if (
+            state["phase"] != "creating-home"
+            or operations.home_record(state["username"]) is not None
+        ):
             raise RequestError(
                 "initial setup is already in progress for a different administrator"
             )
@@ -207,7 +212,9 @@ def process_request(
         if not caller.administrator:
             raise RequestError("the caller is not an administrator")
         if isinstance(request, dict) and request.get("firstboot") is True:
-            raise RequestError("initial setup may only be performed by the setup account")
+            raise RequestError(
+                "initial setup may only be performed by the setup account"
+            )
 
         if isinstance(request, dict) and request.get("operation", "create") != "create":
             username = manage_account(request, caller, operations)
@@ -290,7 +297,10 @@ def main() -> int:
             except Exception as error:
                 # Return the committed result with an actionable fallback.
                 # The retirement path still repairs account/GDM state.
-                print(f"unable to schedule setup-session termination: {error}", file=sys.stderr)
+                print(
+                    f"unable to schedule setup-session termination: {error}",
+                    file=sys.stderr,
+                )
                 warnings.append(
                     "The sign-in screen could not open automatically. "
                     "Restart this computer to sign in."
@@ -298,7 +308,13 @@ def main() -> int:
         if warnings:
             response["warning"] = " ".join(warnings)
         _reply(response)
-    except (RequestError, json.JSONDecodeError, dbus.DBusException, subprocess.SubprocessError, OSError) as error:
+    except (
+        RequestError,
+        json.JSONDecodeError,
+        dbus.DBusException,
+        subprocess.SubprocessError,
+        OSError,
+    ) as error:
         _reply({"event": "error", "ok": False, "message": str(error)})
         return 1
     except Exception as error:

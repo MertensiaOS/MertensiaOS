@@ -15,8 +15,14 @@ def qmp(path, command, **arguments):
         with connection.makefile("rwb", buffering=0) as stream:
             if "QMP" not in json.loads(stream.readline()):
                 raise RuntimeError("Invalid private QMP greeting")
-            for operation, parameters in (("qmp_capabilities", {}), (command, arguments)):
-                stream.write(json.dumps({"execute": operation, "arguments": parameters}).encode() + b"\n")
+            for operation, parameters in (
+                ("qmp_capabilities", {}),
+                (command, arguments),
+            ):
+                stream.write(
+                    json.dumps({"execute": operation, "arguments": parameters}).encode()
+                    + b"\n"
+                )
                 while True:
                     response = json.loads(stream.readline())
                     if "error" in response:
@@ -31,7 +37,7 @@ def ppm_pixels(content):
     if not header:
         raise ValueError("QEMU did not produce a P6 screenshot")
     width, height = map(int, header.groups())
-    pixels = content[header.end():]
+    pixels = content[header.end() :]
     if len(pixels) != width * height * 3:
         raise ValueError("QEMU screenshot is incomplete")
     return width, height, pixels
@@ -40,7 +46,7 @@ def ppm_pixels(content):
 def classify_ppm(content):
     """Recognize this theme, including its native light entry, without OCR."""
     width, height, pixels = ppm_pixels(content)
-    native = pixels.count(bytes.fromhex("21152f")) > width * height * .7
+    native = pixels.count(bytes.fromhex("21152f")) > width * height * 0.7
     native = native and pixels.count(bytes.fromhex("e7ddf7")) > 1000
     prompt = native and pixels.count(bytes.fromhex("f8f5ef")) > 1000
     return native, prompt
@@ -84,7 +90,7 @@ class GraphicalBoot:
                 keys.insert(0, {"type": "qcode", "data": "shift"})
             with self.lock:
                 qmp(self.monitor, "send-key", keys=keys, **{"hold-time": 10})
-            if self.stop.wait(.04):
+            if self.stop.wait(0.04):
                 return
         self.prompt_answered = True
         self.key = None
@@ -100,12 +106,14 @@ class GraphicalBoot:
                 if prompt and self.key is not None and not self.prompt_answered:
                     (self.work / (self.prefix + "-recovery.ppm")).write_bytes(current)
                     self.type_recovery()
-                if self.stop.wait(.2):
+                if self.stop.wait(0.2):
                     return
         except (OSError, ValueError, RuntimeError) as error:
             if not self.stop.is_set():
                 # Never retain a request or key in diagnostics.
-                self.error = type(error).__name__ + ": graphical boot observation failed"
+                self.error = (
+                    type(error).__name__ + ": graphical boot observation failed"
+                )
 
     def verify_handoff(self, timeout):
         deadline = time.monotonic() + timeout
@@ -116,13 +124,22 @@ class GraphicalBoot:
             native, _ = classify_ppm(current)
             width, height, pixels = ppm_pixels(current)
             step = max(1, width * height // 4096) * 3
-            drawn = len({pixels[index:index + 3] for index in range(0, len(pixels), step)}) > 8
+            drawn = (
+                len(
+                    {pixels[index : index + 3] for index in range(0, len(pixels), step)}
+                )
+                > 8
+            )
             if self.splash_seen and not native and drawn:
-                if self.key is not None or ("recovery" in self.prefix and not self.prompt_answered):
+                if self.key is not None or (
+                    "recovery" in self.prefix and not self.prompt_answered
+                ):
                     raise RuntimeError("Native recovery prompt was not answered")
                 return
-            time.sleep(.2)
-        raise RuntimeError("Native Plymouth splash or graphical handoff was not observed")
+            time.sleep(0.2)
+        raise RuntimeError(
+            "Native Plymouth splash or graphical handoff was not observed"
+        )
 
     def close(self):
         self.stop.set()

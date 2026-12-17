@@ -24,7 +24,7 @@ RETAGGED_IMAGE_ID = "c" * 64
 
 # Each fake records the real scripts' arguments. During policy verification it
 # also snapshots the temporary policy before verify-release's trap removes it.
-FAKE_TOOL = r'''
+FAKE_TOOL = r"""
 import json
 import os
 from pathlib import Path
@@ -137,7 +137,7 @@ elif command == "plymouth-set-default-theme":
     print(os.environ.get("FAKE_PLYMOUTH_THEME", "mertensia"))
 elif command == "fc-match":
     print(os.environ.get("FAKE_PAYLOAD_ROOT", "") + "/usr/share/fonts/mertensia/Figtree-Variable.ttf")
-'''
+"""
 
 
 class ReleaseScriptTests(unittest.TestCase):
@@ -149,29 +149,63 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_iso_editions_do_not_overwrite_each_other(self):
         helper = ROOT / "scripts/installer-payload.sh"
         script = 'source "$1"; installer_images || exit $?; echo "$BASE_IMAGE $INSTALLER_IMAGE $output_name"'
-        for desktop, prefix in (("gnome", ""), ("plasma", "plasma-"), ("unknown", None)):
+        for desktop, prefix in (
+            ("gnome", ""),
+            ("plasma", "plasma-"),
+            ("unknown", None),
+        ):
             with self.subTest(desktop=desktop):
-                result = subprocess.run(["bash", "-eu", "-c", script, "_", str(helper)],
-                                        env={"MERTENSIA_DESKTOP": desktop}, capture_output=True, text=True)
+                result = subprocess.run(
+                    ["bash", "-eu", "-c", script, "_", str(helper)],
+                    env={"MERTENSIA_DESKTOP": desktop},
+                    capture_output=True,
+                    text=True,
+                )
                 if prefix is None:
                     self.assertEqual(result.returncode, 2)
                 else:
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual(result.stdout.split(), [f"localhost/mertensiaos:{prefix}base",
-                                     f"localhost/mertensiaos:{prefix}installer", f"mertensiaos-{prefix}installer"])
+                    self.assertEqual(
+                        result.stdout.split(),
+                        [
+                            f"localhost/mertensiaos:{prefix}base",
+                            f"localhost/mertensiaos:{prefix}installer",
+                            f"mertensiaos-{prefix}installer",
+                        ],
+                    )
 
     def test_production_iso_embeds_verified_payload_under_a_digest_derived_tag(self):
         helper = ROOT / "scripts/installer-payload.sh"
         for mode, image, expected, code in (
-            ("production", IMMUTABLE_IMAGE, "localhost/mertensiaos:iso-sha256-" + "a" * 64, 0),
+            (
+                "production",
+                IMMUTABLE_IMAGE,
+                "localhost/mertensiaos:iso-sha256-" + "a" * 64,
+                0,
+            ),
             ("production", REPOSITORY + ":testing", "", 2),
             ("production", "ghcr.io/another/mertensiaos@" + DIGEST, "", 2),
-            ("development", "localhost/mertensiaos:base", "localhost/mertensiaos:base", 0),
+            (
+                "development",
+                "localhost/mertensiaos:base",
+                "localhost/mertensiaos:base",
+                0,
+            ),
         ):
             with self.subTest(mode=mode, image=image):
                 result = subprocess.run(
-                    ["bash", "-c", 'source "$1"; installer_payload_ref "$2" "$3"', "_", str(helper), mode, image],
-                    capture_output=True, text=True, check=False,
+                    [
+                        "bash",
+                        "-c",
+                        'source "$1"; installer_payload_ref "$2" "$3"',
+                        "_",
+                        str(helper),
+                        mode,
+                        image,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
                 )
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected)
@@ -183,8 +217,17 @@ class ReleaseScriptTests(unittest.TestCase):
         self.bin = self.work / "bin"
         self.bin.mkdir()
         self.log = self.work / "commands.jsonl"
-        for name in ("podman", "cosign", "skopeo", "bootc", "getent", "rpm", "gsettings",
-                     "plymouth-set-default-theme", "fc-match"):
+        for name in (
+            "podman",
+            "cosign",
+            "skopeo",
+            "bootc",
+            "getent",
+            "rpm",
+            "gsettings",
+            "plymouth-set-default-theme",
+            "fc-match",
+        ):
             executable = self.bin / name
             executable.write_text(f"#!{sys.executable}\n" + FAKE_TOOL)
             executable.chmod(0o755)
@@ -213,32 +256,51 @@ class ReleaseScriptTests(unittest.TestCase):
 
     def publish(self, **environment):
         return self.run_script(
-            "publish-image.sh", "localhost/mertensia:release", "45.20261005.1", DIGEST,
+            "publish-image.sh",
+            "localhost/mertensia:release",
+            "45.20261005.1",
+            DIGEST,
             **environment,
         )
 
     def payload_fixture(self):
         payload = self.work / "payload"
         fixtures = {
-            "etc/pki/containers/mertensia-fulcio.crt": ROOT / "system/config/containers/fulcio.crt",
-            "etc/pki/containers/mertensia-rekor.pub": ROOT / "system/config/containers/rekor.pub",
+            "etc/pki/containers/mertensia-fulcio.crt": ROOT
+            / "system/config/containers/fulcio.crt",
+            "etc/pki/containers/mertensia-rekor.pub": ROOT
+            / "system/config/containers/rekor.pub",
             "etc/containers/policy.json": ROOT / "system/config/containers/policy.json",
-            "etc/containers/mertensia-bootc-policy.json": ROOT / "system/config/containers/bootc-policy.json",
-            "etc/containers/registries.d/mertensia.yaml": ROOT / "system/config/containers/registries.yaml",
-            "etc/greenboot/greenboot.conf": ROOT / "system/config/greenboot/greenboot.conf",
-            "usr/libexec/mertensia-boot-health": ROOT / "system/bin/mertensia-boot-health",
-            "usr/libexec/mertensia-boot-health-notify": ROOT / "system/bin/mertensia-boot-health-notify",
+            "etc/containers/mertensia-bootc-policy.json": ROOT
+            / "system/config/containers/bootc-policy.json",
+            "etc/containers/registries.d/mertensia.yaml": ROOT
+            / "system/config/containers/registries.yaml",
+            "etc/greenboot/greenboot.conf": ROOT
+            / "system/config/greenboot/greenboot.conf",
+            "usr/libexec/mertensia-boot-health": ROOT
+            / "system/bin/mertensia-boot-health",
+            "usr/libexec/mertensia-boot-health-notify": ROOT
+            / "system/bin/mertensia-boot-health-notify",
             "usr/bin/mertensia-update": ROOT / "system/bin/mertensia-update",
             "usr/bin/mertensia-system": ROOT / "system/bin/mertensia-system",
-            "usr/libexec/mertensia-update-helper": ROOT / "system/bin/mertensia-update-helper",
-            "usr/share/applications/org.mertensia.System.desktop": ROOT / "system/config/desktop/org.mertensia.System.desktop",
-            "usr/share/polkit-1/actions/org.mertensia.Updates.policy": ROOT / "system/config/polkit/org.mertensia.Updates.policy",
-            "usr/share/polkit-1/rules.d/49-mertensia-updates.rules": ROOT / "system/config/polkit/49-mertensia-updates.rules",
-            "usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf": ROOT / "system/config/systemd/bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf",
-            "usr/lib/greenboot/check/required.d/50-mertensia-desktop.sh": ROOT / "system/config/greenboot/50-mertensia-desktop.sh",
-            "etc/brave/policies/managed/mertensia.json": ROOT / "system/config/brave/policies/managed/mertensia.json",
-            "etc/brave/policies/recommended/mertensia.json": ROOT / "system/config/brave/policies/recommended/mertensia.json",
-            "usr/share/applications/gnome-mimeapps.list": ROOT / "system/config/desktop/gnome-mimeapps.list",
+            "usr/libexec/mertensia-update-helper": ROOT
+            / "system/bin/mertensia-update-helper",
+            "usr/share/applications/org.mertensia.System.desktop": ROOT
+            / "system/config/desktop/org.mertensia.System.desktop",
+            "usr/share/polkit-1/actions/org.mertensia.Updates.policy": ROOT
+            / "system/config/polkit/org.mertensia.Updates.policy",
+            "usr/share/polkit-1/rules.d/49-mertensia-updates.rules": ROOT
+            / "system/config/polkit/49-mertensia-updates.rules",
+            "usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf": ROOT
+            / "system/config/systemd/bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf",
+            "usr/lib/greenboot/check/required.d/50-mertensia-desktop.sh": ROOT
+            / "system/config/greenboot/50-mertensia-desktop.sh",
+            "etc/brave/policies/managed/mertensia.json": ROOT
+            / "system/config/brave/policies/managed/mertensia.json",
+            "etc/brave/policies/recommended/mertensia.json": ROOT
+            / "system/config/brave/policies/recommended/mertensia.json",
+            "usr/share/applications/gnome-mimeapps.list": ROOT
+            / "system/config/desktop/gnome-mimeapps.list",
         }
         for target, source in fixtures.items():
             destination = payload / target
@@ -253,9 +315,12 @@ class ReleaseScriptTests(unittest.TestCase):
         plugin = payload / "usr/lib64/gnome-software/plugins-23/libgs_plugin_flatpak.so"
         plugin.parent.mkdir(parents=True)
         plugin.touch()
-        for name in ("usr/bin/brave-origin-stable", "opt/brave.com/brave-origin/brave",
-                     "opt/brave.com/brave-origin/chrome-sandbox",
-                     "usr/libexec/mertensia-check-plymouth-initrd"):
+        for name in (
+            "usr/bin/brave-origin-stable",
+            "opt/brave.com/brave-origin/brave",
+            "opt/brave.com/brave-origin/chrome-sandbox",
+            "usr/libexec/mertensia-check-plymouth-initrd",
+        ):
             executable = payload / name
             executable.parent.mkdir(parents=True, exist_ok=True)
             executable.write_text("#!/bin/sh\nexit 0\n")
@@ -266,7 +331,8 @@ class ReleaseScriptTests(unittest.TestCase):
                 "[Desktop Entry]\nExec=/usr/bin/brave-origin-stable --skip-origin-startup-dialog %U\n"
                 "[Desktop Action new-window]\nExec=/usr/bin/brave-origin-stable --skip-origin-startup-dialog\n"
                 "[Desktop Action new-private-window]\n"
-                "Exec=/usr/bin/brave-origin-stable --skip-origin-startup-dialog --incognito\n")
+                "Exec=/usr/bin/brave-origin-stable --skip-origin-startup-dialog --incognito\n"
+            )
         fragment = payload / "usr/lib/bootupd/grub2-static/configs.d/08_greenboot.cfg"
         fragment.parent.mkdir(parents=True, exist_ok=True)
         fragment.write_text("# packaged Greenboot GRUB fragment\n")
@@ -292,20 +358,38 @@ class ReleaseScriptTests(unittest.TestCase):
         return [json.loads(line) for line in self.log.read_text().splitlines()]
 
     def calls(self, command, operation=None):
-        return [record for record in self.commands()
-                if record["command"] == command
-                and (operation is None or record["args"][0] == operation
-                     or (command == "skopeo" and record["args"][0] == "--policy"
-                         and record["args"][2] == operation))]
+        return [
+            record
+            for record in self.commands()
+            if record["command"] == command
+            and (
+                operation is None
+                or record["args"][0] == operation
+                or (
+                    command == "skopeo"
+                    and record["args"][0] == "--policy"
+                    and record["args"][2] == operation
+                )
+            )
+        ]
 
     def assert_no_push_or_promotion(self):
         self.assertEqual(self.calls("podman", "push"), [])
-        self.assertFalse(any(record["command"] == "skopeo" and "copy" in record["args"]
-                             for record in self.commands()))
+        self.assertFalse(
+            any(
+                record["command"] == "skopeo" and "copy" in record["args"]
+                for record in self.commands()
+            )
+        )
 
     def assert_no_promotion(self):
         channels = {f"docker://{REPOSITORY}:{name}" for name in ("latest", "testing")}
-        self.assertFalse(any(record["args"][-1] in channels for record in self.calls("skopeo", "copy")))
+        self.assertFalse(
+            any(
+                record["args"][-1] in channels
+                for record in self.calls("skopeo", "copy")
+            )
+        )
 
     def test_publishing_rejects_missing_oidc_and_wrong_workflow_before_push(self):
         for overrides in (
@@ -337,8 +421,13 @@ class ReleaseScriptTests(unittest.TestCase):
             "MERTENSIA_TEST_SIGNING_KEY": str(private),
             "MERTENSIA_TEST_PUBLIC_KEY": str(public),
         }
-        candidate = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release",
-                                    "candidate-42-1", **environment)
+        candidate = self.run_script(
+            "publish-image.sh",
+            "--candidate",
+            "localhost/mertensia:release",
+            "candidate-42-1",
+            **environment,
+        )
         self.assertEqual(candidate.returncode, 0, candidate.stderr)
         signing = self.calls("cosign", "sign")[0]["args"]
         self.assertIn(str(private), signing)
@@ -398,8 +487,13 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("testing integration_admin integration_user", validation_script)
         self.assertEqual(self.calls("podman", "push"), [])
         copy = self.calls("skopeo", "copy")[0]
-        self.assertEqual(copy["args"][-2:], [f"docker://{REPOSITORY}-integration@{DIGEST}",
-                                             f"docker://{REPOSITORY}:45.20261005.1"])
+        self.assertEqual(
+            copy["args"][-2:],
+            [
+                f"docker://{REPOSITORY}-integration@{DIGEST}",
+                f"docker://{REPOSITORY}:45.20261005.1",
+            ],
+        )
         self.assertIn("--preserve-digests", copy["args"])
         self.assertIn("--remove-signatures", copy["args"])
         signing = self.calls("cosign", "sign")[0]
@@ -415,34 +509,66 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn(f"docker://{IMMUTABLE_IMAGE}", native_verification["args"])
         self.assert_no_promotion()
 
-    def test_verify_release_checks_workflow_identity_and_only_imports_verified_digest(self):
+    def test_verify_release_checks_workflow_identity_and_only_imports_verified_digest(
+        self,
+    ):
         destination = "oci:" + str(self.work / "verified-image") + ":verified"
         result = self.run_script("verify-release.sh", IMMUTABLE_IMAGE, destination)
         self.assertEqual(result.returncode, 0, result.stderr)
         verification = self.calls("cosign", "verify")[0]
-        self.assertEqual(verification["args"], ["verify", "--new-bundle-format=false",
-                                              "--certificate-oidc-issuer", OIDC_ISSUER,
-                                              "--certificate-identity", WORKFLOW_IDENTITY, IMMUTABLE_IMAGE])
+        self.assertEqual(
+            verification["args"],
+            [
+                "verify",
+                "--new-bundle-format=false",
+                "--certificate-oidc-issuer",
+                OIDC_ISSUER,
+                "--certificate-identity",
+                WORKFLOW_IDENTITY,
+                IMMUTABLE_IMAGE,
+            ],
+        )
         policy_copy = self.calls("skopeo", "copy")[0]
-        self.assertEqual(policy_copy["policy"], {
-            "default": [{"type": "reject"}],
-            "transports": {"docker": {IMMUTABLE_IMAGE: [{"type": "insecureAcceptAnything"}]}},
-        })
-        self.assertEqual(policy_copy["args"][-2:], [f"docker://{IMMUTABLE_IMAGE}", destination])
+        self.assertEqual(
+            policy_copy["policy"],
+            {
+                "default": [{"type": "reject"}],
+                "transports": {
+                    "docker": {IMMUTABLE_IMAGE: [{"type": "insecureAcceptAnything"}]}
+                },
+            },
+        )
+        self.assertEqual(
+            policy_copy["args"][-2:], [f"docker://{IMMUTABLE_IMAGE}", destination]
+        )
         self.assertIn("--preserve-digests", policy_copy["args"])
 
     def test_verify_installer_checksums_pins_workflow_identity(self):
         checksum = str(self.work / "SHA256SUMS")
         result = self.run_script("verify-release.sh", "--checksums", checksum)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls("cosign", "verify-blob")[0]["args"], [
-            "verify-blob", "--certificate-oidc-issuer", OIDC_ISSUER,
-            "--certificate-identity", WORKFLOW_IDENTITY, "--bundle", checksum + ".sigstore.json", checksum,
-        ])
+        self.assertEqual(
+            self.calls("cosign", "verify-blob")[0]["args"],
+            [
+                "verify-blob",
+                "--certificate-oidc-issuer",
+                OIDC_ISSUER,
+                "--certificate-identity",
+                WORKFLOW_IDENTITY,
+                "--bundle",
+                checksum + ".sigstore.json",
+                checksum,
+            ],
+        )
 
     def test_local_retag_after_validation_cannot_change_the_pushed_payload(self):
-        result = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release", "candidate-1-1",
-                                 FAKE_RETAG_AFTER_VALIDATION="1")
+        result = self.run_script(
+            "publish-image.sh",
+            "--candidate",
+            "localhost/mertensia:release",
+            "candidate-1-1",
+            FAKE_RETAG_AFTER_VALIDATION="1",
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.work / "local-tag").read_text(), RETAGGED_IMAGE_ID)
         inspection = self.calls("podman", "image")
@@ -457,7 +583,10 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertNotIn("localhost/mertensia:release", push["args"])
 
     def test_missing_or_invalid_local_image_id_prevents_push(self):
-        for fault in ({"FAKE_LOCAL_INSPECT_FAIL": "1"}, {"FAKE_LOCAL_IMAGE_ID": "not-an-image-id"}):
+        for fault in (
+            {"FAKE_LOCAL_INSPECT_FAIL": "1"},
+            {"FAKE_LOCAL_IMAGE_ID": "not-an-image-id"},
+        ):
             with self.subTest(fault=fault):
                 self.log.unlink(missing_ok=True)
                 result = self.publish(**fault)
@@ -473,8 +602,13 @@ class ReleaseScriptTests(unittest.TestCase):
                 self.assertEqual(self.commands(), [])
 
     def test_invalid_registry_digest_is_not_signed_or_promoted(self):
-        result = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release", "candidate-1-1",
-                                 FAKE_DIGEST="not-a-digest")
+        result = self.run_script(
+            "publish-image.sh",
+            "--candidate",
+            "localhost/mertensia:release",
+            "candidate-1-1",
+            FAKE_DIGEST="not-a-digest",
+        )
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.calls("cosign", "sign"), [])
         self.assert_no_promotion()
@@ -487,10 +621,21 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assert_no_promotion()
 
     def test_candidate_signatures_are_scoped_to_the_integration_repository(self):
-        result = self.run_script("publish-image.sh", "--candidate", "localhost/mertensia:release", "candidate-1-1")
+        result = self.run_script(
+            "publish-image.sh",
+            "--candidate",
+            "localhost/mertensia:release",
+            "candidate-1-1",
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls("cosign", "sign")[0]["args"][-1], f"{REPOSITORY}-integration@{DIGEST}")
-        self.assertEqual(self.calls("podman", "push")[0]["args"][-1], f"docker://{REPOSITORY}-integration:candidate-1-1")
+        self.assertEqual(
+            self.calls("cosign", "sign")[0]["args"][-1],
+            f"{REPOSITORY}-integration@{DIGEST}",
+        )
+        self.assertEqual(
+            self.calls("podman", "push")[0]["args"][-1],
+            f"docker://{REPOSITORY}-integration:candidate-1-1",
+        )
 
     def test_actual_payload_validation_accepts_repository_trust_fixture(self):
         self.payload_fixture()
@@ -506,12 +651,19 @@ class ReleaseScriptTests(unittest.TestCase):
     def test_release_uses_locked_inputs_and_runs_on_lock_changes(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
         steps = workflow["jobs"]["acceptance"]["steps"]
-        build = next(step["run"] for step in steps if step.get("name") == "Build clean release payload")
-        self.assertIn("scripts/build-inputs.py build \"$kind\"", build)
+        build = next(
+            step["run"]
+            for step in steps
+            if step.get("name") == "Build clean release payload"
+        )
+        self.assertIn('scripts/build-inputs.py build "$kind"', build)
         events = workflow.get("on", workflow.get(True, {}))
         self.assertEqual(events["push"]["paths"], ["build-inputs/lock.json"])
         self.assertIn("workflow_dispatch", events)
-        self.assertEqual(events["workflow_dispatch"]["inputs"]["desktop"]["options"], ["gnome", "plasma"])
+        self.assertEqual(
+            events["workflow_dispatch"]["inputs"]["desktop"]["options"],
+            ["gnome", "plasma"],
+        )
         acceptance = workflow["jobs"]["acceptance"]
         self.assertEqual(
             acceptance["strategy"]["matrix"]["desktop"],
@@ -519,14 +671,21 @@ class ReleaseScriptTests(unittest.TestCase):
             "fromJSON(format('[\"{0}\"]', inputs.desktop)) }}",
         )
         fixture = next(step for step in steps if step.get("id") == "fixture")
-        self.assertIn('fixture_tag="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$DESKTOP-$mode"', fixture["run"])
+        self.assertIn(
+            'fixture_tag="run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$DESKTOP-$mode"',
+            fixture["run"],
+        )
         candidate = next(step for step in steps if step.get("id") == "candidate")
-        self.assertTrue(candidate["env"]["CANDIDATE_VERSION"].endswith("-${{ matrix.desktop }}"))
+        self.assertTrue(
+            candidate["env"]["CANDIDATE_VERSION"].endswith("-${{ matrix.desktop }}")
+        )
 
     def test_payload_validation_rejects_host_update_plugins(self):
         payload = self.payload_fixture()
         for name in ("dnf5", "packagekit", "rpm-ostree", "fwupd"):
-            path = payload / f"usr/lib64/gnome-software/plugins-23/libgs_plugin_{name}.so"
+            path = (
+                payload / f"usr/lib64/gnome-software/plugins-23/libgs_plugin_{name}.so"
+            )
             path.touch()
             result = self.run_script("validate-image.sh", "localhost/mertensia:release")
             self.assertNotEqual(result.returncode, 0, name)
@@ -534,7 +693,10 @@ class ReleaseScriptTests(unittest.TestCase):
 
     def test_payload_validation_requires_bootc_status_change_hook(self):
         payload = self.payload_fixture()
-        (payload / "etc/systemd/system/bootc-status-updated.target.wants/mertensia-update-status.service").unlink()
+        (
+            payload
+            / "etc/systemd/system/bootc-status-updated.target.wants/mertensia-update-status.service"
+        ).unlink()
         result = self.run_script("validate-image.sh", "localhost/mertensia:release")
         self.assertNotEqual(result.returncode, 0)
 
@@ -547,7 +709,9 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Brave managed policies differ", result.stderr)
         values = json.loads(original)
-        values["SitePerProcess"] = 1  # Python considers 1 == True; Browser policy types differ.
+        values["SitePerProcess"] = (
+            1  # Python considers 1 == True; Browser policy types differ.
+        )
         policy.write_text(json.dumps(values))
         result = self.run_script("validate-image.sh", "localhost/mertensia:release")
         self.assertNotEqual(result.returncode, 0)
@@ -565,32 +729,67 @@ class ReleaseScriptTests(unittest.TestCase):
             original = desktop.read_text()
             for suffix in (" %U", "", " --incognito"):
                 with self.subTest(name=name, suffix=suffix):
-                    desktop.write_text(original.replace(
-                        f" --skip-origin-startup-dialog{suffix}\n", f"{suffix}\n"))
-                    result = self.run_script("validate-image.sh", "localhost/mertensia:release")
+                    desktop.write_text(
+                        original.replace(
+                            f" --skip-origin-startup-dialog{suffix}\n", f"{suffix}\n"
+                        )
+                    )
+                    result = self.run_script(
+                        "validate-image.sh", "localhost/mertensia:release"
+                    )
                     self.assertNotEqual(result.returncode, 0)
-                    self.assertIn(f"Incorrect Brave Origin launch command in {name}", result.stderr)
+                    self.assertIn(
+                        f"Incorrect Brave Origin launch command in {name}",
+                        result.stderr,
+                    )
                 desktop.write_text(original)
 
     def test_payload_validation_rejects_missing_browser_and_wrong_handler(self):
         payload = self.payload_fixture()
         defaults = payload / "usr/share/applications/gnome-mimeapps.list"
-        defaults.write_text(defaults.read_text().replace("brave-origin.desktop", "other.desktop"))
+        defaults.write_text(
+            defaults.read_text().replace("brave-origin.desktop", "other.desktop")
+        )
         result = self.run_script("validate-image.sh", "localhost/mertensia:release")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Missing Brave Origin default handler", result.stderr)
         (payload / "usr/bin/brave-origin-stable").unlink()
-        self.assertNotEqual(self.run_script("validate-image.sh", "localhost/mertensia:release").returncode, 0)
+        self.assertNotEqual(
+            self.run_script(
+                "validate-image.sh", "localhost/mertensia:release"
+            ).returncode,
+            0,
+        )
 
-    def test_payload_validation_rejects_missing_update_timer_or_rebooting_override(self):
+    def test_payload_validation_rejects_missing_update_timer_or_rebooting_override(
+        self,
+    ):
         payload = self.payload_fixture()
-        override = payload / "usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf"
+        override = (
+            payload
+            / "usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/50-mertensia-stage.conf"
+        )
         original = override.read_text()
-        override.write_text(original + "\nExecStartPost=/usr/bin/bootc upgrade --apply\n")
-        self.assertNotEqual(self.run_script("validate-image.sh", "localhost/mertensia:release").returncode, 0)
+        override.write_text(
+            original + "\nExecStartPost=/usr/bin/bootc upgrade --apply\n"
+        )
+        self.assertNotEqual(
+            self.run_script(
+                "validate-image.sh", "localhost/mertensia:release"
+            ).returncode,
+            0,
+        )
         override.write_text(original)
-        (payload / "etc/systemd/system/timers.target.wants/bootc-fetch-apply-updates.timer").unlink()
-        self.assertNotEqual(self.run_script("validate-image.sh", "localhost/mertensia:release").returncode, 0)
+        (
+            payload
+            / "etc/systemd/system/timers.target.wants/bootc-fetch-apply-updates.timer"
+        ).unlink()
+        self.assertNotEqual(
+            self.run_script(
+                "validate-image.sh", "localhost/mertensia:release"
+            ).returncode,
+            0,
+        )
 
     def test_changed_sigstore_trust_roots_prevent_publication(self):
         payload = self.payload_fixture()
@@ -609,7 +808,9 @@ class ReleaseScriptTests(unittest.TestCase):
         payload = self.payload_fixture()
         policy_file = payload / "etc/containers/mertensia-bootc-policy.json"
         policy = json.loads(policy_file.read_text())
-        policy["transports"]["docker"][REPOSITORY].append({"type": "insecureAcceptAnything"})
+        policy["transports"]["docker"][REPOSITORY].append(
+            {"type": "insecureAcceptAnything"}
+        )
         policy_file.write_text(json.dumps(policy))
         result = self.publish()
         self.assertNotEqual(result.returncode, 0)
@@ -620,7 +821,9 @@ class ReleaseScriptTests(unittest.TestCase):
         payload = self.payload_fixture()
         policy_file = payload / "etc/containers/policy.json"
         policy = json.loads(policy_file.read_text())
-        policy["transports"]["docker"] = {"ghcr.io/mertensiaos": [{"type": "insecureAcceptAnything"}]}
+        policy["transports"]["docker"] = {
+            "ghcr.io/mertensiaos": [{"type": "insecureAcceptAnything"}]
+        }
         policy_file.write_text(json.dumps(policy))
         result = self.publish()
         self.assertNotEqual(result.returncode, 0)
@@ -630,7 +833,9 @@ class ReleaseScriptTests(unittest.TestCase):
         payload = self.payload_fixture()
         policy_file = payload / "etc/containers/mertensia-bootc-policy.json"
         policy = json.loads(policy_file.read_text())
-        policy["transports"]["docker"][REPOSITORY][0]["fulcio"]["buildSignerURI"] += "-wrong-signer"
+        policy["transports"]["docker"][REPOSITORY][0]["fulcio"]["buildSignerURI"] += (
+            "-wrong-signer"
+        )
         policy_file.write_text(json.dumps(policy))
         result = self.publish()
         self.assertNotEqual(result.returncode, 0)
@@ -646,17 +851,21 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("registry configuration differs", result.stderr)
         self.assert_no_push_or_promotion()
 
-    def test_integration_artifacts_including_dangling_enablement_links_prevent_publication(self):
+    def test_integration_artifacts_including_dangling_enablement_links_prevent_publication(
+        self,
+    ):
         payload = self.payload_fixture()
-        for relative in ("usr/libexec/mertensia-integration-agent",
-                         "usr/lib/systemd/system/mertensia-integration.service",
-                         "usr/lib/systemd/system/greenboot-healthcheck.service.d/99-mertensia-integration-console.conf",
-                         "usr/lib/greenboot/check/required.d/00-mertensia-integration-failure.sh",
-                         "etc/greenboot/check/required.d/00-mertensia-integration-local.sh",
-                         "usr/share/mertensia-integration",
-                         "usr/share/mertensia-flatpak-tests",
-                         "usr/share/mertensia-keyring-tests",
-                         "etc/systemd/system/multi-user.target.wants/mertensia-integration.service"):
+        for relative in (
+            "usr/libexec/mertensia-integration-agent",
+            "usr/lib/systemd/system/mertensia-integration.service",
+            "usr/lib/systemd/system/greenboot-healthcheck.service.d/99-mertensia-integration-console.conf",
+            "usr/lib/greenboot/check/required.d/00-mertensia-integration-failure.sh",
+            "etc/greenboot/check/required.d/00-mertensia-integration-local.sh",
+            "usr/share/mertensia-integration",
+            "usr/share/mertensia-flatpak-tests",
+            "usr/share/mertensia-keyring-tests",
+            "etc/systemd/system/multi-user.target.wants/mertensia-integration.service",
+        ):
             with self.subTest(relative=relative):
                 self.log.unlink(missing_ok=True)
                 artifact = payload / relative
@@ -680,7 +889,9 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assert_no_push_or_promotion()
         hook.write_text("#!/usr/bin/bash\nexit 0\n")
         hook.chmod(0o755)
-        (payload / "etc/greenboot/greenboot.conf").write_text("GREENBOOT_MAX_BOOT_ATTEMPTS=0\n")
+        (payload / "etc/greenboot/greenboot.conf").write_text(
+            "GREENBOOT_MAX_BOOT_ATTEMPTS=0\n"
+        )
         result = self.publish()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Greenboot retry policy", result.stderr)
@@ -711,19 +922,39 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assert_no_push_or_promotion()
 
     def test_workflow_resolves_one_version_for_publication_and_artifacts(self):
-        workflow = yaml.load((ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader)
-        self.assertEqual(workflow["on"]["workflow_dispatch"]["inputs"]["version"]["required"], "false")
+        workflow = yaml.load(
+            (ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader
+        )
+        self.assertEqual(
+            workflow["on"]["workflow_dispatch"]["inputs"]["version"]["required"],
+            "false",
+        )
         steps = workflow["jobs"]["release"]["steps"]
-        resolve = next(step for step in workflow["jobs"]["acceptance"]["steps"] if step.get("id") == "version")
-        upload = next(step for step in steps if step.get("name") == "Save installer and signed checksums")
-        self.assertEqual(upload["with"]["name"], "mertensiaos-${{ env.RELEASE_VERSION }}")
+        resolve = next(
+            step
+            for step in workflow["jobs"]["acceptance"]["steps"]
+            if step.get("id") == "version"
+        )
+        upload = next(
+            step
+            for step in steps
+            if step.get("name") == "Save installer and signed checksums"
+        )
+        self.assertEqual(
+            upload["with"]["name"], "mertensiaos-${{ env.RELEASE_VERSION }}"
+        )
 
         date = self.bin / "date"
-        date.write_text('#!/bin/bash\n[[ "$*" == "-u +%Y%m%d" ]] && printf "20261123\\n"\n')
+        date.write_text(
+            '#!/bin/bash\n[[ "$*" == "-u +%Y%m%d" ]] && printf "20261123\\n"\n'
+        )
         date.chmod(0o755)
         os_release = ROOT / "system/config/identity/os-release"
-        version_id = next(line.split("=", 1)[1] for line in os_release.read_text().splitlines()
-                          if line.startswith("VERSION_ID="))
+        version_id = next(
+            line.split("=", 1)[1]
+            for line in os_release.read_text().splitlines()
+            if line.startswith("VERSION_ID=")
+        )
         output = self.work / "github-output"
 
         for desktop, override, attempt, expected in (
@@ -738,14 +969,19 @@ class ReleaseScriptTests(unittest.TestCase):
             with self.subTest(desktop=desktop, override=override, attempt=attempt):
                 output.unlink(missing_ok=True)
                 result = subprocess.run(
-                    ["bash", "-e", "-c", resolve["run"]], cwd=ROOT,
-                    env=self.environment | {
+                    ["bash", "-e", "-c", resolve["run"]],
+                    cwd=ROOT,
+                    env=self.environment
+                    | {
                         "DESKTOP": desktop,
                         "VERSION_OVERRIDE": override,
                         "GITHUB_RUN_NUMBER": "12",
                         "GITHUB_RUN_ATTEMPT": attempt,
                         "GITHUB_OUTPUT": str(output),
-                    }, capture_output=True, text=True, timeout=20,
+                    },
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
                 )
                 if expected is None:
                     self.assertEqual(result.returncode, 2, result.stderr)
@@ -770,25 +1006,48 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertEqual(job["permissions"]["id-token"], "write")
         self.assertNotIn("id-token", acceptance["permissions"])
         steps = acceptance["steps"] + job["steps"]
-        build = next(step for step in steps if "scripts/build-inputs.py build \"$kind\"" in step.get("run", ""))
-        rechunk = next(step for step in steps if "scripts/rechunk-image.sh" in step.get("run", ""))
-        checks = next(step for step in steps if "/actions/workflows/ci.yml/runs" in step.get("run", ""))
+        build = next(
+            step
+            for step in steps
+            if 'scripts/build-inputs.py build "$kind"' in step.get("run", "")
+        )
+        rechunk = next(
+            step for step in steps if "scripts/rechunk-image.sh" in step.get("run", "")
+        )
+        checks = next(
+            step
+            for step in steps
+            if "/actions/workflows/ci.yml/runs" in step.get("run", "")
+        )
         login = next(step for step in steps if "podman login" in step.get("run", ""))
         fixture = next(step for step in steps if step.get("id") == "fixture")
-        gate = next(step for step in steps if "scripts/test-iso.sh" in step.get("run", ""))
+        gate = next(
+            step for step in steps if "scripts/test-iso.sh" in step.get("run", "")
+        )
         candidate = next(step for step in steps if step.get("id") == "candidate")
         publish = next(step for step in steps if step.get("id") == "publish")
-        self.assertIn("build \"$kind\" localhost/mertensiaos:release-unpacked --mode production", build["run"])
-        self.assertEqual(shlex.split(rechunk["run"])[-2:],
-                         ["localhost/mertensiaos:release-unpacked", "localhost/mertensiaos:release"])
+        self.assertIn(
+            'build "$kind" localhost/mertensiaos:release-unpacked --mode production',
+            build["run"],
+        )
+        self.assertEqual(
+            shlex.split(rechunk["run"])[-2:],
+            ["localhost/mertensiaos:release-unpacked", "localhost/mertensiaos:release"],
+        )
         self.assertIn("BASE_IMAGE=localhost/mertensiaos:release", fixture["run"])
         self.assertIn("--base-image localhost/mertensiaos:release", gate["run"])
-        self.assertIn("scripts/publish-image.sh localhost/mertensiaos:release ", publish["run"])
+        self.assertIn(
+            "scripts/publish-image.sh localhost/mertensiaos:release ", publish["run"]
+        )
         self.assertIn("scripts/publish-image.sh --candidate ", candidate["run"])
         for desktop, publisher in (("gnome", job), ("plasma", plasma)):
             self.assertEqual(publisher["env"]["DESKTOP"], desktop)
-            self.assertIn("!cancelled() && github.ref == 'refs/heads/main'", publisher["if"])
-            self.assertIn(f"needs.acceptance.outputs.{desktop}_ready == 'true'", publisher["if"])
+            self.assertIn(
+                "!cancelled() && github.ref == 'refs/heads/main'", publisher["if"]
+            )
+            self.assertIn(
+                f"needs.acceptance.outputs.{desktop}_ready == 'true'", publisher["if"]
+            )
             self.assertEqual(
                 acceptance["outputs"][f"{desktop}_ready"],
                 f"${{{{ matrix.desktop == '{desktop}' && steps.accepted.outputs.ready || '' }}}}",
@@ -803,27 +1062,63 @@ class ReleaseScriptTests(unittest.TestCase):
                     acceptance["outputs"][key],
                     f"${{{{ matrix.desktop == '{desktop}' && steps.{step_id}.outputs.{output} || '' }}}}",
                 )
-                self.assertEqual(publisher["env"][variable], f"${{{{ needs.acceptance.outputs.{key} }}}}")
+                self.assertEqual(
+                    publisher["env"][variable],
+                    f"${{{{ needs.acceptance.outputs.{key} }}}}",
+                )
         self.assertEqual(acceptance["permissions"]["actions"], "read")
-        self.assertIn('-f branch=main -f event=push -f "head_sha=$GITHUB_SHA"', checks["run"])
-        production_gate = next(step for step in steps if "--production-upgrade-from" in step.get("run", ""))
-        self.assertEqual(production_gate["env"]["CANDIDATE"], "${{ steps.candidate.outputs.image }}")
-        testing = next(step for step in steps if "release-channel.py testing" in step.get("run", ""))
-        latest = next(step for step in steps if "release-channel.py latest" in step.get("run", ""))
+        self.assertIn(
+            '-f branch=main -f event=push -f "head_sha=$GITHUB_SHA"', checks["run"]
+        )
+        production_gate = next(
+            step for step in steps if "--production-upgrade-from" in step.get("run", "")
+        )
+        self.assertEqual(
+            production_gate["env"]["CANDIDATE"], "${{ steps.candidate.outputs.image }}"
+        )
+        testing = next(
+            step
+            for step in steps
+            if "release-channel.py testing" in step.get("run", "")
+        )
+        latest = next(
+            step for step in steps if "release-channel.py latest" in step.get("run", "")
+        )
         installer = [step for step in steps if step.get("if") == "inputs.build_iso"]
         self.assertEqual(len(installer), 3)
         self.assertIn("sha256sum --check SHA256SUMS", installer[1]["run"])
-        self.assertEqual(testing["env"]["RELEASE_DIGEST"], latest["env"]["RELEASE_DIGEST"])
-        self.assertEqual(set(workflow["jobs"]), {"acceptance", "release_plasma", "release"})
-        order = [steps.index(step) for step in
-                 (build, rechunk, checks, login, fixture, gate, candidate, production_gate, publish, *installer, testing, latest)]
+        self.assertEqual(
+            testing["env"]["RELEASE_DIGEST"], latest["env"]["RELEASE_DIGEST"]
+        )
+        self.assertEqual(
+            set(workflow["jobs"]), {"acceptance", "release_plasma", "release"}
+        )
+        order = [
+            steps.index(step)
+            for step in (
+                build,
+                rechunk,
+                checks,
+                login,
+                fixture,
+                gate,
+                candidate,
+                production_gate,
+                publish,
+                *installer,
+                testing,
+                latest,
+            )
+        ]
         self.assertEqual(order, sorted(order))
         for step in (rechunk, checks, gate, production_gate, testing, latest):
             self.assertNotIn("continue-on-error", step)
             self.assertNotIn("if", step)
         for step in steps:
             if "run" in step:
-                checked = subprocess.run(["bash", "-n"], input=step["run"], capture_output=True, text=True)
+                checked = subprocess.run(
+                    ["bash", "-n"], input=step["run"], capture_output=True, text=True
+                )
                 self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_release_signs_all_health_fixtures_and_requires_automatic_recovery(self):
@@ -833,16 +1128,22 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("github.ref == 'refs/heads/main'", job["if"])
         steps = job["steps"]
         fixture = next(step for step in steps if step.get("id") == "fixture")
-        gate = next(step for step in steps if "--require-greenboot-recovery" in step.get("run", ""))
+        gate = next(
+            step
+            for step in steps
+            if "--require-greenboot-recovery" in step.get("run", "")
+        )
         self.assertIn("for mode in none always transient", fixture["run"])
-        self.assertIn('INTEGRATION_HEALTH_MODE=$mode', fixture["run"])
-        self.assertIn('cosign sign --yes --key', fixture["run"])
-        self.assertIn('--upgrade-public-key', gate["run"])
+        self.assertIn("INTEGRATION_HEALTH_MODE=$mode", fixture["run"])
+        self.assertIn("cosign sign --yes --key", fixture["run"])
+        self.assertIn("--upgrade-public-key", gate["run"])
         self.assertIn('--greenboot-failure-image "$FAILURE_IMAGE"', gate["run"])
         self.assertIn('--greenboot-transient-image "$TRANSIENT_IMAGE"', gate["run"])
         self.assertIn('--automatic-update-image "$AUTOMATIC_UPDATE_IMAGE"', gate["run"])
         for step in (fixture, gate):
-            checked = subprocess.run(["bash", "-n"], input=step["run"], capture_output=True, text=True)
+            checked = subprocess.run(
+                ["bash", "-n"], input=step["run"], capture_output=True, text=True
+            )
             self.assertEqual(checked.returncode, 0, checked.stderr)
 
 

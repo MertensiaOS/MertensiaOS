@@ -18,19 +18,27 @@ OPERATIONS = ("download", "resume", "enable", "disable")
 
 def authorize():
     if os.geteuid() != 0:
-        raise backend.UpdateError("OS update operations require administrator authorization.")
+        raise backend.UpdateError(
+            "OS update operations require administrator authorization."
+        )
     raw_uid = os.environ.get("PKEXEC_UID", "")
     if not re.fullmatch(r"[0-9]+", raw_uid) or int(raw_uid) < 1000:
         raise backend.UpdateError("A trusted desktop caller is required.")
     try:
         user = pwd.getpwuid(int(raw_uid))
         wheel = grp.getgrnam("wheel").gr_gid
-        if user.pw_name == "mertensia-setup" or wheel not in os.getgrouplist(user.pw_name, user.pw_gid):
+        if user.pw_name == "mertensia-setup" or wheel not in os.getgrouplist(
+            user.pw_name, user.pw_gid
+        ):
             raise backend.UpdateError("Only an administrator can change OS updates.")
     except KeyError as error:
-        raise backend.UpdateError("The administrator account could not be verified.") from error
+        raise backend.UpdateError(
+            "The administrator account could not be verified."
+        ) from error
     if not backend.installed_system():
-        raise backend.UpdateError("OS updates are available only on an installed MertensiaOS system.")
+        raise backend.UpdateError(
+            "OS updates are available only on an installed MertensiaOS system."
+        )
 
 
 def perform(operation):

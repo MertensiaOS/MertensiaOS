@@ -8,8 +8,8 @@ computer.
 
 ## Open Accounts
 
-Open **Mertensia System → Accounts** or **Settings → System → Accounts**.
-Select your account to change your picture, name or language.
+Open **Mertensia System → Accounts** or **Settings → System → Accounts**. Select
+your account to change your picture, name or language.
 
 ## Add a user
 
@@ -35,5 +35,5 @@ used before the change. The keyring stores saved passwords for apps.
 
 The root recovery key unlocks the system volume. Your account password unlocks
 your home, and administrators cannot reset a forgotten encrypted-home password.
-See [Recovery and backups](recovery.md#homes-and-account-passwords) for
-backup and recovery guidance.
+See [Recovery and backups](recovery.md#homes-and-account-passwords) for backup
+and recovery guidance.
