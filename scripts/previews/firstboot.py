@@ -4,13 +4,13 @@
 import argparse
 import sys
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 import mertensia.firstboot.ui as ui
+from preview_common import run_preview, save_preview
 
 Adw, GLib, Gtk = ui.Adw, ui.GLib, ui.Gtk
-from gi.repository import Gio
+from gi.repository import Gdk, Gio
 
 
 class PreviewWindow(ui.SetupWindow):
@@ -66,6 +66,10 @@ def main():
         help="Exercise picker search, selection and retry states",
     )
     args = parser.parse_args()
+    if args.add_user:
+        from system import preview
+
+        return preview(args, add_user=True)
     if args.system_options:
         PreviewWindow.options = ui.regional_options()
         print(
@@ -79,154 +83,125 @@ def main():
         application_id="org.mertensia.Firstboot.Preview",
         flags=Gio.ApplicationFlags.NON_UNIQUE,
     )
-    errors = []
 
-    def activate(app):
-        try:
-            Adw.StyleManager.get_default().set_color_scheme(
-                Adw.ColorScheme.FORCE_DARK
-                if args.theme == "dark"
-                else Adw.ColorScheme.FORCE_LIGHT
+    def activate(app, schedule):
+        Adw.StyleManager.get_default().set_color_scheme(
+            Adw.ColorScheme.FORCE_DARK
+            if args.theme == "dark"
+            else Adw.ColorScheme.FORCE_LIGHT
+        )
+        window = PreviewWindow(app)
+        window.unfullscreen()
+        window.set_default_size(args.width, args.height)
+        theme = Gtk.IconTheme.get_for_display(window.get_display())
+        for name in ("computer", "key", "install", "check"):
+            assert theme.has_icon(f"mertensia-{name}-symbolic")
+        assert window.entries["hostname"].get_text() == ""
+        window._next()
+        assert window.stack.get_visible_child_name() == "device"
+        assert window.device_message.get_visible()
+        window.entries["hostname"].set_text("mertensia-laptop")
+        window._next()
+        assert window.stack.get_visible_child_name() == "account"
+        window.stack.set_visible_child_name("device")
+        window.entries["hostname"].set_text("")
+        window.entries["real_name"].set_text("Alex Morgan")
+        window.entries["username"].set_text("alex")
+        window.present()
+        if args.check_selectors:
+            check_selectors(window)
+        if not args.capture:
+            return
+        args.capture.mkdir(parents=True, exist_ok=True)
+        pages = iter(
+            (
+                "device",
+                "picker-locale",
+                "picker-keymap",
+                "picker-keymap-search",
+                "picker-timezone",
+                "picker-empty",
+                "account",
+                "error",
+                "working",
+                "complete",
             )
-            window = PreviewWindow(app, not args.add_user)
-            window.unfullscreen()
-            window.set_default_size(args.width, args.height)
-            theme = Gtk.IconTheme.get_for_display(window.get_display())
-            for name in ("computer", "key", "install", "check"):
-                assert theme.has_icon(f"mertensia-{name}-symbolic")
-            if not args.add_user:
-                assert window.entries["hostname"].get_text() == ""
-                window._next()
-                assert window.stack.get_visible_child_name() == "device"
-                assert window.device_message.get_visible()
-                window.entries["hostname"].set_text("mertensia-laptop")
-                window._next()
-                assert window.stack.get_visible_child_name() == "account"
-                window.stack.set_visible_child_name("device")
-                window.entries["hostname"].set_text("")
-            window.entries["real_name"].set_text("Alex Morgan")
-            window.entries["username"].set_text("alex")
-            window.present()
-            if args.check_selectors and not args.add_user:
-                check_selectors(window)
-            if not args.capture:
-                return
-            args.capture.mkdir(parents=True, exist_ok=True)
-            pages = iter(
-                (
-                    [
-                        "device",
-                        "picker-locale",
-                        "picker-keymap",
-                        "picker-keymap-search",
-                        "picker-timezone",
-                        "picker-empty",
-                    ]
-                    if not args.add_user
-                    else []
+        )
+        window.stack.set_transition_duration(0)
+        active_picker = None
+
+        def capture(page, bottom=False):
+            if page == "picker-keymap-search":
+                assert active_picker.get_focus() == active_picker.visible_rows[0]
+                assert active_picker.scroll.get_vadjustment().get_value() == 0
+            suffix = "-bottom" if bottom else ""
+            path = (
+                args.capture / f"firstboot-{args.theme}-{args.width}-{page}{suffix}.png"
+            )
+            if not save_preview(window, path):
+                raise RuntimeError(f"No rendered frame for {page}")
+            adjustment = window.stack.get_visible_child().get_vadjustment()
+            if (
+                not page.startswith("picker-")
+                and not bottom
+                and adjustment.get_upper() > adjustment.get_page_size()
+            ):
+                adjustment.set_value(
+                    adjustment.get_upper() - adjustment.get_page_size()
                 )
-                + ["account", "error", "working", "complete"]
-            )
-            window.stack.set_transition_duration(0)
-            active_picker = None
+                schedule(250, capture, page, True)
+            else:
+                advance()
+            return False
 
-            def capture(page, bottom=False):
-                try:
-                    if page == "picker-keymap-search":
-                        assert (
-                            active_picker.get_focus() == active_picker.visible_rows[0]
-                        )
-                        assert active_picker.scroll.get_vadjustment().get_value() == 0
-                    paintable = Gtk.WidgetPaintable.new(window)
-                    snapshot = Gtk.Snapshot.new()
-                    paintable.snapshot(
-                        snapshot, window.get_width(), window.get_height()
-                    )
-                    texture = window.get_renderer().render_texture(
-                        snapshot.to_node(), None
-                    )
-                    mode = "accounts" if args.add_user else "firstboot"
-                    suffix = "-bottom" if bottom else ""
-                    path = (
-                        args.capture
-                        / f"{mode}-{args.theme}-{args.width}-{page}{suffix}.png"
-                    )
-                    assert texture.save_to_png(str(path))
-                    print(path, flush=True)
-                    adjustment = window.stack.get_visible_child().get_vadjustment()
-                    if (
-                        not page.startswith("picker-")
-                        and not bottom
-                        and adjustment.get_upper() > adjustment.get_page_size()
-                    ):
-                        adjustment.set_value(
-                            adjustment.get_upper() - adjustment.get_page_size()
-                        )
-                        GLib.timeout_add(250, capture, page, True)
-                    else:
-                        advance()
-                except Exception as error:
-                    errors.append(error)
-                    app.quit()
+        def advance():
+            nonlocal active_picker
+            if active_picker:
+                active_picker.force_close()
+                active_picker = None
+            page = next(pages, None)
+            if page is None:
+                app.quit()
                 return False
+            if page.startswith("picker-"):
+                window.stack.set_visible_child_name("device")
+                key = page.removeprefix("picker-")
+                if key == "empty":
+                    key = "timezone"
+                elif key == "keymap-search":
+                    key = "keymap"
+                active_picker = ui.RegionalPicker(
+                    key,
+                    window.region_choices[key],
+                    window.selected_regions[key].value,
+                    lambda choice: None,
+                )
+                active_picker.present(window)
+                if page == "picker-empty":
+                    active_picker.search.set_text("no-such-city")
+                elif page == "picker-keymap-search":
+                    active_picker.search.set_text("english dvorak")
+                    active_picker._search_key(None, Gdk.KEY_Down, 0, 0)
+                elif key == "timezone":
+                    active_picker.search.set_text("new zealand")
+            elif page == "error":
+                window._done(
+                    {
+                        "event": "error",
+                        "message": "The account could not be created. Check your settings and try again.",
+                    }
+                )
+            else:
+                window.message.set_visible(False)
+                window.stack.set_visible_child_name(page)
+            window.spinner.set_spinning(page == "working")
+            window.stack.get_visible_child().get_vadjustment().set_value(0)
+            schedule(250, capture, page)
+            return False
 
-            def advance():
-                nonlocal active_picker
-                if active_picker:
-                    active_picker.force_close()
-                    active_picker = None
-                page = next(pages, None)
-                if page is None:
-                    app.quit()
-                    return False
-                if page.startswith("picker-"):
-                    window.stack.set_visible_child_name("device")
-                    key = page.removeprefix("picker-")
-                    if key == "empty":
-                        key = "timezone"
-                    elif key == "keymap-search":
-                        key = "keymap"
-                    active_picker = ui.RegionalPicker(
-                        key,
-                        window.region_choices[key],
-                        window.selected_regions[key].value,
-                        lambda choice: None,
-                    )
-                    active_picker.present(window)
-                    if page == "picker-empty":
-                        active_picker.search.set_text("no-such-city")
-                    elif page == "picker-keymap-search":
-                        active_picker.search.set_text("english dvorak")
-                        active_picker._search_key(None, ui.Gdk.KEY_Down, 0, 0)
-                    elif key == "timezone":
-                        active_picker.search.set_text("new zealand")
-                elif page == "error":
-                    window._done(
-                        {
-                            "event": "error",
-                            "message": "The account could not be created. Check your settings and try again.",
-                        }
-                    )
-                else:
-                    window.message.set_visible(False)
-                    window.stack.set_visible_child_name(page)
-                window.spinner.set_spinning(page == "working")
-                window.stack.get_visible_child().get_vadjustment().set_value(0)
-                GLib.timeout_add(250, capture, page)
-                return False
+        schedule(300, advance)
 
-            GLib.timeout_add(300, advance)
-        except Exception as error:
-            errors.append(error)
-            app.quit()
-
-    app.connect("activate", activate)
-    with mock.patch.object(
-        ui.subprocess, "run", side_effect=RuntimeError("Preview blocks processes")
-    ):
-        app.run([])
-    if errors:
-        raise errors[0]
+    run_preview(app, activate, capture=args.capture)
 
 
 def check_selectors(window):

@@ -18,6 +18,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from mertensia.ui.branding import BRANDING, load_brand_style as _load_brand_style
 from mertensia.ui.session import foreground_setup
+from mertensia.ui.setup import SetupWindowBase, handle_exit, show_exit_dialog
 
 
 HELPER = "/usr/libexec/mertensia-installer-helper"
@@ -40,15 +41,9 @@ def human_size(size: int) -> str:
     return f"{size / 1024**3:.1f} GiB"
 
 
-class InstallerWindow(Adw.ApplicationWindow):
+class InstallerWindow(SetupWindowBase):
     def __init__(self, app: Adw.Application):
-        super().__init__(application=app, title="Install MertensiaOS")
-        self.set_default_size(1000, 760)
-        self.add_css_class("installer")
-        Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(
-            str(BRANDING / "icons")
-        )
-        self.fullscreen()
+        super().__init__(app, "Install MertensiaOS", 1000)
         self.process: subprocess.Popen[str] | None = None
         self.deployment_timer = None
         self.disks: list[dict] = []
@@ -56,32 +51,7 @@ class InstallerWindow(Adw.ApplicationWindow):
         self.last_phase = "Starting installation"
         self.install_disk = ""
         self.failure_report = ""
-        self._close_dialog = None
-        self.connect("close-request", self._close_requested)
-
-        self.style_manager = Adw.StyleManager.get_default()
-        self.css_provider = None
-        self._update_style()
-        self.style_manager.connect("notify::dark", self._update_style)
-        self.style_manager.connect("notify::high-contrast", self._update_style)
-
-        toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar()
-        header.set_title_widget(
-            Gtk.Label(label="MertensiaOS", css_classes=["brand-name"])
-        )
-        header.add_css_class("flat")
-        toolbar.add_top_bar(header)
-        self.stack = Gtk.Stack(
-            transition_type=Gtk.StackTransitionType.CROSSFADE,
-            transition_duration=180,
-            vhomogeneous=False,
-            hhomogeneous=False,
-        )
         self.stack.connect("notify::visible-child-name", self._page_changed)
-        toolbar.set_content(self.stack)
-        self.set_content(toolbar)
-
         self.brand_marks = []
         self._build_welcome()
         self._build_requirements()
@@ -98,42 +68,23 @@ class InstallerWindow(Adw.ApplicationWindow):
         # until the helper exits, including while it awaits recovery confirmation.
         if self._close_dialog is not None:
             return True
-        if self.process is not None and self.process.poll() is None:
+        busy = self.process is not None and self.process.poll() is None
+        if busy:
             dialog = Adw.AlertDialog(
                 heading="Installation is still running",
                 body="Keep the installer open until installation finishes. If a recovery key is shown, save it outside this live system and confirm it to continue.",
             )
-            dialog.add_response("return", "Return to installer")
         else:
             dialog = Adw.AlertDialog(
                 heading="Leave the installer?",
                 body="You can return to the installer, restart, or shut down this computer. Restarting or shutting down loses any recovery keys retained only in this live session.",
             )
-            dialog.add_response("return", "Return to installer")
-            dialog.add_response("restart", "Restart")
-            dialog.add_response("shutdown", "Shut down")
-            dialog.set_response_appearance(
-                "restart", Adw.ResponseAppearance.DESTRUCTIVE
-            )
-            dialog.set_response_appearance(
-                "shutdown", Adw.ResponseAppearance.DESTRUCTIVE
-            )
-        dialog.set_default_response("return")
-        dialog.set_close_response("return")
-        dialog.connect("response", self._close_response)
-        self._close_dialog = dialog
-        dialog.present(self)
-        return True
+        return show_exit_dialog(self, dialog, "Return to installer", busy)
 
     def _close_response(self, _dialog, response: str) -> None:
-        self._close_dialog = None
-        # Recheck at activation time so an old dialog cannot interrupt a helper.
-        if self.process is not None and self.process.poll() is None:
-            return
-        if response in {"restart", "shutdown"}:
-            subprocess.Popen(
-                ["systemctl", "reboot" if response == "restart" else "poweroff"]
-            )
+        handle_exit(
+            self, response, self.process is not None and self.process.poll() is None
+        )
 
     def _update_style(self, *_args) -> None:
         if self.css_provider:
