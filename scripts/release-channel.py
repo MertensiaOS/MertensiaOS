@@ -10,7 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "ghcr.io/mertensiaos/mertensiaos"
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
-PREFIX = "org.mertensiaos."
+PREFIX = "io.github.mertensiaos."
 
 
 def output(*args):

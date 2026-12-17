@@ -42,7 +42,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install VM and container tools
-        run: sudo apt-get update && sudo apt-get install -y podman qemu-system-x86 qemu-utils ovmf swtpm xorriso python3
+        run: sudo apt-get update && sudo apt-get install -y podman skopeo qemu-system-x86 qemu-utils ovmf swtpm xorriso python3
+      - name: Prepare development inputs for a local-only lock
+        run: |
+          if [[ "$(jq -er .bundle build-inputs/lock.json)" == local ]]; then
+            echo "::notice::Testing a fresh development snapshot. Release builds require a retained bundle."
+            sudo python3 scripts/build-inputs.py refresh .build/local-rpms .build/proposed-inputs.json
+            sudo python3 scripts/build-inputs.py stage .build/local-rpms .build/proposed-inputs.json
+          fi
       - name: Build and test the actual ISO
         env:
           DESKTOP: ${{ matrix.desktop }}

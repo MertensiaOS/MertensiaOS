@@ -1,8 +1,14 @@
 # MertensiaOS
 [![Discord](https://img.shields.io/discord/1546401028751233094)](https://discord.gg/BXJByrmMr)
 
-MertensiaOS is a Fedora 45 bootc desktop with GNOME or KDE Plasma, an encrypted system volume,
-TPM-backed root unlock, and separate encrypted homes managed by systemd-homed.
+MertensiaOS is a Linux distribution with a choice of GNOME or KDE Plasma.
+It encrypts the system volume, uses a TPM to unlock it and gives each user
+a separately encrypted home directory managed by systemd-homed.
+
+MertensiaOS uses the Fedora® 45 bootc base image, modifies selected packages
+and adds third-party software. Neither the Fedora Project nor Red Hat
+provides, supports or endorses MertensiaOS. The [Fedora Project](https://fedoraproject.org/)
+distributes the original Fedora Linux releases.
 
 Brave Origin is the default browser. MertensiaOS ships the native stable RPM
 with enforced site isolation. Browser updates arrive through OS releases and
@@ -116,3 +122,8 @@ otherwise. The GNOME Settings integration has GPL-licensed files; upstream
 patches, packaged components and the Figtree font retain their own licenses.
 See [licensing and third-party components](THIRD_PARTY.md) for the exceptions
 and included license texts.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

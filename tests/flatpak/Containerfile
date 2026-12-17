@@ -1,8 +1,10 @@
 # Disposable application-update acceptance image; never a release payload.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
-RUN dnf -y --setopt=install_weak_deps=False install xorg-x11-server-Xvfb dbus-daemon && \
-    dnf clean all && \
+RUN test -s /usr/share/dnf5/libdnf.conf.d/90-mertensia.conf && \
+    rpm -V --nomtime noopenh264 generic-logos && \
+    dnf -y --setopt=install_weak_deps=False install xorg-x11-server-Xvfb dbus-daemon && \
+    dnf clean all && rpm -V --nomtime noopenh264 generic-logos && \
     rm /usr/share/flatpak/remotes.d/flathub.flatpakrepo
 COPY tests/flatpak/check_updates.py /usr/share/mertensia-flatpak-tests/check_updates.py
 COPY tests/flatpak/check_desktop_activation.py /usr/share/mertensia-flatpak-tests/check_desktop_activation.py

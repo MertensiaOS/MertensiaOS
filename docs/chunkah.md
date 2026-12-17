@@ -9,7 +9,7 @@ The local trial on 30 October 2026 measured the benefit below.
 
 Two existing payloads were compared: `localhost/mertensiaos:chromium`
 (`183c257ff795`) and the later `localhost/mertensiaos:plymouth`
-(`b7bc140b295f`). Both inherit the Fedora base `1964978e682d`. This is a real
+(`b7bc140b295f`). Both inherit the Fedora® base `1964978e682d`. This is a real
 project-change comparison, not a Fedora package-update benchmark.
 
 All sizes below are sums of gzip-compressed layer descriptor sizes. The update size
@@ -76,3 +76,8 @@ it converts the inherited OSTree image to plain bootc by pruning `/sysroot/` and
 removing `ostree.commit` and `ostree.final-diffid`, while preserving
 `containers.bootc=1`. Rechunking must precede integration testing, publishing
 and signing: the transformation changes the image digest.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

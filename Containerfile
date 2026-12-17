@@ -1,4 +1,5 @@
 ARG FEDORA_BASE
+ARG IDENTITY_BASE
 ARG SOURCE_DATE_EPOCH=946684800
 ARG RPM_INPUT_MODE=locked
 
@@ -58,14 +59,12 @@ COPY src/mertensia/system /usr/lib/mertensia/python/mertensia/system
 FROM scratch AS payload-build-scripts
 COPY scripts/locked-rpms.py scripts/configure-payload.sh scripts/install-image-files.py scripts/clean-desktop.py scripts/check-desktop-policy.py scripts/payload-files.json /
 
-FROM ${FEDORA_BASE}
+FROM ${IDENTITY_BASE}
 ARG RPM_INPUT_MODE
 ARG SOURCE_DATE_EPOCH
 ARG INPUT_LOCK_REVISION
-LABEL org.mertensiaos.input-lock="${INPUT_LOCK_REVISION}"
+LABEL io.github.mertensiaos.input-lock="${INPUT_LOCK_REVISION}"
 
-RUN --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/run/locked-rpms.py,ro \
-    python3 /run/locked-rpms.py "$RPM_INPUT_MODE" fedora-update upgrade
 RUN --mount=type=bind,from=payload-build-scripts,source=/locked-rpms.py,target=/run/locked-rpms.py,ro \
     python3 /run/locked-rpms.py "$RPM_INPUT_MODE" payload-core install \
     openssl \

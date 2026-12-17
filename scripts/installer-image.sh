@@ -56,7 +56,7 @@ elif [[ "$BOOT_LAYOUT" != sealed-composefs && "${MERTENSIA_SKIP_BASE_BUILD:-0}" 
 fi
 
 if [[ -n "$edition" || "$BUILD_MODE" == production ]]; then
-  desktop=$(podman image inspect --format '{{index .Config.Labels "org.mertensiaos.desktop"}}' "$PAYLOAD_REF")
+  desktop=$(podman image inspect --format '{{index .Config.Labels "io.github.mertensiaos.desktop"}}' "$PAYLOAD_REF")
   if [[ -n "$edition" && "$desktop" != plasma || -z "$edition" && "$desktop" == plasma ]]; then
     echo "Payload does not match the requested desktop" >&2
     exit 2
@@ -68,6 +68,7 @@ installer_start=$SECONDS
 python3 "$ROOT_DIR/scripts/build-inputs.py" build installer "$INSTALLER_IMAGE" \
   --jobs "$BUILD_JOBS" --parent "$INSTALLER_PARENT" --source "$PAYLOAD_REF" \
   --target "$TARGET_IMAGE" --mode "$BUILD_MODE" --boot-layout "$BOOT_LAYOUT"
+python3 "$ROOT_DIR/scripts/audit-distribution.py" "$PAYLOAD_REF" "$INSTALLER_IMAGE"
 echo "> Installer build: $((SECONDS - installer_start))s"
 
 echo "Done!"

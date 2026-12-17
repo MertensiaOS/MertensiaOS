@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import configparser
+import ctypes
 import re
 import subprocess
 
@@ -41,14 +42,26 @@ def check_accounts_redirect(desktop: Path, release: str) -> None:
         raise SystemExit(f"GNOME Users desktop entry does not redirect to Mertensia Accounts: {desktop}")
 
 
+def check_codec_stub() -> None:
+    # The ABI must load but neither factory may create a working codec.
+    library = ctypes.CDLL("libopenh264.so.8")
+    for name in ("WelsCreateDecoder", "WelsCreateSVCEncoder"):
+        handle = ctypes.c_void_p()
+        factory = getattr(library, name)
+        factory.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+        if factory(ctypes.byref(handle)) == 0 or handle.value:
+            raise SystemExit(f"Unexpected system OpenH264 implementation: {name}")
+
+
 def main() -> None:
+    check_codec_stub()
     packages = set(subprocess.check_output(["rpm", "-qa", "--qf", "%{NAME}\\n"], text=True).splitlines())
     for name in packages:
-        if re.fullmatch(r"openssh-server|sssd(?:-.*)?|adcli(?:-selinux)?|qemu-user-static(?:-.*)?|"
+        if re.fullmatch(r"openh264|fedora-(?:logos|release)(?:-.*)?|plasma-lookandfeel-fedora|openssh-server|sssd(?:-.*)?|adcli(?:-selinux)?|qemu-user-static(?:-.*)?|"
                         r"NetworkManager-cloud-setup|cloud-utils-growpart|WALinuxAgent-udev|gnome-tour|nfs-utils|"
                         r"gnome-software-(?:rpm-ostree|fedora-langpacks)|passim", name):
             raise SystemExit(f"Excluded desktop package: {name}")
-    required = {"bootc", "bootupd", "podman", "skopeo", "openssh-clients", "gnome-software",
+    required = {"generic-release", "generic-logos", "noopenh264", "bootc", "bootupd", "podman", "skopeo", "openssh-clients", "gnome-software",
                 "dnf5daemon-server", "dnf5daemon-server-polkit", "NetworkManager", "NetworkManager-wifi",
                 "google-noto-fonts-all", "glibc-all-langpacks", "fwupd", "gnome-firmware", "gdm",
                 "brave-origin", "systemd-pam", "systemd-udev", "cryptsetup", "tpm2-tools", "greenboot",

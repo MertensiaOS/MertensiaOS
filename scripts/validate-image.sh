@@ -57,7 +57,10 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   test -L /etc/systemd/user/gnome-session.target.wants/gnome-software.service
   rpm -q gnome-software
   if [[ -f /usr/share/wayland-sessions/plasma.desktop ]]; then
-    rpm -q plasma-discover plasma-discover-flatpak plasma-desktop dolphin konsole kate xdg-desktop-portal-kde
+    rpm -q plasma-discover plasma-discover-flatpak plasma-desktop dolphin konsole kate xdg-desktop-portal-kde \
+      mertensia-plasma kf6-kimageformats
+    test "$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)" = org.kde.breeze.desktop
+    grep -Fxq Image=mertensia-quiet-bloom /usr/share/plasma/look-and-feel/org.kde.breeze.desktop/contents/defaults
     for package in nautilus ptyxis gnome-text-editor gnome-remote-desktop rygel; do
       if rpm -q "$package" >/dev/null; then
         echo "Unexpected GNOME package on Plasma: $package" >&2
@@ -201,3 +204,4 @@ BASH
 )" mertensia-image-validation "$EXPECTED_POLICY" "${EXPECTED_REGISTRIES_SHA256%% *}" \
   "$EXPECTED_BROWSER_MANAGED" "$EXPECTED_BROWSER_RECOMMENDED" "$EXPECTED_BOOTC_POLICY" \
   "${EXPECTED_FULCIO_SHA256%% *}" "${EXPECTED_REKOR_SHA256%% *}"
+python3 "$ROOT_DIR/scripts/audit-distribution.py" "$IMAGE"

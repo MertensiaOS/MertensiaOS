@@ -44,9 +44,9 @@ def sealed_certificate(source: str) -> bytes:
     config = commands.run(["skopeo", "inspect", "--config", source], capture=True).stdout
     try:
         labels = json.loads(config)["config"]["Labels"]
-        if labels["org.mertensiaos.boot-layout"] != "sealed-composefs":
+        if labels["io.github.mertensiaos.boot-layout"] != "sealed-composefs":
             raise ValueError("unexpected boot layout")
-        encoded = labels["org.mertensiaos.mok-certificate"]
+        encoded = labels["io.github.mertensiaos.mok-certificate"]
         if not isinstance(encoded, str) or len(encoded) > 8192:
             raise ValueError("invalid certificate size")
         certificate = base64.b64decode(encoded, validate=True)

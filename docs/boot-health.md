@@ -1,6 +1,6 @@
 # Boot health and automatic recovery
 
-MertensiaOS installs Fedora's Rust Greenboot package and enables automatic
+MertensiaOS installs the Fedora® Rust Greenboot package and enables automatic
 recovery on systems installed through the supported encrypted-disk installer.
 Automatic OS updates stage with bootc; users choose when to restart. Greenboot
 does not download updates or roll back user data. After automatic recovery, OS
@@ -34,7 +34,7 @@ recovery works on an installed, encrypted system.
 Greenboot owns the GRUB retry counter and boot-success flags. MertensiaOS sets
 `GREENBOOT_MAX_BOOT_ATTEMPTS=3` in `/etc/greenboot/greenboot.conf`, retaining the
 packaged implementation's retry behavior. This is a retry budget, not a promise
-that the initial failed boot counts as one of three total boots. Fedora's
+that the initial failed boot counts as one of three total boots. The
 competing boot-success service and user timer are masked.
 
 On a failed health check, Greenboot retries and, when the budget is exhausted
@@ -117,3 +117,8 @@ use `sudo bootc rollback` followed by a reboot as appropriate. If no deployment
 can unlock root or reach userspace, use the live installer and the documented
 root recovery procedures. Changing TPM or Secure Boot state may require the
 saved root recovery key regardless of Greenboot.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

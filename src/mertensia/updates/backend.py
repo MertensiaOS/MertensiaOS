@@ -18,7 +18,7 @@ STATUS = STATE / "status.json"
 ACKNOWLEDGEMENT = STATE / "acknowledgement.json"
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
 RELEASE_REPOSITORY = "ghcr.io/mertensiaos/mertensiaos"
-RELEASE_LABEL = "org.mertensiaos.release-order"
+RELEASE_LABEL = "io.github.mertensiaos.release-order"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 

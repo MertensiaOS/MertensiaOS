@@ -1,5 +1,12 @@
 # Plasma edition of the common login and setup image.
 ARG BASE_IMAGE
+FROM ${BASE_IMAGE} AS plasma-defaults
+ARG RPM_INPUT_MODE=locked
+ARG SOURCE_DATE_EPOCH=946684800
+COPY scripts/locked-rpms.py scripts/build-plasma-defaults.sh system/config/plasma/mertensia-plasma.spec /build/
+RUN python3 /build/locked-rpms.py "$RPM_INPUT_MODE" plasma-tools install rpm-build && \
+    bash /build/build-plasma-defaults.sh "$RPM_INPUT_MODE"
+
 FROM scratch AS plasma-files
 COPY scripts/locked-rpms.py scripts/check-desktop-policy.py scripts/configure-plasma.sh /
 COPY system/config/plasma /plasma
@@ -8,14 +15,16 @@ FROM ${BASE_IMAGE}
 ARG RPM_INPUT_MODE=locked
 ARG INPUT_LOCK_REVISION
 ARG SOURCE_DATE_EPOCH=946684800
-LABEL org.mertensiaos.desktop=plasma org.mertensiaos.input-lock="${INPUT_LOCK_REVISION}"
+LABEL io.github.mertensiaos.desktop=plasma io.github.mertensiaos.input-lock="${INPUT_LOCK_REVISION}"
 RUN --mount=type=bind,from=plasma-files,target=/run/plasma-build,ro \
+    --mount=type=bind,from=plasma-defaults,source=/out,target=/run/defaults,ro \
     python3 /run/plasma-build/locked-rpms.py "$RPM_INPUT_MODE" plasma install \
       --setopt=install_weak_deps=False \
+      /run/defaults/noarch/mertensia-plasma-*.rpm \
       plasma-desktop plasma-workspace plasma-systemsettings kwin \
       plasma-nm plasma-pa plasma-systemmonitor plasma-disks kscreen powerdevil \
       bluedevil breeze-gtk kde-gtk-config polkit-kde xdg-desktop-portal-kde \
       plasma-discover plasma-discover-flatpak \
-      dolphin konsole kate ark spectacle gwenview okular \
+      dolphin konsole kate ark spectacle gwenview okular kf6-kimageformats \
     && bash /run/plasma-build/configure-plasma.sh
 RUN bootc container lint --fatal-warnings --no-truncate

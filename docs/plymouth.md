@@ -2,7 +2,7 @@
 
 The installed system, development disk and live installer share the `mertensia`
 Plymouth theme. Normal boot, restart and shutdown show a static pale bloom on ink
-(`#21152F`) with Fedora's small spinner beneath it. There is no persistent text,
+(`#21152F`) with the small Fedora® spinner beneath it. There is no persistent text,
 estimated percentage, progress bar, ending animation or intentional boot delay.
 The bloom uses `soft-bloom-tint.svg`; its PNG canvas is 112 logical pixels wide.
 Native watermark alignment places it near 42% of display height, with the spinner
@@ -23,7 +23,7 @@ the rule, Pango's generic `monospace` request can select proportional Noto Sans.
 Native labels are white. The unmasked question-entry text is black and cannot be
 themed through `two-step`. The entry therefore has a warm canvas interior, dark-surface frame,
 and ink password bullets. The key icon derives from the shared symbolic master.
-Native keyboard and Caps Lock assets remain Fedora's. Caps Lock state requires
+Keyboard and Caps Lock assets come from the Fedora package. Caps Lock state requires
 an actual keyboard backend; the X11 preview does not establish its hardware state.
 System messages appear at the top left so retry messages cannot overlap the
 native prompt. Firmware/update/reset modes retain real progress and warnings;
@@ -45,7 +45,7 @@ Use the same Cairo/librsvg versions when comparing PNG bytes across machines.
 The unit test regenerates and compares decoded pixels so renderer metadata or
 compression changes do not masquerade as artwork changes.
 
-The payload copies Fedora's packaged spinner and prompt PNGs into its own theme
+The payload copies the Fedora spinner and prompt PNGs into its own theme
 directory without overwriting the project-owned images. Fedora assets retain
 their package licenses. No preview renderer or X server ships in the payload.
 The live installer inherits the directory, daemon configuration and dracut policy.
@@ -71,7 +71,7 @@ bash scripts/test-plymouth.sh localhost/mertensiaos:base /tmp/plymouth-preview
 ```
 
 The capture directory must be new. The script builds a disposable preview layer
-with `plymouth-devel` (Fedora's X11 renderer), Xvfb, Python Xlib and Pillow. It
+with `plymouth-devel` (the Fedora X11 renderer), Xvfb, Python Xlib and Pillow. It
 runs with no network or host display/socket/device bindings. Only the capture
 directory is writable from the host. It never invokes the host Plymouth daemon.
 
@@ -144,3 +144,8 @@ Inside a built image, `plymouth-set-default-theme` should print `mertensia` and
 initramfs with `mertensia-check-plymouth-initrd /usr/lib/modules/KERNEL/initramfs.img`.
 Fix image sources and rebuild both image roles when changing the theme; changing
 only the root filesystem's PNGs leaves an old splash embedded in the initramfs.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

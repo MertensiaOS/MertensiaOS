@@ -5,7 +5,12 @@ Users page. Account lifecycle and password handling belong to Mertensia.
 
 --- a/panels/common/meson.build
 +++ b/panels/common/meson.build
-@@ -68,6 +68,7 @@
+@@ -1,3 +1,4 @@
++# Modified by MertensiaOS on 2026-11-02. Notice added 2026-12-15.
+ common_inc = include_directories('.')
+ 
+ common_sources = []
+@@ -68,6 +69,7 @@
  )
  
  sources = common_sources + files(
@@ -15,7 +20,12 @@ Users page. Account lifecycle and password handling belong to Mertensia.
    'cc-duration-row.c',
 --- a/panels/system/cc-system-panel.c
 +++ b/panels/system/cc-system-panel.c
-@@ -24,6 +24,7 @@
+@@ -1,3 +1,4 @@
++/* Modified by MertensiaOS on 2026-11-02 and 2026-11-05. Notice added 2026-12-15. */
+ /*
+  * cc-system-panel.c
+  *
+@@ -24,6 +25,7 @@
  #include <glib/gi18n-lib.h>
  
  #include "cc-list-row.h"
@@ -23,7 +33,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  #include "cc-system-panel.h"
  #include "cc-system-resources.h"
  #include "cc-systemd-service.h"
-@@ -33,7 +34,6 @@
+@@ -33,7 +35,6 @@
  #include "region/cc-region-page.h"
  #include "remote-desktop/cc-remote-desktop-page.h"
  #include "secure-shell/cc-secure-shell-page.h"
@@ -31,7 +41,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  
  struct _CcSystemPanel {
      CcPanel parent_instance;
-@@ -125,6 +125,18 @@
+@@ -125,6 +126,18 @@
  }
  
  static void
@@ -50,7 +60,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  cc_system_panel_class_init (CcSystemPanelClass *klass)
  {
      GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
-@@ -140,6 +146,8 @@
+@@ -140,6 +147,8 @@
  
      gtk_widget_class_bind_template_callback (widget_class, cc_system_page_open_software_update);
      gtk_widget_class_bind_template_callback (widget_class, on_secure_shell_row_clicked);
@@ -59,7 +69,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  
      g_type_ensure (CC_TYPE_ABOUT_PAGE);
      g_type_ensure (CC_TYPE_DATE_TIME_PAGE);
-@@ -147,7 +154,6 @@
+@@ -147,7 +155,6 @@
      g_type_ensure (CC_TYPE_REGION_PAGE);
      g_type_ensure (CC_TYPE_REMOTE_DESKTOP_PAGE);
      g_type_ensure (CC_TYPE_SECURE_SHELL_PAGE);
@@ -67,7 +77,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  }
  
  static void
-@@ -168,5 +174,4 @@
+@@ -168,5 +175,4 @@
      cc_panel_add_static_subpage (CC_PANEL (self), "datetime", CC_TYPE_DATE_TIME_PAGE);
      cc_panel_add_static_subpage (CC_PANEL (self), "region", CC_TYPE_REGION_PAGE);
      cc_panel_add_static_subpage (CC_PANEL (self), "remote-desktop", CC_TYPE_REMOTE_DESKTOP_PAGE);
@@ -75,7 +85,12 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  }
 --- a/panels/system/cc-system-panel.blp
 +++ b/panels/system/cc-system-panel.blp
-@@ -29,13 +29,31 @@
+@@ -1,3 +1,4 @@
++// Modified by MertensiaOS on 2026-11-02 and 2026-11-05. Notice added 2026-12-15.
+ using Gtk 4.0;
+ using Adw 1;
+ 
+@@ -29,13 +30,31 @@
          }
  
 +        $CcListRow os_updates_row {
@@ -113,7 +128,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
          }
  
          $CcListRow remote_desktop_row {
-@@ -76,7 +94,8 @@
+@@ -76,7 +95,8 @@
  
          Adw.ActionRow {
            activatable: true;
@@ -125,7 +140,8 @@ Users page. Account lifecycle and password handling belong to Mertensia.
            activated => $cc_system_page_open_software_update(template);
 --- a/panels/system/users/gnome-users-panel.desktop.in
 +++ b/panels/system/users/gnome-users-panel.desktop.in
-@@ -1,9 +1,9 @@
+@@ -1,9 +1,10 @@
++# Modified by MertensiaOS on 2026-11-02. Notice added 2026-12-15.
  [Desktop Entry]
 -Name=Users
 -Comment=Add or remove users and change your password
@@ -139,7 +155,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  Terminal=false
  Type=Application
  NoDisplay=true
-@@ -11,4 +11,4 @@
+@@ -11,4 +12,4 @@
  Categories=GNOME;GTK;Settings;X-GNOME-Settings-Panel;X-GNOME-SystemSettings;
  OnlyShowIn=GNOME;Unity;
  # Translators: Search terms to find the Users panel. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
@@ -147,7 +163,12 @@ Users page. Account lifecycle and password handling belong to Mertensia.
 +Keywords=Users;Accounts;Login;Name;Avatar;Password;Administrator;Encryption;
 --- a/shell/cc-window.c
 +++ b/shell/cc-window.c
-@@ -40,6 +40,7 @@
+@@ -1,3 +1,4 @@
++/* Modified by MertensiaOS on 2026-11-02. Notice added 2026-12-15. */
+ /*
+  * Copyright (c) 2009, 2010 Intel, Inc.
+  * Copyright (c) 2010 Red Hat, Inc.
+@@ -40,6 +41,7 @@
  #include "cc-panel.h"
  #include "cc-shell-model.h"
  #include "cc-util.h"
@@ -155,7 +176,7 @@ Users page. Account lifecycle and password handling belong to Mertensia.
  
  #define MOUSE_BACK_BUTTON 8
  
-@@ -291,6 +292,13 @@
+@@ -291,6 +293,13 @@
  
      CC_ENTRY;
  

@@ -1,8 +1,8 @@
 # Codebase architecture
 
-The root Containerfile builds a common Fedora bootc image. GDM handles
-encrypted-home login and depends on GNOME Shell, which also runs the restricted
-installer and first boot. Shell requires Settings (patched to redirect Users)
+The root Containerfile builds the shared MertensiaOS image from a Fedora® bootc base.
+GDM handles encrypted-home login and depends on GNOME Shell, which also runs the
+restricted installer and first boot. Shell requires Settings (patched to redirect Users)
 and the GNOME portal. GNOME Software provides permission-aware Flatpak updates
 on both desktops. Plasma hides its launcher and uses Discover for interaction.
 
@@ -53,7 +53,7 @@ maps these files to the paths required by each system component.
 Both builds run `scripts/clean-desktop.py` after RPM installation. It removes
 the SSH server, domain authentication, cloud helpers, foreign-architecture
 emulators, NFS server, GNOME Tour, unused Software plugins and the Passim
-LAN cache daemon. Fedora's `passim-libs` remains for fwupd. RPM checks the
+LAN cache daemon. The Fedora package `passim-libs` remains for fwupd. RPM checks the
 exact removal set before DNF runs; dependency cascades fail the build.
 `scripts/check-desktop-policy.py` verifies package retention and activation paths.
 
@@ -244,3 +244,8 @@ configuration, scripts, tests and build-context rules.
 For visual checks, use the safe [preview tools](../branding/README.md).
 For build and release commands, see [building](building.md) and
 [releases](releases.md). Keep test overlays separate from releasable images.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

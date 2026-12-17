@@ -37,7 +37,9 @@ jobs:
           sudo podman run --rm --network=none --entrypoint /usr/bin/rpm localhost/mertensiaos:published-inventory \
             -qa --qf $'%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n' \
             | awk -F '\t' '$1 != "gpg-pubkey"' | sort > "$RUNNER_TEMP/published-rpms"
-          python3 scripts/build-inputs.py check-retention >/dev/null
+          if [[ "$(jq -r .bundle build-inputs/lock.json)" != local ]]; then
+            python3 scripts/build-inputs.py check-retention >/dev/null
+          fi
       - name: Check upstream tools
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -74,6 +76,9 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | sudo podman login --authfile "$auth" ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           sudo env "REGISTRY_AUTH_FILE=$auth" python3 scripts/build-inputs.py retain "$RUNNER_TEMP/build-rpms" "$RUNNER_TEMP/inputs.json"
           sudo chown "$(id -u):$(id -g)" build-inputs/lock.json
+          retained=$(jq -er .bundle build-inputs/lock.json)
+          [[ "$retained" =~ ^ghcr.io/mertensiaos/mertensiaos-integration@sha256:[a-f0-9]{64}$ ]]
+          printf 'Retained RPM bundle `%s`\n' "$retained" >> "$GITHUB_STEP_SUMMARY"
       - name: Create dependency refresh installation token
         id: refresh-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

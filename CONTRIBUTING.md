@@ -1,7 +1,8 @@
 # Contributing to MertensiaOS
 
-MertensiaOS is a Fedora bootc desktop under active development. Contributions to
-code, documentation, accessibility, translations and testing are welcome.
+MertensiaOS is a Linux distribution under active development. The build uses
+the Fedora® 45 bootc base image. Contributions to code, documentation,
+accessibility, translations and testing are welcome.
 
 ## Start here
 
@@ -89,3 +90,8 @@ validation commands/results. Include screenshots for visible UI changes when
 useful. State what was not exercised; a unit test, container check or preview
 does not establish that a production ISO boots or that a graphical login works.
 Maintainers may request changes before merging.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

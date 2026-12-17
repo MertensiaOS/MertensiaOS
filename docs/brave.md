@@ -1,13 +1,24 @@
 # Brave Origin
 
-MertensiaOS includes the native stable Brave Origin RPM. GNOME opens HTTP,
+MertensiaOS includes the native stable Brave Origin RPM. GNOME and Plasma open HTTP,
 HTTPS, HTML and XHTML with the upstream `brave-origin.desktop` entry. Choose
-another browser in **Settings → Default Apps**. Origin stores profiles under
+another browser in the desktop’s default application settings. Origin stores profiles under
 `~/.config/BraveSoftware/Brave-Origin` inside the user's encrypted home.
 MertensiaOS passes `--skip-origin-startup-dialog` through both packaged desktop
 entries so the free Linux edition opens directly, including on a fresh profile.
-The standalone build omits Brave's product analytics, usage ping and Web
-Discovery Project.
+The [standalone build](https://brave.com/origin/) omits Brave's product
+analytics, usage ping and Web Discovery Project.
+
+## System H.264 support
+
+Both desktops install Fedora's `noopenh264`. It supplies the shared library
+interface needed to load native applications, without implementing the codec.
+H.264 playback, recording, calls and remote desktop sessions that depend on
+that backend can fail or negotiate a different codec. This affects consumers
+such as FFmpeg, FreeRDP, libheif and Plasma's Qt WebEngine. Other backends,
+including hardware acceleration and applications with bundled codecs, have
+their own capabilities. The Brave Origin package and browser policy are
+unchanged by this substitution.
 
 ## Policies
 
@@ -33,9 +44,9 @@ upstream defaults. For protected media, use Brave's
 
 Brave Origin security fixes reach installed systems through signed bootc releases.
 They take effect after a restart. Every four hours, the upstream checker resolves
-Brave Origin from its signed stable RPM repository, including when the Fedora
-base digest is unchanged. Release
-builds install the verified RPM recorded in the reviewed build-input lock. See
+Brave Origin from its stable repository with RPM signature checks, even
+when the Fedora® base digest is unchanged. Release builds install the
+verified RPM recorded in the reviewed build-input lock. See
 [automatic updates](updates.md) and [releases](releases.md).
 
 An OS rollback also rolls back Origin's executable while keeping the newer
@@ -43,22 +54,49 @@ browser profile in the home. Resume browsing on a current patched release.
 
 ## Source and redistribution
 
-The image installs packages from [Brave's stable RPM repository](https://brave.com/origin/linux/).
-The image build adds the startup flag to the packaged desktop entries.
-The build pins the public release signing key with fingerprint
-`DBF1A116C220B8C7164F98230686B78420038257`. A signing-key rotation requires
-reviewing the new key before replacing the checked-in copy.
+Run `rpm -q brave-origin brave-keyring` and open `brave://version`. For
+1.101.63-1, see the [versioned source and notice sheet](brave-sources.md).
+The browser ships the MPL at `/opt/brave.com/brave-origin/LICENSE`. Its
+`brave://credits` page contains third-party notices. The image build pins
+[Brave's release key](https://brave.com/signing-keys/) at
+`DBF1A116C220B8C7164F98230686B78420038257`. Review any rotation before
+replacing the checked-in key.
 
-Run `rpm -q brave-origin` to find the installed version. Its corresponding
-source is available from the matching `v<version>` tags in
-[brave-browser](https://github.com/brave/brave-browser/tags) and
-[brave-core](https://github.com/brave/brave-core/tags). The release notes
-identify the corresponding [Chromium source](https://chromium.googlesource.com/chromium/src/+refs).
-The RPM carries its license at `/opt/brave.com/brave-origin/LICENSE`, and bundled
-notices are available at `brave://credits`. A Brave employee
-[recommended Origin as a distro default for Omarchy](https://x.com/iAnonymous3000/status/2094111455490855052).
-Brave's [browser terms](https://brave.com/terms-of-use/#brave-browser-license)
-describe its executable license and preserve rights granted by the source licenses.
+**Public redistribution remains unresolved.** Brave's [Origin FAQ](https://brave.com/origin/)
+discusses Linux distributions, and the [Linux instructions](https://brave.com/origin/linux/)
+offer free installation. Brave [provides the Linux switch](https://github.com/brave/brave-core/pull/36076)
+used here. None of those pages grants general redistribution rights.
+[Brave's browser license](https://brave.com/terms-of-use/#brave-browser-license)
+covers personal installation and use, preserves applicable open-source rights,
+forbids removing or altering marks and proprietary notices and grants no rights
+to marks. The [branding downloads](https://brave.com/brave-branding-assets/)
+provide artwork. The public materials reviewed contained no Origin OEM or partner
+grant for this specific branded distribution. The owner should check for
+separate agreements and assess applicable trademark law. See the
+[unsent inquiry to Brave](brave-inquiry.md).
+
+### Package updates
+
+The [RPM installer](../scripts/locked-rpms.py) verifies Origin and its
+keyring against the checked-in Brave signing key. The normal dependency
+refresh records the exact RPM filenames, identities and SHA-256 hashes in
+the build lock. Locked builds verify those values before installation.
+The upstream check rejects downgrades. Routine upgrades need no separate
+browser version list, credits digest or edits to the verification code.
+
+The [source sheet](brave-sources.md) records one historical build. For
+a later release, use the installed version and the matching upstream
+release tag. The browser exposes its own current notices at
+`brave://credits`. The license archive includes the browser LICENSE.
+The [source inventory](release-sources.md) identifies both vendor RPMs
+by their locked hashes. It does not verify the availability of upstream
+sources or grant permission for redistribution.
+
+Review the actual distribution channels, including retained RPMs, the
+desktop launcher changes and the terms of bundled components such as
+FFmpeg and codecs. If the browser cannot be bundled, a possible fallback
+is to offer installation directly from Brave after setup and exclude it
+from all distributed images and bundles.
 
 ## Acceptance checks
 
@@ -88,3 +126,8 @@ normal installed GNOME session:
    malware test pages linked by
    [Brave's Safe Browsing guide](https://support.brave.app/hc/en-us/articles/15222663599629-Safe-Browsing-in-Brave).
    Both should display an interstitial. Record the RPM version and results.
+
+---
+
+Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
+United States and other countries.

@@ -123,7 +123,8 @@ def input_rpms(inputs):
 
 def compare(args):
     proposed = json.loads(args.draft.read_text())["inputs"]
-    locked = json.loads(LOCK.read_text())["inputs"]
+    current = json.loads(LOCK.read_text())
+    locked = current["inputs"]
     published = args.published.read_text().splitlines()
     baseline = inventory(published)
     candidate = inventory(proposed["payload_inventory"])
@@ -186,7 +187,7 @@ def compare(args):
     args.body.write_text(body + "\n")
     print("security=" + str(any(record["type"] == "security" for record in fixed.values())).lower())
     print(f"pending_security={len(pending_security)}")
-    print("changed=" + str(proposed != locked).lower())
+    print("changed=" + str(proposed != locked or current.get("bundle") == "local").lower())
 
 
 def main():
