@@ -3,7 +3,7 @@
 ## Which recovery steps do I need?
 
 - **The installer stopped.**
-  [Stay in the live session and recover the key](#interrupted-installation).
+  [Restart and reinstall MertensiaOS](#interrupted-installation).
 - **The computer asks for a key before sign-in.**
   [Unlock the system with your saved key](#tpm-or-secure-boot-changes).
 - **The computer started using an older system version.**
@@ -37,13 +37,23 @@ were changed, use trusted recovery media before entering the key.
 
 ## Interrupted installation
 
-**Keep the computer running until you have saved the recovery key.** Restarting
-erases any keys held only in the live session. On **Installation stopped**, read
-**What to do next** and use the command shown under **Error details**. If you
-need help, copy the report outside the live session and follow the
-[support guidance](../SUPPORT.md) before sharing it.
+If you can erase the target disk again, restart from the installation media
+and [reinstall MertensiaOS](installation.md#install-and-save-the-root-recovery-key).
+Check the disk model, capacity and device path before confirming. **Reinstalling
+erases the selected disk again.** Save the new recovery key when prompted.
 
-### Installer recovery commands
+If you need to keep anything on the disk, **stay in the live session**.
+Restarting deletes any temporary recovery keys. Follow the steps below before
+restarting.
+
+If you need help, select **Copy error details** and save them somewhere outside
+the live session. See [support](../SUPPORT.md) before sharing the report.
+
+### Optional advanced recovery
+
+On the **Installation stopped** screen, read **What to do next**. The report
+tells you whether you can finish installation or only recover the key. Use
+the command shown under **Error details**.
 
 Use only the command offered by the installer, with the exact disk path from its
 report. Never delete temporary key files or change their permissions.

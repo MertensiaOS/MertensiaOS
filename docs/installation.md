@@ -51,9 +51,10 @@ The installer opens automatically without a password.
 1. Confirm that you saved the key, select **Finish installation**, then restart
    and remove the installation media.
 
-If installation stops after preparing the disk, see
-[interrupted installation](recovery.md#interrupted-installation) before
-restarting. The live session may still hold the recovery key.
+If installation stops and you can erase the selected disk again, restart from
+the installation media and repeat the steps above. If you need to keep anything
+on the disk, stay in the live session and follow the
+[recovery steps](recovery.md#interrupted-installation) before restarting.
 
 ## Set up your desktop
 
