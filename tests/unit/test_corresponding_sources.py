@@ -118,18 +118,36 @@ class SourceTests(unittest.TestCase):
     def test_staged_refresh_binds_actual_lock_and_project_archive(self):
         lock = {"inputs": self.inputs, "schema": 1, "bundle": "local"}
         version = "lock-" + release.BUILD["input_id"](lock)
-        head = release.BUILD["output"]("git", "rev-parse", "HEAD")
+        files = ("Containerfile.installer", "scripts/build-skopeo.sh", "scripts/iso-image.sh",
+                 "system/gnome/cc-mertensia-accounts.c", "LICENSES/GPL-3.0-or-later.txt")
         with tempfile.TemporaryDirectory() as work:
-            out = Path(work)
+            repo = Path(work) / "repo"
+            out = Path(work) / "evidence"
+            repo.mkdir()
+
+            def command(*args):
+                return subprocess.check_output(args, cwd=repo, text=True).strip()
+
+            command("git", "init", "-q")
+            for name in files:
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                (repo / name).write_bytes((ROOT / name).read_bytes())
+            command("git", "add", ".")
+            command("git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                    "commit", "--no-gpg-sign", "-qm", "test: create source fixture")
+            head = command("git", "rev-parse", "HEAD")
+            (repo / "build-inputs").mkdir()
+            (repo / "build-inputs/lock.json").write_text(json.dumps(lock))
             args = SimpleNamespace(output=out, desktop="gnome", image="payload", installer_image=None,
                                    check_only=False, version=version)
             with (patch.dict(release.BUILD, read_lock=lambda: lock, recipe=lambda: self.inputs["recipe"],
-                             output=lambda *cmd: head if "rev-parse" in cmd else ""),
+                             output=command, run=command),
                   patch.object(release, "inspect_image", return_value=image(self.inputs["payload_inventory"])) as query,
                   redirect_stdout(StringIO()), redirect_stderr(StringIO())):
                 release.capture(args)
             query.assert_called_once_with("payload", "gnome", "refresh", None)
             data = json.loads((out / "sources.json").read_bytes())
+            self.assertEqual(data["commit"], head)
             self.assertEqual(data["scope"], "rpm-bundle")
             inventory = json.loads((out / "retained-rpms.cdx.json").read_bytes())
             self.assertEqual(inventory["metadata"]["component"]["version"], version)
@@ -139,8 +157,8 @@ class SourceTests(unittest.TestCase):
             assemble.verify(out / "lock.json", data["lock_sha256"])
             assemble.verify(out / "project.tar.gz", data["project_sha256"])
             with tarfile.open(out / "project.tar.gz") as project:
-                for name in ("Containerfile.installer", "scripts/build-skopeo.sh", "scripts/iso-image.sh",
-                             "system/gnome/cc-mertensia-accounts.c", "LICENSES/GPL-3.0-or-later.txt"):
+                self.assertNotIn("MertensiaOS/build-inputs/lock.json", project.getnames())
+                for name in files:
                     self.assertIn("MertensiaOS/" + name, project.getnames())
 
 
