@@ -59,9 +59,7 @@ class SourceTests(unittest.TestCase):
                 sum(r["kind"] == "local" for r in records.values()),
                 int(desktop == "plasma"),
             )
-            self.assertEqual(
-                sum(r["kind"] == "vendor-review" for r in records.values()), 2
-            )
+            self.assertEqual(sum(r["kind"] == "vendor" for r in records.values()), 2)
             for name in release.REBUILDS:
                 (record,) = [
                     r
@@ -324,31 +322,21 @@ class AssemblyTests(unittest.TestCase):
                 assemble.verify_rpm(path, "db", assemble.checksum(path))
             self.assertIn("_pkgverify_level signature", check.call_args.args[0])
 
-    def test_vendor_review_binds_both_archives_and_binary(self):
+    def test_vendor_archive_needs_no_sidecar(self):
         source = "brave-origin-1-1.src.rpm"
-        record = {"binary_sha256": "a" * 64}
-        with self.assertRaisesRegex(ValueError, "review required"):
-            assemble.vendor_files(self.root, source, record)
         archive = self.root / (source + ".tar.gz")
+        records = {source: {"kind": "vendor", "binary_sha256": "a" * 64}}
+        with self.assertRaisesRegex(ValueError, "Missing vendor source"):
+            assemble.collect(records, self.root, [], "db")
+        with tarfile.open(archive, "w:gz"):
+            pass
+        with self.assertRaisesRegex(ValueError, "No files"):
+            assemble.collect(records, self.root, [], "db")
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(__file__, arcname="fixture.py")
-        review = self.root / (source + ".json")
-        review.write_text(
-            json.dumps(
-                record
-                | {
-                    "source_rpm": source,
-                    "archive_sha256": assemble.checksum(archive),
-                    "approved": True,
-                    "public_notice": "Test only",
-                }
-            )
-        )
-        self.assertEqual(
-            assemble.vendor_files(self.root, source, record), [review, archive]
-        )
-        with self.assertRaisesRegex(ValueError, "binary"):
-            assemble.vendor_files(self.root, source, {"binary_sha256": "b" * 64})
+        for kind in ("vendor", "vendor-review"):
+            records[source]["kind"] = kind
+            self.assertEqual(assemble.collect(records, self.root, [], "db"), [archive])
         archive.write_bytes(b"changed")
-        with self.assertRaisesRegex(ValueError, "SHA-256"):
-            assemble.vendor_files(self.root, source, record)
+        with self.assertRaises(ValueError):
+            assemble.collect(records, self.root, [], "db")

@@ -77,15 +77,10 @@ copies, changed project notices or fonts and missing required upstream notices
 cause nonzero exit. Unresolved metadata is retained for review. A successful
 scan alone cannot establish permission to distribute.
 
-The common payload stages [system/licenses](../system/licenses/) through the
-existing system copy and [file manifest](../scripts/payload-files.json). Both
-desktops and the live installer inherit the directory. The installer also
-reinstalls the font directory. Keep the staged MIT, GPL and Apache copies
-byte-identical to the root license and corresponding files under `LICENSES/`.
-This layout keeps notice changes independent of the locked RPM recipe. Update
-the offline index, third-party summary and expected files together. Recheck
-upstream notices whenever packages change, particularly Intel microcode and
-shim. See the [inventory review](../THIRD_PARTY.md#refreshed-image-review).
+The [payload manifest](../scripts/payload-files.json) installs the root
+`LICENSE`, [LICENSES](../LICENSES/) and [component notices](../system/licenses/)
+together under `/usr/share/licenses/mertensiaos/`. Both desktops and the live
+installer inherit these files.
 
 ```sh
 python3 -m unittest tests.unit.test_release_sbom

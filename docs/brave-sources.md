@@ -27,21 +27,13 @@ notice for your own release if the versions differ.
   include the spec, key retrieval script, updater and sysctl configuration. The
   exact public keys are in the signed RPM under
   `/etc/pki/rpm-gpg/RPM-GPG-KEY-brave*`. Live key downloads may change.
-- MertensiaOS leaves the browser executable intact. In both
-  `brave-origin.desktop` and `com.brave.Origin.desktop`, the build inserts
-  `--skip-origin-startup-dialog` as the first argument after
-  `Exec=/usr/bin/brave-origin-stable` on all three Exec lines, retaining the
-  remaining arguments. See the
-  [Chromium template](https://chromium.googlesource.com/chromium/src/+/feb46ee808abee961e9321277b70b55697d3f8ad/chrome/installer/linux/common/desktop.template)
-  and
-  [Origin packaging](https://github.com/brave/brave-core/tree/c144fb58e523f3bc40fc4c79ab9b306fc0416063/chromium_src/chrome/installer/linux/common/brave-origin).
-  The installed entries in `/usr/share/applications/` and additional policy JSON
-  in `/etc/brave/policies/` are editable text.
+- The build [edits the packaged launchers](../scripts/configure-payload.sh) to
+  add `--skip-origin-startup-dialog`. The browser executable is unchanged.
 
 Covered files remain under the
 [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/2.0/). See
 `/opt/brave.com/brave-origin/LICENSE` and `brave://credits` for the packaged
 license and individual component notices, including FFmpeg and Cisco OpenH264.
 See also the [supplemental OpenH264rs notices](brave-openh264rs.txt). Brave and
-Brave Origin are names used to identify Brave Software's products. MertensiaOS
-is independent and claims no endorsement by Brave.
+Brave Origin are names used to identify Brave Software's products. No
+endorsement is implied.
