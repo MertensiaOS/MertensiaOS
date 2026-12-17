@@ -139,6 +139,22 @@ def bundle_sources(inputs, records):
             records.setdefault(source, {"kind": "fedora", "file": source})
 
 
+def bundle_inventory(lock, version):
+    # Keep paths distinct even when the same RPM occurs in several transactions.
+    files = []
+    for transaction, plan in lock["inputs"]["transactions"].items():
+        for package in plan["packages"]:
+            path = f"/rpms/{transaction}/{package['file']}"
+            files.append({"type": "file", "name": path, "bom-ref": path,
+                          "hashes": [{"alg": "SHA-256", "content": package["sha256"]}],
+                          "properties": [{"name": "mertensia:rpm", "value": package["rpm"]}]})
+    if not files:
+        raise ValueError("Empty bundle inventory")
+    return {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+            "metadata": {"component": {"type": "container", "name": "mertensiaos-integration",
+                                       "version": version}}, "components": files}
+
+
 def capture(args):
     lock = BUILD["read_lock"]()
     inputs = lock["inputs"]
@@ -171,6 +187,9 @@ def capture(args):
     if out.is_symlink() or any(out.iterdir()):
         raise ValueError(f"Use a fresh evidence directory: {out}")
     if commit:
+        if draft:
+            inventory = bundle_inventory(lock, args.version)
+            (out / "retained-rpms.cdx.json").write_bytes(BUILD["canonical"](inventory))
         # A refresh precedes the commit that retains its new lock. Always
         # supply the actual build lock alongside the project tree.
         (out / "lock.json").write_bytes(BUILD["canonical"](lock))
@@ -186,7 +205,7 @@ def capture(args):
     print(f"{len(records)} source records, {evidence['status']}. sources.json SHA-256 {digest}")
     for source, record in records.items():
         if record["kind"] == "vendor-review":
-            print(f"Blocked pending vendor source and redistribution review: {source}", file=sys.stderr)
+            print(f"Vendor source and redistribution review required: {source}", file=sys.stderr)
 
 
 def main():

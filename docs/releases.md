@@ -122,8 +122,8 @@ new package layouts and unrecognized files separately.
    the gate or initialize a channel from an arbitrary older image.
 3. Keep the staged `bundle: local` lock and refreshed development ISOs for
    local verification only. Disregard older local ISO output for release.
-   Refresh both desktops and the installer from reviewed inputs, verify the
-   source mirror below and run the protected refresh workflow. Only its
+   Refresh both desktops and the installer from reviewed inputs, review
+   source availability and run the protected refresh workflow. Only its
    verified anonymous bundle readback and reviewed digest-pinned lock can
    unlock production builds. Keep the published draft's input revision and
    resulting registry digest together.
@@ -140,18 +140,17 @@ new package layouts and unrecognized files separately.
 
 ## Corresponding source and release evidence
 
-Before any binary push, prepare the [verified source mirror](release-sources.md)
-for the union of both editions, installer and retained build dependencies.
-Set repository Actions variables `SOURCE_BASE_URL` to its immutable public
-HTTPS directory and `SOURCE_INDEX_SHA256` to the independently reviewed
-lowercase SHA-256 of its flat `SHA256SUMS`. No credentials, signed query URLs
-or expiration dates belong there. Keep every previous directory available.
-A changed input set may need a new mirror and a new workflow run.
+Production releases capture the exact project archive, build lock, package source
+inventory, license notices and SBOMs from local builds. They require no
+external source mirror. They do not collect all upstream source files,
+verify public source availability or establish vendor permissions. The job
+summary records this limitation. Review the [source delivery guide](release-sources.md)
+and provide the required source access and notices alongside each download,
+including public test images and retained RPMs.
 
 The workflows need Python 3.11+, Git, rootful Podman overlay storage,
-Skopeo, RPM tools including rpmkeys and rpm2cpio, GNU cpio, python3-brotli,
-coreutils, Bash and the pinned Cosign release. Budget disk and bandwidth
-for four concurrent source downloads, vendor archives and evidence readback.
+Skopeo, coreutils, Bash and the pinned Cosign release. Allow space for
+the archives and anonymous registry readback.
 From a clean checkout of the build commit, for an existing local production
 image and unused external output directory, reproduce the checks with
 
@@ -163,8 +162,6 @@ sudo -n python3 scripts/audit-distribution.py "$image"
 sudo -n python3 scripts/release-sources.py "${args[@]}" --output "$out/sources"
 sudo -n python3 scripts/release-sbom.py "${args[@]}" --output "$out/sbom"
 sudo -n /usr/bin/python3 scripts/export-release-notices.py "$image" "$out/payload-notices"
-sudo -n python3 scripts/check-public-sources.py --directory "$out/sources" \
-  --image "$image" --base "$SOURCE_BASE_URL" --sha256 "$SOURCE_INDEX_SHA256"
 ```
 
 For Plasma use `--desktop plasma` and its full version. For an ISO use
@@ -172,28 +169,23 @@ For Plasma use `--desktop plasma` and its full version. For an ISO use
 digest hex and add `--installer-image localhost/mertensiaos:installer` or
 `localhost/mertensiaos:plasma-installer` to both generators. Audit and export
 notices for the live image too. For a staged refresh use the exact
-`lock-REVISION` and refresh images in the workflow, with `--retention` on
-the public source check only. Development `--check-only` inventories cannot
-pass this gate.
+`lock-REVISION` and refresh images in the workflow. Development
+`--check-only` inventories omit the source archive and build lock.
 
-Each fixture, candidate, production payload, installer and lock edition
-gets its own scratch evidence image in `ghcr.io/mertensiaos/mertensiaos-integration`.
-Keep `evidence-*` outside fixture cleanup. The workflow records its digest
-in the run summary. For a known version, locate the evidence as follows.
-Use the full binary tag as `VERSION`, including any desktop prefix, and
-choose `fixture`, `candidate`, `payload`, `installer` or `lock` as appropriate.
-For lock, payload and installer evidence, set RUN_ID and RUN_ATTEMPT to the
-values from the successful workflow run. Each retry preserves earlier evidence.
+Only production payloads and installers publish signed evidence images
+in `ghcr.io/mertensiaos/mertensiaos-integration`. Test fixtures, candidates
+and dependency refreshes do not push separate evidence images. Keep
+`evidence-*` outside fixture cleanup. The workflow records the digest in
+the run summary. Use the full binary tag as `VERSION`, including any
+desktop prefix. Set `stage` to `payload` or `installer` and use the run ID
+and attempt from the successful workflow run.
 
 ```sh
 repo=ghcr.io/mertensiaos/mertensiaos-integration
 stage=payload
 desktop=gnome
 key=$(printf '%s' "$VERSION" | sha256sum | cut -d' ' -f1)
-tag="evidence-$stage-$desktop-$key"
-case "$stage" in
-  lock|payload|installer) tag="$tag-${RUN_ID:?}-${RUN_ATTEMPT:?}" ;;
-esac
+tag="evidence-$stage-$desktop-$key-${RUN_ID:?}-${RUN_ATTEMPT:?}"
 skopeo inspect --no-creds --no-tags "docker://$repo:$tag"
 # Compare the digest with the release record or signed installer EVIDENCE.
 ref="$repo@$EVIDENCE_DIGEST"
@@ -207,25 +199,23 @@ bash scripts/verify-release.sh --checksums release-evidence/SHA256SUMS
 (cd release-evidence && sha256sum --check SHA256SUMS)
 ```
 
-Only production payload and installer evidence has the protected workflow's
-checksum signature. For integration and lock evidence authenticate the digest
-from the trusted run and verify the hashes without the signature command.
 Check `subject.txt` against the version, desktop, lock and tested digest.
-Use `sources/public-sources.json` for the public base URL, file names and
-hashes. Download each URL-encoded file name under that base. Keep the included
-project archive, lock, vendor reviews, Skopeo notices, [CycloneDX files](release-sbom.md),
-license archives and browser credits with the release. Link these instructions
-beside every download. The installer checksum signature also covers `EVIDENCE`.
-The additional `sources/retained-rpms.cdx.json` in lock evidence records
-every RPM path and hash from the verified snapshot, including build tools.
+Use `sources/sources.json` to identify upstream inputs and any pending
+vendor reviews. The `requires-source-assembly` status means the inventory
+still needs matching upstream sources. Keep the included project archive,
+lock, [CycloneDX files](release-sbom.md) and license archives with the
+release. Brave provides its credits at `brave://credits`. Provide any separate
+upstream notices and source links beside the download. The installer checksum
+signature also covers `EVIDENCE`.
 
-Missing inputs, source signatures, review records, notices or outputs,
+Missing build inputs, required installed notices or outputs,
 wrong image identity or package inventories, checksum failures, inaccessible
 blobs and tag collisions stop the affected publication. Only the protected
 publication jobs can sign production evidence. A failed run can leave
 evidence without a binary. Preserve it and retry with a fresh version.
-The smoke workflow keeps unsigned development media on the test runner and
-uploads diagnostics only. Temporary CI artifacts do not provide source access.
+The [Plasma smoke test](testing.md#plasma-acceptance) also uploads an
+unsigned development ISO for seven days on pull requests and manual runs.
+Temporary CI artifacts do not provide lasting source access.
 
 ## Upstream changes
 

@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Export notice bytes from a trusted local image without following host links."""
 from pathlib import Path
-import runpy
 import subprocess
 import sys
 
-BRAVE = runpy.run_path(str(Path(__file__).with_name("check-brave.py")))
 EXPORT = """
 from pathlib import Path
 import sys
@@ -26,8 +24,6 @@ def export(image, directory):
     command = ["podman", "run", "--rm", "--pull=never", "--network=none", "--read-only", "--entrypoint"]
     with (directory / "licenses.tar.gz").open("xb") as archive:
         subprocess.run([*command, "/usr/bin/python3", image, "-I", "-c", EXPORT], check=True, stdout=archive)
-    pak = subprocess.check_output([*command, "/usr/bin/cat", image, "/" + BRAVE["ORIGIN"] + "/resources.pak"])
-    (directory / "brave-credits.html").write_bytes(BRAVE["credits"](pak))
 
 
 if __name__ == "__main__":

@@ -18,9 +18,6 @@ on:
         description: 'Also build and sign a distributable installer ISO'
         type: boolean
         default: false
-env:
-  SOURCE_BASE_URL: ${{ vars.SOURCE_BASE_URL }}
-  SOURCE_INDEX_SHA256: ${{ vars.SOURCE_INDEX_SHA256 }}
 permissions:
   contents: read
 concurrency:
@@ -73,7 +70,7 @@ jobs:
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
           printf 'Release version: %s\n' "$version"
       - name: Install build and test tools
-        run: sudo apt-get update && sudo apt-get install -y podman skopeo rpm rpm2cpio cpio python3-brotli qemu-system-x86 qemu-utils ovmf swtpm xorriso python3
+        run: sudo apt-get update && sudo apt-get install -y podman skopeo qemu-system-x86 qemu-utils ovmf swtpm xorriso python3
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.4
@@ -150,8 +147,7 @@ jobs:
               --build-arg "INTEGRATION_PUBLIC_KEY_B64=$(base64 -w0 "$RUNNER_TEMP/release-fixture.pub")" \
               --build-arg "INTEGRATION_UPGRADE_IMAGE=$fixture_repo:$fixture_tag" \
               -f tests/integration/Containerfile -t "localhost/mertensiaos:fixture-$mode" .
-            sudo --preserve-env=REGISTRY_AUTH_FILE,GITHUB_STEP_SUMMARY,SOURCE_BASE_URL,SOURCE_INDEX_SHA256 bash scripts/publish-evidence.sh \
-              fixture "$DESKTOP" "$fixture_tag" "localhost/mertensiaos:fixture-$mode"
+            sudo python3 scripts/audit-distribution.py "localhost/mertensiaos:fixture-$mode"
             sudo env "REGISTRY_AUTH_FILE=$REGISTRY_AUTH_FILE" podman push --digestfile "$RUNNER_TEMP/fixture-digest" \
               "localhost/mertensiaos:fixture-$mode" "docker://$fixture_repo:$fixture_tag"
             fixture_digest="$(cat "$RUNNER_TEMP/fixture-digest")"
@@ -184,8 +180,6 @@ jobs:
           CANDIDATE_VERSION: candidate-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.desktop }}
           REGISTRY_AUTH_FILE: /root/.docker/config.json
         run: |
-          sudo --preserve-env=REGISTRY_AUTH_FILE,GITHUB_STEP_SUMMARY,SOURCE_BASE_URL,SOURCE_INDEX_SHA256 bash scripts/publish-evidence.sh \
-            candidate "$DESKTOP" "$CANDIDATE_VERSION" localhost/mertensiaos:release
           sudo --preserve-env=GITHUB_OUTPUT,REGISTRY_AUTH_FILE env COSIGN_PASSWORD= \
             MERTENSIA_TEST_SIGNING_KEY="$RUNNER_TEMP/release-fixture.key" \
             MERTENSIA_TEST_PUBLIC_KEY="$RUNNER_TEMP/release-fixture.pub" \
@@ -242,7 +236,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install publication tools
-        run: sudo apt-get update && sudo apt-get install -y podman skopeo rpm rpm2cpio cpio python3-brotli xorriso python3
+        run: sudo apt-get update && sudo apt-get install -y podman skopeo xorriso python3
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
         with:
           cosign-release: v3.1.4
@@ -265,7 +259,7 @@ jobs:
         env:
           REGISTRY_AUTH_FILE: /root/.docker/config.json
         run: |
-          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_STEP_SUMMARY,SOURCE_BASE_URL,SOURCE_INDEX_SHA256,REGISTRY_AUTH_FILE,TESTED_DIGEST,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
+          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_STEP_SUMMARY,REGISTRY_AUTH_FILE,TESTED_DIGEST,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
             bash scripts/publish-evidence.sh payload "$DESKTOP" "$RELEASE_VERSION" localhost/mertensiaos:release
       - name: Sign and verify the tested digest in the production repository
         id: publish
@@ -284,7 +278,7 @@ jobs:
           source scripts/installer-payload.sh
           MERTENSIA_DESKTOP="$DESKTOP" MERTENSIA_PAYLOAD_IMAGE="$RELEASE_IMAGE" installer_images
           payload="$(installer_payload_ref production "$RELEASE_IMAGE")"
-          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_STEP_SUMMARY,SOURCE_BASE_URL,SOURCE_INDEX_SHA256,REGISTRY_AUTH_FILE,TESTED_DIGEST,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
+          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_STEP_SUMMARY,REGISTRY_AUTH_FILE,TESTED_DIGEST,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
             bash scripts/publish-evidence.sh installer "$DESKTOP" "$RELEASE_VERSION" "$payload" "$INSTALLER_IMAGE"
           sudo chown -R "$(id -u):$(id -g)" output/installer
           (cd output/installer && sha256sum mertensiaos*installer.iso release.json EVIDENCE > SHA256SUMS)

@@ -75,145 +75,28 @@ grant for this specific branded distribution. The owner should check for
 separate agreements and assess applicable trademark law. See the
 [unsent inquiry to Brave](brave-inquiry.md).
 
-### What would be distributed
+### Package updates
 
-The shared image installs both RPMs. GNOME uses `gnome-mimeapps.list` and
-Plasma copies its web defaults to `/etc/xdg/kde-mimeapps.list`.
-[Payload configuration](../scripts/configure-payload.sh) edits all three
-Exec lines in each of `brave-origin.desktop` and `com.brave.Origin.desktop`.
-Names, icons, arguments and other metadata are retained. The policies above
-are separate text files. Describe this as a configured installation of the
-original executable. Calling the entire installation unmodified would miss
-six launcher edits, including suppression of the first-run donation dialog.
+The [RPM installer](../scripts/locked-rpms.py) verifies Origin and its
+keyring against the checked-in Brave signing key. The normal dependency
+refresh records the exact RPM filenames, identities and SHA-256 hashes in
+the build lock. Locked builds verify those values before installation.
+The upstream check rejects downgrades. Routine upgrades need no separate
+browser version list, credits digest or edits to the verification code.
 
-Review every public copy, including the original signed RPMs in the retained
-`mertensiaos-integration` build bundle, candidate and instrumented test images,
-both editions' bootc images and updates, live installer files and embedded
-offline payloads, downloadable media, caches exposed to others and retained
-rollback versions. The [refresh workflow](../.github/workflows/refresh-inputs.yml)
-can publish the bundle before an OS release. Review [release channels](releases.md)
-and downstream mirrors separately. The inspected lock used a local bundle.
-This review does not establish the contents of any remote registry.
+The [source sheet](brave-sources.md) records one historical build. For
+a later release, use the installed version and the matching upstream
+release tag. The browser exposes its own current notices at
+`brave://credits`. The license archive includes the browser LICENSE.
+The [source inventory](release-sources.md) identifies both vendor RPMs
+by their locked hashes. It does not verify the availability of upstream
+sources or grant permission for redistribution.
 
-### Evidence from the staged build
-
-* The signed RPMs are `brave-origin-1.101.63-1.x86_64` (license field
-  `Multiple, see https://brave.com/`) and `brave-keyring-1.19-1.noarch`
-  (MPL-2.0). The Origin SHA-256 is
-  `25d52318c3a56b4cd8baaa318fe0254f48fd826a227bbef08cf598cfdf2823ce`,
-  matching [Brave's release asset](https://api.github.com/repos/brave/brave-browser/releases/tags/v1.101.63).
-  The executable contains the exact Core and Chromium commit IDs on the
-  source sheet. Both annotated Brave tags reported verified signatures on
-  GitHub. The keyring spec matches, the updater differs by the packaged
-  `/usr/bin/sh` shebang, and the sysctl file and all three fetched public
-  keys matched. The keyring has no separate license file. The RPM source
-  names are metadata. The corresponding filenames under the repository's
-  `x86_64/` returned 404. No complete source RPM or reproducible build was
-  established.
-* Both refreshed development ISOs in `.build/brand-iso/` had matching
-  browser, LICENSE and `resources.pak` bytes in the live root and embedded
-  layers. The layers retain the two original launchers and the configured
-  versions. Both live roots matched the expected edits and policies. This
-  was a file comparison, without booting either ISO.
-* The packaged credits and running credits page each showed 776 entries.
-  They include Chromium, FFmpeg, OpenH264, libvpx, dav1d, FLAC and Opus.
-  Credits can cover optional components. The Brave Ad Block section lists
-  noncommercial/share-alike, AGPL, Dandelicence and a Peter Lowe permission
-  naming Brave. Identify which lists or compiled data ship versus later
-  downloads and confirm downstream rights before relying on those entries.
-* The executable contains OpenH264 encoder and FFmpeg decoder identifiers.
-  No separate FFmpeg, OpenH264 or Widevine library was found in the RPM.
-  With the matching executable on the development host, a headless
-  test profile with GPU disabled played H.264 MP4, decoded AAC-LC, encoded and
-  decoded ten H.264 frames and completed local H.264 WebRTC loopback.
-  No system OpenH264 library was found in the tested library paths. This
-  establishes capabilities independently of the system stub. It does not
-  identify every active implementation or test DRM or installed desktops.
-* Chromium marks [Cisco OpenH264](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/third_party/openh264/README.chromium)
-  shipped and [OpenH264rs](https://chromium.googlesource.com/chromium/src/+/refs/tags/159.0.8154.59/third_party/openh264rs/README.chromium)
-  unshipped. The binary nevertheless contains `OpenH264RsVideoEncoder`
-  and Rust worker strings. Credits include Cisco's BSD notice but no
-  corresponding 2026 Chromium notice for the port. Include the
-  [supplemental notices](brave-openh264rs.txt) pending confirmation.
-  [Cisco's binary terms](https://www.openh264.org/BINARY_LICENSE.txt)
-  concern Cisco-provided modules under specific delivery conditions.
-  Do not assume they cover Brave's bundled code. Have the owner assess
-  H.264 and AAC patent coverage by territory and distribution model.
-
-### Obligations and evidence to retain
-
-1. Under [MPL 2.0 §§2.3 and 3](https://www.mozilla.org/en-US/MPL/2.0/),
-   preserve notices, provide covered source including any covered changes
-   under the MPL, tell recipients how to obtain it promptly at no more
-   than distribution cost and preserve their source rights. The MPL does
-   not generally license marks. A larger work can have other terms. Keep
-   the exact editable launchers and build edits available irrespective of
-   the classification of each generated file.
-2. Preserve the full BSD and other required notices with each distribution.
-   For [Chromium's FFmpeg fork](https://chromium.googlesource.com/chromium/third_party/ffmpeg/+/50888952b9399d6f95316f19916d1a8ba31765d5/README.chromium),
-   confirm configuration and linkage. Check [LGPL 2.1 §§4–6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html)
-   and [FFmpeg's guidance](https://ffmpeg.org/legal.html). Establish the
-   applicable source, modification, debugging and relinking route, including
-   object files or equivalent materials if needed. No separate replaceable
-   FFmpeg library was evident. A generic upstream link or MPL text alone
-   cannot establish compliance.
-3. Before publication, the owner should retain matching source snapshots,
-   patches, build configuration, required relinking materials and permission
-   records by release digest. Provide recipients the verified source paths,
-   license texts and complete credits alongside each download or image,
-   including offline media and older versions. Check availability over
-   time. This repository's standalone export does not install or publish
-   those files. No permission is assumed.
-
-### Repeat the local review
-
-Use Python 3.11+, Python Brotli, rpm, rpmkeys, rpm2cpio and GNU cpio.
-Allow about 400 MiB of temporary space. Run from the repository root as an
-ordinary user. Supply the actual transaction directory and a new export path.
-
-```sh
-python3 scripts/check-brave.py .build/local-rpms/brave --export .build/brave-notices
-python3 scripts/check-brave.py .build/local-rpms/brave --online
-python3 -m unittest tests.unit.test_brave_redistribution
-```
-
-The offline check verifies reviewed digests, the project key, RPM signatures,
-identities, three inventories, embedded revisions and the full decoded credits.
-It extracts selected files without running scriptlets. Add `--image ROOT`
-for each unpacked image root to compare the executable, license, credits pack,
-launchers and policies. The export includes both launcher pairs. Inspect
-credits as HTML source because browser-specific resources may be unavailable
-outside Origin. The optional online check requires curl and checks the release
-asset, tag targets, Core license, Chromium version and selected dependency
-and keyring files. Network errors leave verification incomplete. On updates,
-recheck all evidence, revise the source sheet and reviewed hashes together
-and repeat both editions. This is a manual audit, independent of release gates.
-
-### Direct download fallback if coverage remains unclear
-
-This is a proposed change requiring owner approval. Keep public artifacts
-free of both RPMs, extracted files, logos and cached layers, including the
-build bundle and test images. Rebuild from clean inputs, check every layer
-and agree on browser defaults and offline behavior before switching.
-Removing files in a later layer leaves earlier copies downloadable.
-
-Offer a plain, opt-in download after installation. A local helper could fetch
-the current stable x86_64 Origin RPM directly from [Brave's releases](https://github.com/brave/brave-browser/releases)
-on the user's device. Verify its release digest and RPM signature against a
-reviewed, pinned Brave key in a temporary RPM database. Fail closed on
-rotation or downgrade. Extract only `opt/brave.com/brave-origin/` locally
-into a private, versioned user directory without scriptlets or elevated
-permissions. Launch its `brave-origin` wrapper with the original first-run
-flow and register a user desktop entry only with consent. Keep the namespace
-sandbox enabled and verify dependencies, policies, sandbox status and both
-desktop integrations on the target OS. If offline, defer the download.
-
-Provide a separate signed-package update check at login and daily, verify
-before an atomic local switch, prompt for browser restart and handle
-revocation and uninstall. bootc would no longer update that copy. This
-avoids writing the immutable system tree or depending on package layering.
-It requires implementation and testing before use and is not an upstream
-support commitment.
+Review the actual distribution channels, including retained RPMs, the
+desktop launcher changes and the terms of bundled components such as
+FFmpeg and codecs. If the browser cannot be bundled, a possible fallback
+is to offer installation directly from Brave after setup and exclude it
+from all distributed images and bundles.
 
 ## Acceptance checks
 

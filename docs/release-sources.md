@@ -1,10 +1,13 @@
 # Corresponding sources for MertensiaOS releases
 
-Treat source availability as a prerequisite for **every** binary publication,
-including test images, retained RPM bundles and installers. An inventory,
-a Git tag, an upstream URL or a successful build alone cannot supply the
-source. Keep the actual files. Use a trusted build checkout and images.
-The commands below assemble local artifacts and do not upload anything.
+The release workflows record source package names and archive the project
+checkout and lock. They do not require a public mirror or fetch upstream
+source archives. Review the applicable licenses for each distribution,
+including test images and retained RPMs. Provide the matching sources
+and notices where required. An inventory alone cannot supply those files.
+
+The commands below assemble a full local archive as one option. They do
+not upload anything.
 
 ## Capture the build
 
@@ -200,16 +203,7 @@ and devices. No private release signing keys belong in the archive.
    of `SHA256SUMS` in the release record together with the binary hashes.
    Include the public vendor notices, Skopeo notices and project licenses.
    For offline media supply the corresponding files alongside the binaries.
-2. For the shared workflow mirror, use a new immutable HTTPS directory
-   containing the union of the verified SRPMs and vendor files for both
-   desktops, installers and the retained bundle. Copy only files listed
-   by the reviewed assemblies. Abort on any same-name checksum conflict.
-   In the flat mirror directory generate `sha256sum -- *.src.rpm *.src.rpm.json *.src.rpm.tar.gz > SHA256SUMS`
-   for the current set with Brave. Adjust the globs if exceptions change.
-   Set `SOURCE_BASE_URL` to that public directory and `SOURCE_INDEX_SHA256`
-   to the reviewed digest of its index. Keep each build's own project
-   archive, actual lock, manifest and notices in its release evidence.
-3. Provide a clearly labeled **Corresponding source** link beside each
+2. Provide a clearly labeled **Corresponding source** link beside each
    binary download and in registry release instructions. Offer equivalent
    anonymous access at the same location, without additional charge.
    Include direct links to the project archive, lock, package files and
@@ -217,7 +211,7 @@ and devices. No private release signing keys belong in the archive.
    per-release directory or index mapping the precise immutable files.
    Test anonymous downloads and checksums from a clean client before
    releasing binaries. Never rely solely on expiring CI artifacts.
-4. Keep every old version available, including superseded test builds,
+3. Keep every old version available, including superseded test builds,
    retired tags and installer variants. Back up the objects and signed
    indexes independently, prevent garbage collection, test restoration
    and recheck links periodically. For prior releases start from verified

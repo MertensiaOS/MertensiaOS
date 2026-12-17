@@ -69,6 +69,20 @@ class SourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.sources(self.inputs | {"payload_inventory": changed}, "gnome", {"payload": image(changed)})
 
+    def test_brave_upgrade_uses_new_transaction_hash_for_both_editions(self):
+        packages = self.inputs["transactions"]["brave"]["packages"]
+        origin, = [item for item in packages if item["rpm"].startswith("brave-origin\t")]
+        previous = origin["rpm"]
+        updated = "brave-origin\t0\t999.0\t1\tx86_64\tbrave-origin-999.0-1.src.rpm"
+        origin.update(rpm=updated, file="brave-origin-999.0-1.x86_64.rpm", sha256="a" * 64)
+        for desktop, key in (("gnome", "payload_inventory"), ("plasma", "plasma_inventory")):
+            rows = self.inputs[key]
+            rows[rows.index(previous)] = updated
+            records = release.sources(self.inputs, desktop, {"payload": image(rows)})
+            self.assertEqual(records["brave-origin-999.0-1.src.rpm"]["binary_sha256"], origin["sha256"])
+            with patch.dict(origin, rpm=previous), self.assertRaisesRegex(ValueError, "locked Brave"):
+                release.sources(self.inputs, desktop, {"payload": image(rows)})
+
     def test_rebuild_and_plasma_defaults_must_match_exact_input(self):
         rows = self.inputs["plasma_inventory"]
         for name in ("mertensia-plasma", "accountsservice"):
@@ -117,6 +131,10 @@ class SourceTests(unittest.TestCase):
             query.assert_called_once_with("payload", "gnome", "refresh", None)
             data = json.loads((out / "sources.json").read_bytes())
             self.assertEqual(data["scope"], "rpm-bundle")
+            inventory = json.loads((out / "retained-rpms.cdx.json").read_bytes())
+            self.assertEqual(inventory["metadata"]["component"]["version"], version)
+            self.assertEqual(len(inventory["components"]), sum(
+                len(plan["packages"]) for plan in self.inputs["transactions"].values()))
             self.assertEqual(json.loads((out / "lock.json").read_bytes()), lock)
             assemble.verify(out / "lock.json", data["lock_sha256"])
             assemble.verify(out / "project.tar.gz", data["project_sha256"])

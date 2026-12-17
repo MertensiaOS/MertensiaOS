@@ -1,24 +1,17 @@
 #!/usr/bin/env bash
 # Trusted main workflows only. Publish evidence before its associated binary.
 set -euo pipefail
-stage="${1:?Expected fixture, candidate, payload, installer or lock}"
+stage="${1:?Expected payload or installer}"
 desktop="${2:?Supply the desktop}"
 version="${3:?Supply the version}"
 image="${4:?Supply the local payload}"
 installer="${5:-}"
 [[ "$desktop" == gnome || "$desktop" == plasma ]]
 [[ "$version" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]
-case "$stage" in
-  payload|installer)
-    [[ "${TESTED_DIGEST:-}" =~ ^sha256:[a-f0-9]{64}$ ]]
-    python3 scripts/build-inputs.py check-retention >/dev/null ;;
-  fixture|candidate)
-    python3 scripts/build-inputs.py check-retention >/dev/null ;;
-  lock)
-    [[ "$version" == "lock-$(python3 scripts/build-inputs.py revision)" ]] ;;
-  *) exit 2 ;;
-esac
-if [[ "$stage" == installer ]]; then [[ -n "$installer" ]]; fi
+[[ "$stage" == payload || "$stage" == installer ]]
+[[ "$TESTED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+if [[ "$stage" == installer ]]; then [[ -n "$installer" ]]; else [[ -z "$installer" ]]; fi
+python3 scripts/build-inputs.py check-retention >/dev/null
 revision="$(python3 scripts/build-inputs.py revision)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -42,10 +35,9 @@ if [[ -n "$installer" ]]; then
   test -s "$root/sbom/mertensiaos-$desktop-installer.cdx.json"
   /usr/bin/python3 scripts/export-release-notices.py "$installer" "$root/sbom/installer-notices"
 fi
-scope=()
-if [[ "$stage" == lock ]]; then scope=(--retention); fi
-python3 scripts/check-public-sources.py --base "${SOURCE_BASE_URL:?}" --sha256 "${SOURCE_INDEX_SHA256:?}" \
-  --image "$image" --directory "$root/sources" "${scope[@]}"
+# Capture records source identities only. Report that distinction on every run.
+printf 'Source inventory for %s/%s (%s). Upstream source downloads and vendor permissions are unverified.\n' \
+  "$desktop" "$version" "$stage" >> "${GITHUB_STEP_SUMMARY:?}"
 # Do not allow symlinks or devices to escape the evidence directory.
 [[ -z "$(find "$root" ! -type d ! -type f -print -quit)" ]]
 {
@@ -56,24 +48,18 @@ python3 scripts/check-public-sources.py --base "${SOURCE_BASE_URL:?}" --sha256 "
     installer_id="$(podman image inspect --format '{{.Id}}' "$installer")"
     printf 'installer=%s\n' "$installer_id"
   fi
-  if [[ -n "${TESTED_DIGEST:-}" ]]; then printf 'tested=%s\n' "$TESTED_DIGEST"; fi
+  printf 'tested=%s\n' "$TESTED_DIGEST"
 } > "$root/subject.txt"
 (
   cd "$root"
   find sources sbom subject.txt -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
   sha256sum --check --quiet SHA256SUMS
 )
-if [[ "$stage" == payload || "$stage" == installer ]]; then
-  cosign sign-blob --yes --bundle "$root/SHA256SUMS.sigstore.json" "$root/SHA256SUMS"
-  bash scripts/verify-release.sh --checksums "$root/SHA256SUMS"
-fi
+cosign sign-blob --yes --bundle "$root/SHA256SUMS.sigstore.json" "$root/SHA256SUMS"
+bash scripts/verify-release.sh --checksums "$root/SHA256SUMS"
 repo=ghcr.io/mertensiaos/mertensiaos-integration
 key="$(printf '%s' "$version" | sha256sum | cut -d' ' -f1)"
-tag="$repo:evidence-$stage-$desktop-$key"
-# Production versions can be retried after evidence was already pushed.
-case "$stage" in
-  lock|payload|installer) tag="$tag-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}" ;;
-esac
+tag="$repo:evidence-$stage-$desktop-$key-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 if skopeo inspect --raw "docker://$tag" >/dev/null 2>"$work/error"; then
   echo "Evidence tag already exists: $tag" >&2
   exit 1
