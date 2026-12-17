@@ -1,7 +1,7 @@
 # Contributing to MertensiaOS
 
-MertensiaOS is a Linux distribution under active development. The build uses
-the Fedora® 45 bootc base image. Contributions to code, documentation,
+MertensiaOS is a Linux distribution under active development. The build uses the
+Fedora® 45 bootc base image. Contributions to code, documentation,
 accessibility, translations and testing are welcome.
 
 ## Start here
@@ -9,15 +9,15 @@ accessibility, translations and testing are welcome.
 Read the [README](README.md), [architecture](docs/architecture.md) and
 [build guide](docs/building.md). Search existing
 [issues](https://github.com/MertensiaOS/MertensiaOS/issues) and
-[pull requests](https://github.com/MertensiaOS/MertensiaOS/pulls) before starting.
-For substantial changes to account management, encryption, installation or
-updates, describe the problem and proposed behavior in an issue first so the
-design can be discussed before implementation.
+[pull requests](https://github.com/MertensiaOS/MertensiaOS/pulls) before
+starting. For substantial changes to account management, encryption,
+installation or updates, describe the problem and proposed behavior in an issue
+first so the design can be discussed before implementation.
 
-Use [support channels](SUPPORT.md) for questions and the [security policy](SECURITY.md)
-for vulnerabilities. Keep discussion respectful and focused on the work; personal
-attacks, harassment and disclosure of someone else's private information are not
-acceptable.
+Use [support channels](SUPPORT.md) for questions and the
+[security policy](SECURITY.md) for vulnerabilities. Keep discussion respectful
+and focused on the work; personal attacks, harassment and disclosure of someone
+else's private information are not acceptable.
 
 ## Work on a change
 
@@ -51,7 +51,8 @@ short description in the imperative, without a trailing period. Common types:
 - `build` or `ci`: image/build tooling or CI workflows.
 - `refactor`, `perf`, `test`, `style` or `chore`: restructuring, performance,
   tests, formatting or maintenance changes.
-- `revert`: reverting an earlier change; identify the reverted commit in the body.
+- `revert`: reverting an earlier change; identify the reverted commit in the
+  body.
 
 Examples:
 
@@ -70,8 +71,8 @@ and describe the final change being merged.
 
 ## Validate and submit
 
-Install the Fedora test dependencies from the [README](README.md#run-checks), then
-run from the repository root:
+Install the Fedora test dependencies from the [README](README.md#run-checks),
+then run from the repository root:
 
 ```sh
 python3 scripts/check-source.py
@@ -85,13 +86,37 @@ JSON. For image, installer, authentication or update behavior, use the relevant
 installation and recovery tests. [UI previews](branding/README.md) help review
 visual changes without modifying real accounts or disks.
 
+Format tracked Markdown files before submitting changes:
+
+```sh
+python3 -m pip install -r requirements-markdown.txt
+git ls-files -z '*.md' | xargs -0 python3 -m mdformat --wrap 80
+```
+
+CI checks the same formatting; add `--check` to verify without changing files.
+
+Alternatively, use `uv` to run the pinned formatter without installing it into
+your environment:
+
+```sh
+git ls-files -z '*.md' | xargs -0 uv run --no-project \
+  --with-requirements requirements-markdown.txt python -m mdformat --wrap 80
+```
+
+To check formatting without changing files, run:
+
+```sh
+git ls-files -z '*.md' | xargs -0 uv run --no-project \
+  --with-requirements requirements-markdown.txt python -m mdformat --wrap 80 --check
+```
+
 Open a pull request against `main`. Explain the problem, resulting behavior and
 validation commands/results. Include screenshots for visible UI changes when
 useful. State what was not exercised; a unit test, container check or preview
 does not establish that a production ISO boots or that a graphical login works.
 Maintainers may request changes before merging.
 
----
+______________________________________________________________________
 
 Fedora is a registered trademark of Red Hat, Inc., or its subsidiaries in the
 United States and other countries.
