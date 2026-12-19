@@ -1,0 +1,8 @@
+; pam_systemd_home looks up the account and sends authentication or
+; password-change requests to homed. Permit the requests and their replies.
+(allow policykit_auth_t systemd_homed_t (dbus (send_msg)))
+(allow systemd_homed_t policykit_auth_t (dbus (send_msg)))
+; homed passes the write end of its home reference FIFO over D-Bus.
+(allow policykit_auth_t systemd_homed_runtime_pipe_t (fifo_file (write)))
+(allow passwd_t systemd_homed_t (dbus (send_msg)))
+(allow systemd_homed_t passwd_t (dbus (send_msg)))

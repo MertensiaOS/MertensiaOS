@@ -16,6 +16,10 @@
     "/usr/lib/pam.d/mertensia-password"
   ],
   [
+    "system/config/selinux/mertensia-homed-pam.cil",
+    "/usr/share/mertensia/mertensia-homed-pam.cil"
+  ],
+  [
     "system/config/firewalld/mertensia-public.xml",
     "/usr/lib/firewalld/zones/mertensia-public.xml"
   ],

@@ -28,6 +28,36 @@ checks for dependency cascades. `scripts/check-desktop-policy.py` verifies the
 remaining packages and activation paths. Desktop stores manage Flatpaks. The DNF
 daemon stays disabled even when another package requires its RPMs.
 
+### Setuid programs
+
+Both desktops and the live installer retain setuid root on three programs.
+`sudo` supports terminal administration and recovery, `pkexec` runs authorized
+helpers, and `fusermount3` supports user mounts such as the Flatpak document
+portal. Polkit uses `polkit-agent-helper.socket` to start its PAM helper under
+systemd. The `mertensia-homed-pam` SELinux module allows the helper and `passwd`
+to exchange D-Bus messages with `systemd-homed` for authentication and password
+changes. It also lets the helper hold the write end of the home reference pipe
+that homed passes to PAM.
+
+Keep the desktop Polkit agent running for graphical authorization. With socket
+activation, Polkit 127's built-in `pkexec` text agent can fail with
+[`No session for cookie`](https://github.com/polkit-org/polkit/issues/686). For
+terminal administration, use `sudo` or run a separate `pkttyagent`.
+
+The build clears the setuid bit on reviewed RPM files, including Brave's
+fallback sandbox. Brave requires user namespaces. Use Accounts for encrypted
+home changes. Direct `su`, traditional shadow password updates and
+user-initiated privileged mounts through `mount` or `mount.nfs` no longer
+elevate privileges. Root services and desktop mounts through UDisks can still
+manage filesystems.
+
+The image checks reject unexpected setuid files, missing exceptions and changes
+to their ownership or permissions. Review new paths in
+`scripts/clean-desktop.py` and `scripts/check-desktop-policy.py` when refreshing
+RPMs. Restoring RPM permissions wholesale would undo this policy.
+
+### Networking
+
 Firewalld starts at boot and uses nftables. Network connections without an
 explicit zone use `mertensia-public`, which allows DHCPv6 client traffic and
 keeps inbound services such as mDNS and remote desktop closed by default.

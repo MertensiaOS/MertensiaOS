@@ -3,6 +3,8 @@
 
 from fnmatch import fnmatchcase
 from pathlib import Path
+import argparse
+import stat
 import subprocess
 
 
@@ -53,7 +55,39 @@ def excluded(name):
     return any(fnmatchcase(name, pattern) for pattern in EXCLUDED)
 
 
-def clean():
+def drop_setuid(root: Path, *, installer: bool):
+    # Keep the RPM files available to root. New setuid paths must fail the
+    # independent image check until their role has been reviewed.
+    paths = [
+        "usr/bin/chage",
+        "usr/bin/chfn",
+        "usr/bin/chsh",
+        "usr/bin/gpasswd",
+        "usr/bin/newgrp",
+        "usr/bin/passwd",
+        "usr/bin/su",
+        "usr/bin/pam_timestamp_check",
+        "usr/bin/unix_chkpwd",
+        "usr/bin/mount",
+        "usr/bin/mount.nfs",
+        "usr/bin/umount",
+        "usr/bin/grub2-set-bootflag",
+        "usr/lib/polkit-1/polkit-agent-helper-1",
+        "opt/brave.com/brave-origin/chrome-sandbox",
+    ]
+    if installer:
+        paths.append("usr/bin/fusermount")
+    for name in paths:
+        path = root / name
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(mode) and mode & stat.S_ISUID:
+            path.chmod(stat.S_IMODE(mode) & ~stat.S_ISUID)
+
+
+def clean(*, installer=False):
     before = inventory()
     removing = sorted(name for name in before if excluded(name))
     if removing:
@@ -89,7 +123,12 @@ def clean():
     # Remove the packaged wheel-user implicit YES. Our image rule denies all
     # DNF daemon actions, including a daemon started directly by an administrator.
     Path("/usr/share/polkit-1/rules.d/org.rpm.dnf.v0.rules").unlink(missing_ok=True)
+    # libpolkit-agent connects to the system service for PAM verification.
+    subprocess.run(["systemctl", "enable", "polkit-agent-helper.socket"], check=True)
+    drop_setuid(Path("/"), installer=installer)
 
 
 if __name__ == "__main__":
-    clean()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--installer", action="store_true")
+    clean(installer=parser.parse_args().installer)

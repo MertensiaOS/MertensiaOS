@@ -18,7 +18,7 @@ fi
       /usr/share/dbus-1/services/org.gnome.Tour.service
 )
 
-python3 /run/mertensia-build/clean-desktop.py
+python3 /run/mertensia-build/clean-desktop.py --installer
 python3 /run/mertensia-build/check-desktop-policy.py
 
 # The live installer can invoke bootc from a system service. Fedora policy
