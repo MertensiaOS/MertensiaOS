@@ -328,11 +328,10 @@ class ReleaseScriptTests(unittest.TestCase):
         units = payload / "usr/lib/systemd/system"
         (units / "polkit-agent-helper.socket").touch()
         (units / "polkit-agent-helper@.service").touch()
-        module = (
-            payload / "etc/selinux/targeted/active/modules/400/mertensia-homed-pam/cil"
-        )
-        module.parent.mkdir(parents=True)
-        module.touch()
+        for name in ("mertensia-homed-pam", "mertensia-accounts-homed"):
+            module = payload / "etc/selinux/targeted/active/modules/400" / name / "cil"
+            module.parent.mkdir(parents=True)
+            module.touch()
         for name in (
             "usr/lib/polkit-1/polkit-agent-helper-1",
             "usr/bin/brave-origin-stable",
@@ -697,6 +696,18 @@ class ReleaseScriptTests(unittest.TestCase):
         result = self.run_script("validate-image.sh", "localhost/mertensia:release")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("SELinux policy for homed PAM requests", result.stderr)
+
+    def test_release_requires_accountsservice_homed_policy(self):
+        payload = self.payload_fixture()
+        (
+            payload
+            / "etc/selinux/targeted/active/modules/400/mertensia-accounts-homed/cil"
+        ).unlink()
+        result = self.run_script("validate-image.sh", "localhost/mertensia:release")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "SELinux policy for AccountsService homed profiles", result.stderr
+        )
 
     def test_payload_validation_rejects_the_wrong_default_plymouth_theme(self):
         self.payload_fixture()

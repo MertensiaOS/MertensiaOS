@@ -206,6 +206,10 @@ Secure Boot and TPM 2.0. Record each result for the tested digest.
 
 - Sign in twice through GDM. Verify home access, administrator rights and setup
   retirement. Check that profile edits survive restarting Accounts.
+- With SELinux enforcing, test a homed account with no avatar and another with
+  an avatar. Change the session in GDM where a choice is available. Verify that
+  AccountsService stays running, the next login remembers the session and the
+  avatar is unchanged. Check the journal for cache access denials.
 - Check Settings links, Users search and `gnome-control-center system users`.
   AccountsService must reject traditional user creation. Verify the Polkit
   prompt identifies the administrator and allows cancellation and retry.

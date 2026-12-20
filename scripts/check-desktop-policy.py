@@ -52,6 +52,8 @@ def check_setuid(root: Path) -> None:
     modules = root / "etc/selinux/targeted/active/modules"
     if not (modules / "400/mertensia-homed-pam/cil").is_file():
         raise SystemExit("Missing SELinux policy for homed PAM requests")
+    if not (modules / "400/mertensia-accounts-homed/cil").is_file():
+        raise SystemExit("Missing SELinux policy for AccountsService homed profiles")
 
 
 def check_group_merging(nsswitch: Path) -> None:
