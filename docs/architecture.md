@@ -28,6 +28,41 @@ checks for dependency cascades. `scripts/check-desktop-policy.py` verifies the
 remaining packages and activation paths. Desktop stores manage Flatpaks. The DNF
 daemon stays disabled even when another package requires its RPMs.
 
+### Setuid programs
+
+Both desktops and the live installer retain setuid root on three programs.
+`sudo` supports terminal administration and recovery, `pkexec` runs authorized
+helpers, and `fusermount3` supports user mounts such as the Flatpak document
+portal. Polkit uses `polkit-agent-helper.socket` to start its PAM helper under
+systemd. The `mertensia-homed-pam` SELinux module allows the helper and `passwd`
+to exchange D-Bus messages with `systemd-homed` for authentication and password
+changes. It also lets the helper hold the write end of the home reference pipe
+that homed passes to PAM.
+
+Keep the desktop Polkit agent running for graphical authorization. With socket
+activation, the helper sees the effective UID of `pkexec` (root) when its
+built-in text agent connects. The authorization belongs to the invoking user, so
+Polkit can report
+[`No session for cookie`](https://github.com/polkit-org/polkit/issues/686). Use
+`sudo` for terminal administration. In a shell without an agent, run a separate
+[`pkttyagent --process $$`](https://polkit.pages.freedesktop.org/polkit/pkttyagent.1.html)
+in the background as the invoking user. Wait for registration before running
+`pkexec --disable-internal-agent` from that shell and stop the agent when done.
+
+The build clears the setuid bit on reviewed RPM files, including Brave's
+fallback sandbox. Brave requires user namespaces. Use Accounts for encrypted
+home changes. Direct `su`, traditional shadow password updates and
+user-initiated privileged mounts through `mount` or `mount.nfs` no longer
+elevate privileges. Root services and desktop mounts through UDisks can still
+manage filesystems.
+
+The image checks reject unexpected setuid files, missing exceptions and changes
+to their ownership or permissions. Review new paths in
+`scripts/clean-desktop.py` and `scripts/check-desktop-policy.py` when refreshing
+RPMs. Restoring RPM permissions wholesale would undo this policy.
+
+### Networking
+
 Firewalld starts at boot and uses nftables. Network connections without an
 explicit zone use `mertensia-public`, which allows DHCPv6 client traffic and
 keeps inbound services such as mDNS and remote desktop closed by default.
@@ -61,6 +96,12 @@ old and new passwords to homed. Only after homed succeeds can oo7 update the
 login keyring. These changes are independent. On error, the client checks
 whether the new password already works before reporting the outcome. Never retry
 or roll back a password change automatically.
+
+AccountsService saves session preferences in the homed user record. It also
+passes existing profile files, including the avatar, back to homed during an
+update. The `mertensia-accounts-homed` SELinux module lets AccountsService
+traverse the systemd cache and read the homed profile cache. It lets homed read
+the returned file descriptors. The module grants no cache writes.
 
 The account helper checks the caller, target and setup state under the lifecycle
 lock. It protects the last enabled administrator, prevents disabling or removing

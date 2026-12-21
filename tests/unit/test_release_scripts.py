@@ -94,6 +94,8 @@ elif command == "podman":
                                 "test -x " + root + "/usr/bin/brave-origin-stable")
         # Model container ownership using the relocated payload's UID and GID.
         metadata = Path(root).stat()
+        args[-1] = args[-1].replace('check_setuid(Path("/")', f'check_setuid(Path({root!r})')
+        args[-1] = args[-1].replace("expected_owner = (0, 0)", f"expected_owner = ({metadata.st_uid}, {metadata.st_gid})")
         script = script.replace("expected_owner = 0", f"expected_owner = {metadata.st_uid}")
         script = script.replace("metadata.st_gid != expected_owner", f"metadata.st_gid != {metadata.st_gid}")
         result = subprocess.run(["bash", "-euc", script, *args[script_index + 1:]])
@@ -315,7 +317,23 @@ class ReleaseScriptTests(unittest.TestCase):
         plugin = payload / "usr/lib64/gnome-software/plugins-23/libgs_plugin_flatpak.so"
         plugin.parent.mkdir(parents=True)
         plugin.touch()
+        for name, mode in (
+            ("sudo", 0o4111),
+            ("pkexec", 0o4755),
+            ("fusermount3", 0o4755),
+        ):
+            path = payload / "usr/bin" / name
+            path.touch()
+            path.chmod(mode)
+        units = payload / "usr/lib/systemd/system"
+        (units / "polkit-agent-helper.socket").touch()
+        (units / "polkit-agent-helper@.service").touch()
+        for name in ("mertensia-homed-pam", "mertensia-accounts-homed"):
+            module = payload / "etc/selinux/targeted/active/modules/400" / name / "cil"
+            module.parent.mkdir(parents=True)
+            module.touch()
         for name in (
+            "usr/lib/polkit-1/polkit-agent-helper-1",
             "usr/bin/brave-origin-stable",
             "opt/brave.com/brave-origin/brave",
             "opt/brave.com/brave-origin/chrome-sandbox",
@@ -337,6 +355,7 @@ class ReleaseScriptTests(unittest.TestCase):
         fragment.parent.mkdir(parents=True, exist_ok=True)
         fragment.write_text("# packaged Greenboot GRUB fragment\n")
         for link, target in {
+            "etc/systemd/system/sockets.target.wants/polkit-agent-helper.socket": "/usr/lib/systemd/system/polkit-agent-helper.socket",
             "etc/systemd/system/graphical.target.wants/greenboot-healthcheck.service": "/usr/lib/systemd/system/greenboot-healthcheck.service",
             "etc/systemd/system/ostree-finalize-staged.service.requires/greenboot-set-rollback-trigger.service": "/usr/lib/systemd/system/greenboot-set-rollback-trigger.service",
             "etc/systemd/system/greenboot-success.target.wants/mertensia-boot-health-status.service": "/usr/lib/systemd/system/mertensia-boot-health-status.service",
@@ -640,6 +659,55 @@ class ReleaseScriptTests(unittest.TestCase):
         self.payload_fixture()
         result = self.run_script("validate-image.sh", "localhost/mertensia:release")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_release_rejects_setuid_drift(self):
+        payload = self.payload_fixture()
+        for name, mode in (
+            ("opt/brave.com/brave-origin/chrome-sandbox", 0o4755),
+            ("usr/bin/sudo", 0o111),
+            ("usr/bin/pkexec", 0o4777),
+        ):
+            with self.subTest(name=name):
+                path = payload / name
+                original = path.stat().st_mode
+                path.chmod(mode)
+                result = self.run_script(
+                    "validate-image.sh", "localhost/mertensia:release"
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("setuid", result.stderr)
+                path.chmod(original)
+
+    def test_release_requires_socket_activated_polkit_helper(self):
+        payload = self.payload_fixture()
+        (
+            payload
+            / "etc/systemd/system/sockets.target.wants/polkit-agent-helper.socket"
+        ).unlink()
+        result = self.run_script("validate-image.sh", "localhost/mertensia:release")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Polkit authentication socket", result.stderr)
+
+    def test_release_requires_homed_pam_policy(self):
+        payload = self.payload_fixture()
+        (
+            payload / "etc/selinux/targeted/active/modules/400/mertensia-homed-pam/cil"
+        ).unlink()
+        result = self.run_script("validate-image.sh", "localhost/mertensia:release")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SELinux policy for homed PAM requests", result.stderr)
+
+    def test_release_requires_accountsservice_homed_policy(self):
+        payload = self.payload_fixture()
+        (
+            payload
+            / "etc/selinux/targeted/active/modules/400/mertensia-accounts-homed/cil"
+        ).unlink()
+        result = self.run_script("validate-image.sh", "localhost/mertensia:release")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "SELinux policy for AccountsService homed profiles", result.stderr
+        )
 
     def test_payload_validation_rejects_the_wrong_default_plymouth_theme(self):
         self.payload_fixture()

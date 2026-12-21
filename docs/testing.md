@@ -206,9 +206,17 @@ Secure Boot and TPM 2.0. Record each result for the tested digest.
 
 - Sign in twice through GDM. Verify home access, administrator rights and setup
   retirement. Check that profile edits survive restarting Accounts.
+- With SELinux enforcing, test a homed account with no avatar and another with
+  an avatar. Change the session in GDM where a choice is available. Verify that
+  AccountsService stays running, the next login remembers the session and the
+  avatar is unchanged. Check the journal for cache access denials.
 - Check Settings links, Users search and `gnome-control-center system users`.
   AccountsService must reject traditional user creation. Verify the Polkit
   prompt identifies the administrator and allows cancellation and retry.
+- Check `systemctl is-active polkit-agent-helper.socket` and authenticate an
+  Accounts operation. Verify `sudo -k id -u` prints `0` for an administrator. As
+  a standard user, open a file outside the sandbox through a Flatpak file
+  chooser to test the document portal.
 - Store a disposable keyring secret. Try an incorrect current password, then
   change the password and reboot. Verify the new password unlocks the home, the
   old one fails and the secret survives. Check recovery guidance when oo7 is

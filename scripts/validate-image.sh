@@ -13,10 +13,12 @@ EXPECTED_FULCIO_SHA256="$(sha256sum <"$TRUST_DIR/fulcio.crt")"
 EXPECTED_REKOR_SHA256="$(sha256sum <"$TRUST_DIR/rekor.pub")"
 EXPECTED_BROWSER_MANAGED="$(<"$ROOT_DIR/system/config/brave/policies/managed/mertensia.json")"
 EXPECTED_BROWSER_RECOMMENDED="$(<"$ROOT_DIR/system/config/brave/policies/recommended/mertensia.json")"
-# Pass only public trust data as arguments, without binding host paths into the
-# image. This also works on SELinux hosts and keeps the expected trust external.
+DESKTOP_CHECKS="$(<"$ROOT_DIR/scripts/check-desktop-policy.py")"
+# Pass the checks and public trust data as arguments without binding host paths
+# into the image. This keeps the expected policy external on SELinux hosts too.
 podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   set -o pipefail
+  python3 -c "${8:?Missing desktop policy checks}" --setuid-only
   bootc container lint --fatal-warnings --no-truncate
   test "$(plymouth-set-default-theme)" = mertensia
   test "$(fc-match -f '%{file}' Figtree)" = /usr/share/fonts/mertensia/Figtree-Variable.ttf
@@ -203,5 +205,6 @@ PY
 BASH
 )" mertensia-image-validation "$EXPECTED_POLICY" "${EXPECTED_REGISTRIES_SHA256%% *}" \
   "$EXPECTED_BROWSER_MANAGED" "$EXPECTED_BROWSER_RECOMMENDED" "$EXPECTED_BOOTC_POLICY" \
-  "${EXPECTED_FULCIO_SHA256%% *}" "${EXPECTED_REKOR_SHA256%% *}"
+  "${EXPECTED_FULCIO_SHA256%% *}" "${EXPECTED_REKOR_SHA256%% *}" \
+  "$DESKTOP_CHECKS"
 python3 "$ROOT_DIR/scripts/audit-distribution.py" "$IMAGE"

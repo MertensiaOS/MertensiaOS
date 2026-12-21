@@ -2,10 +2,58 @@
 """Read-only image checks; run inside either built payload or live container."""
 
 from pathlib import Path
+import argparse
 import configparser
 import ctypes
+import os
 import re
+import stat
 import subprocess
+
+
+def check_setuid(root: Path) -> None:
+    expected = {
+        "usr/bin/pkexec": 0o4755,
+        "usr/bin/fusermount3": 0o4755,
+        "usr/bin/sudo": 0o4111,
+    }
+
+    # Scan the merged image, including /opt and files outside the RPM database.
+    # Stay off the container's runtime mounts and never follow symlinks.
+    files = subprocess.check_output(
+        ["find", root, "-xdev", "-type", "f", "-perm", "-4000", "-printf", "%P\\0"]
+    )
+    actual = {os.fsdecode(name) for name in files.split(b"\0") if name}
+    if actual != expected.keys():
+        raise SystemExit(
+            f"Unexpected setuid files: {sorted(actual - expected.keys())}, "
+            f"missing: {sorted(expected.keys() - actual)}"
+        )
+    expected_owner = (0, 0)
+    for name, mode in expected.items():
+        metadata = (root / name).lstat()
+        owner = metadata.st_uid, metadata.st_gid
+        if owner != expected_owner or stat.S_IMODE(metadata.st_mode) != mode:
+            raise SystemExit(f"Unsafe setuid ownership or permissions: {name}")
+
+    socket = "polkit-agent-helper.socket"
+    link = root / "etc/systemd/system/sockets.target.wants" / socket
+    if (
+        not link.is_symlink()
+        or link.readlink() != Path("/usr/lib/systemd/system") / socket
+    ):
+        raise SystemExit(f"Missing Polkit authentication socket: {link}")
+    for name in (socket, "polkit-agent-helper@.service"):
+        if not (root / "usr/lib/systemd/system" / name).is_file():
+            raise SystemExit(f"Missing Polkit authentication unit: {name}")
+    helper = root / "usr/lib/polkit-1/polkit-agent-helper-1"
+    if not helper.is_file() or not os.access(helper, os.X_OK):
+        raise SystemExit(f"Missing executable Polkit authentication helper: {helper}")
+    modules = root / "etc/selinux/targeted/active/modules"
+    if not (modules / "400/mertensia-homed-pam/cil").is_file():
+        raise SystemExit("Missing SELinux policy for homed PAM requests")
+    if not (modules / "400/mertensia-accounts-homed/cil").is_file():
+        raise SystemExit("Missing SELinux policy for AccountsService homed profiles")
 
 
 def check_group_merging(nsswitch: Path) -> None:
@@ -69,6 +117,12 @@ def check_codec_stub() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--setuid-only", action="store_true")
+    args = parser.parse_args()
+    check_setuid(Path("/"))
+    if args.setuid_only:
+        return
     check_codec_stub()
     packages = set(
         subprocess.check_output(

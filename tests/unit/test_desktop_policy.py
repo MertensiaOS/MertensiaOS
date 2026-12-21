@@ -22,6 +22,52 @@ CHECK_SPEC.loader.exec_module(checks)
 
 
 class DesktopPolicyTests(unittest.TestCase):
+    def test_cleanup_only_clears_reviewed_setuid_bits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (
+                "usr/bin/pkexec",
+                "usr/bin/sudo",
+                "usr/bin/fusermount3",
+                "usr/bin/mount",
+                "usr/bin/fusermount",
+                "usr/bin/unreviewed",
+                "usr/lib/polkit-1/polkit-agent-helper-1",
+                "opt/brave.com/brave-origin/chrome-sandbox",
+            ):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                path.chmod(0o6751)
+            (root / "usr/bin/su").symlink_to("unreviewed")
+            policy.drop_setuid(root, installer=False)
+            for path in root.rglob("*"):
+                if path.is_file():
+                    cleared = path.name in {
+                        "mount",
+                        "polkit-agent-helper-1",
+                        "chrome-sandbox",
+                    }
+                    self.assertEqual(
+                        path.stat().st_mode & 0o7777,
+                        0o2751 if cleared else 0o6751,
+                        path,
+                    )
+            policy.drop_setuid(root, installer=True)
+            self.assertEqual(
+                (root / "usr/bin/fusermount").stat().st_mode & 0o7777, 0o2751
+            )
+            for name in ("sudo", "pkexec", "fusermount3", "unreviewed"):
+                self.assertEqual(
+                    (root / "usr/bin" / name).stat().st_mode & 0o7777, 0o6751
+                )
+            with self.assertRaisesRegex(SystemExit, "usr/bin/unreviewed"):
+                checks.check_setuid(root)
+            (root / "usr/bin/unreviewed").unlink()
+            (root / "usr/bin/sudo").chmod(0o111)
+            with self.assertRaisesRegex(SystemExit, "missing: .*usr/bin/sudo"):
+                checks.check_setuid(root)
+
     def test_nss_group_merging_accepts_authselect_output_and_rejects_hidden_homed_members(
         self,
     ):
