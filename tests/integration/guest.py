@@ -8,13 +8,17 @@ import ctypes
 import ctypes.util
 import configparser
 from contextlib import contextmanager
+import fcntl
 import grp
 import json
 import os
 import pwd
+import pty
+import select
 import re
 import shutil
 import shlex
+import struct
 import subprocess
 import sys
 import tempfile
@@ -36,7 +40,86 @@ if not ROLE.exists():
     ROLE = Path(__file__).with_name("role")
 ACCOUNT = "integration_admin"
 SECOND_ACCOUNT = "integration_user"
-ROOT_PARTITION = "/dev/vda3"
+
+
+def sealed_boot():
+    return any(
+        arg.startswith("composefs.digest=")
+        for arg in Path("/proc/cmdline").read_text().split()
+    )
+
+
+def root_partition(sealed):
+    return "/dev/vda2" if sealed else "/dev/vda3"
+
+
+def verify_sealed_policy(metadata, booted, cmdline):
+    deployment = booted.get("composefs") or {}
+    digest = deployment.get("verity", "")
+    require(
+        deployment.get("bootType") == "Uki"
+        and deployment.get("bootloader") == "systemd"
+        and deployment.get("missingVerityAllowed") is False
+        and re.fullmatch("[0-9a-f]{128}", digest)
+        and "composefs.digest=v1-sha512-12:" + digest in cmdline.split(),
+        "expected a strict sealed UKI matching the booted deployment",
+    )
+    tokens = list(metadata["tokens"].values())
+    require(
+        len(metadata["keyslots"]) == 2
+        and len(tokens) == 1
+        and tokens[0].get("type") == "systemd-tpm2"
+        and tokens[0].get("tpm2-pcrs") == [7, 12, 13]
+        and tokens[0].get("tpm2_pubkey_pcrs") == [11],
+        "unexpected sealed TPM policy",
+    )
+
+
+def reseal(recovery_key, check_trial=False):
+    require(
+        role() == "payload" and secure_boot() and sealed_boot(),
+        "expected a sealed guest",
+    )
+    wait_for_gdm()
+    health = boot_health()
+    require(health["healthy"], "sealed boot did not pass desktop health")
+    if check_trial:
+        entries = list(Path("/boot/loader/entries").glob("bootc_*.conf"))
+        require(
+            "Confirmed sealed boot trial" in health["journal"]
+            and len(entries) == 1
+            and "+" not in entries[0].stem,
+            "sealed trial counter was not cleared",
+        )
+    pid, fd = pty.fork()
+    if not pid:
+        os.execv("/usr/bin/mertensia-reseal-root", ["mertensia-reseal-root"])
+    try:
+        pending = b""
+        sent = False
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            if not select.select([fd], [], [], 1)[0]:
+                continue
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            pending = (pending + chunk)[-4096:]
+            if not sent and b"root recovery key:" in pending:
+                os.write(fd, recovery_key.encode() + b"\n")
+                sent = True
+        else:
+            os.kill(pid, 9)
+    finally:
+        os.close(fd)
+        _, status_code = os.waitpid(pid, 0)
+    require(sent and status_code == 0, "guest TPM reseal failed")
+    return {"resealed": True, "remeasured_objects": check_verity_warnings()}
+
+
 HEALTH_UNIT = "greenboot-healthcheck.service"
 HEALTH_FAILURE = Path(
     "/etc/greenboot/check/required.d/00-mertensia-integration-local.sh"
@@ -178,8 +261,13 @@ def live_probe():
     }
 
 
-def install(send):
+def install(send, sealed=False):
     live_probe()
+    config = Path("/usr/lib/mertensia-installer/install.conf").read_text().splitlines()
+    require(
+        ("BOOT_LAYOUT=sealed-composefs" in config) == sealed,
+        "wrong installer boot layout",
+    )
     listed = json.loads(
         run(["/usr/libexec/mertensia-installer-helper", "list-disks"]).splitlines()[-1]
     )
@@ -241,12 +329,32 @@ def install(send):
             "installer left a test partition mounted",
         )
         metadata = json.loads(
-            run(["cryptsetup", "luksDump", "--dump-json-metadata", ROOT_PARTITION])
+            run(
+                [
+                    "cryptsetup",
+                    "luksDump",
+                    "--dump-json-metadata",
+                    root_partition(sealed),
+                ]
+            )
         )
         require(
-            len(metadata["keyslots"]) == 2,
+            len(metadata["keyslots"]) == (1 if sealed else 2)
+            and (not sealed or not metadata["tokens"]),
             "installed volume retains an unexpected encryption keyslot",
         )
+        if sealed:
+            # Force the real bootloader and systemd to exercise trial
+            # confirmation, even for the first installation without an update.
+            with tempfile.TemporaryDirectory(dir="/run") as esp:
+                run(["mount", "-o", "nosuid,nodev,noexec", DISK + "1", esp])
+                try:
+                    entries = list((Path(esp) / "loader/entries").glob("bootc_*.conf"))
+                    require(len(entries) == 1, "expected one initial sealed entry")
+                    entry = entries[0]
+                    entry.rename(entry.with_name(entry.stem + "+3.conf"))
+                finally:
+                    run(["umount", esp])
         return {
             "installed": True,
             "recovery_key_received": True,
@@ -283,6 +391,42 @@ def check_tpm_unlock(result, *, expect_tpm):
     )
 
 
+def check_verity_warnings():
+    journal = run(["journalctl", "-b", "-k", "-o", "cat", "--no-pager"])
+    return verify_interrupted_reads(journal, Path("/sysroot/composefs/objects"))
+
+
+def verify_interrupted_reads(journal, objects):
+    # Only accept the observed interrupted descriptor lookup after measuring
+    # and reading the exact content-addressed file through the kernel again.
+    checked = []
+    previous = ""
+    for line in journal.splitlines():
+        if "failed to load fs-verity info" in line:
+            match = re.search(r"lower file '([0-9a-f]{126})'", line)
+            require(
+                match and "Error -4 getting verity descriptor size" in previous,
+                "unexplained fs-verity metadata failure",
+            )
+            paths = list(objects.glob("??/" + match[1]))
+            require(len(paths) == 1, "cannot identify interrupted composefs object")
+            obj = paths[0]
+            with obj.open("rb") as stream:
+                # FS_IOC_MEASURE_VERITY on x86_64, SHA-512 output.
+                result = bytearray(struct.pack("=HH", 0, 64) + bytes(64))
+                fcntl.ioctl(stream, 0xC0046686, result)
+                require(
+                    struct.unpack_from("=HH", result) == (2, 64)
+                    and result[4:].hex() == obj.parent.name + obj.name,
+                    "composefs object has unexpected fs-verity digest",
+                )
+                while stream.read(1024 * 1024):
+                    pass
+            checked.append(obj.parent.name + obj.name)
+        previous = line
+    return checked
+
+
 def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
     require(role() == "payload", "installed test payload is not booted")
     require(secure_boot(), "Secure Boot is disabled in the installed system")
@@ -290,12 +434,13 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
         Path("/dev/tpmrm0").exists() or Path("/dev/tpm0").exists(),
         "TPM disappeared after installation",
     )
+    sealed = sealed_boot()
     source = ""
     # OSTree can expose / through composefs; its physical encrypted filesystem
     # remains mounted at /sysroot. Verify the backing mount in either layout.
     for target in ("/sysroot", "/"):
         result = subprocess.run(
-            ["findmnt", "--nofsroot", "-nro", "SOURCE", target],
+            ["findmnt", "--nofsroot", "-nro", "SOURCE", "--mountpoint", target],
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -310,7 +455,8 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
     mapping = source.removeprefix("/dev/mapper/")
     mapped = run(["cryptsetup", "status", mapping])
     require(
-        ROOT_PARTITION in mapped, "root mapping does not use the disposable test disk"
+        root_partition(sealed) in mapped,
+        "root mapping does not use the disposable test disk",
     )
     features = run(["tune2fs", "-l", source])
     require(
@@ -329,10 +475,20 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
             run(["nmcli", "networking"]).strip() == "disabled",
             "networking did not remain disabled across the offline boot",
         )
-    require(
-        "tpm2-device=auto" in Path("/etc/crypttab").read_text(),
-        "installed crypttab lacks TPM unlock",
-    )
+    if sealed:
+        metadata = json.loads(
+            run(
+                ["cryptsetup", "luksDump", "--dump-json-metadata", root_partition(True)]
+            )
+        )
+        verify_sealed_policy(
+            metadata, status()["status"]["booted"], Path("/proc/cmdline").read_text()
+        )
+    else:
+        require(
+            "tpm2-device=auto" in Path("/etc/crypttab").read_text(),
+            "installed crypttab lacks TPM unlock",
+        )
     token = subprocess.run(
         [
             "cryptsetup",
@@ -341,7 +497,7 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
             "--token-only",
             "--token-type",
             "systemd-tpm2",
-            ROOT_PARTITION,
+            root_partition(sealed),
         ],
         text=True,
         stdout=subprocess.PIPE,
@@ -363,7 +519,7 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
                 "--disable-external-tokens",
                 "--key-file",
                 key.name,
-                ROOT_PARTITION,
+                root_partition(sealed),
             ]
         )
     wait_for_gdm()
@@ -391,6 +547,7 @@ def root_checks(recovery_key, *, expect_tpm=True, expect_offline=False):
         "firewall_active": True,
         "tpm_unlock": expect_tpm,
         "root_fsverity_supported": True,
+        "remeasured_objects": check_verity_warnings() if sealed else [],
         "recovery_key_unlock": True,
         "gdm_active": True,
         "greenboot_healthy": True,
@@ -444,7 +601,7 @@ def boot_health():
             healthy = (
                 state["ActiveState"] == "active" and state.get("Result") == "success"
             )
-            if healthy:
+            if healthy and not sealed_boot():
                 fragment = (
                     Path("/usr/lib/bootupd/grub2-static/configs.d/08_greenboot.cfg")
                     .read_text()
@@ -1084,6 +1241,13 @@ def automatic_upgrade(image):
         not before["status"]["status"].get("staged"),
         "automatic update requires no staged deployment",
     )
+    if sealed_boot():
+        target = before["status"]["status"]["booted"]["image"]["image"]
+        require(
+            target["image"] == image and target["signature"] == "containerPolicy",
+            "sealed installer did not set the signed fixture target",
+        )
+        return run_automatic_update(before)
     ostree = before["status"]["status"]["booted"]["ostree"]
     deployment_root = Path("/sysroot/ostree/deploy").resolve()
     origin = (
@@ -1103,7 +1267,6 @@ def automatic_upgrade(image):
         config.has_option("origin", "container-image-reference"),
         "booted deployment has no container origin",
     )
-    boot_id = Path("/proc/sys/kernel/random/boot_id").read_text()
     restore_origin = False
     try:
         # Offline test installation tracks a local image. Changing only this
@@ -1118,39 +1281,48 @@ def automatic_upgrade(image):
         with writable_mount("/sysroot", bind=True), origin.open("w") as stream:
             restore_origin = True
             config.write(stream, space_around_delimiters=False)
-        run(["systemctl", "start", "bootc-fetch-apply-updates.service"], timeout=3900)
-        after = boot_identity()
-        staged = after["status"]["status"].get("staged")
-        published = json.loads(
-            Path("/var/lib/mertensia/updates/status.json").read_text()
-        )
-        require(
-            isinstance(staged, dict),
-            f"automatic service did not stage the signed fixture: {published.get('reason') or 'no reason reported'}",
-        )
-        require(
-            after["digest"] == before["digest"]
-            and Path("/proc/sys/kernel/random/boot_id").read_text() == boot_id,
-            "automatic service changed the running deployment or restarted",
-        )
-        require(
-            staged["image"]["image"]["signature"] == "containerPolicy",
-            "automatic update bypassed signatures",
-        )
-        require(
-            published["staged_digest"] == staged["image"]["imageDigest"],
-            "desktop update status is incorrect",
-        )
-        return {
-            "staged_digest": staged["image"]["imageDigest"],
-            "no_restart": True,
-            "automatic_service": True,
-            "signature_policy_enforced": True,
-        }
+        return run_automatic_update(before)
     finally:
         if restore_origin:
             with writable_mount("/sysroot", bind=True):
                 origin.write_bytes(original)
+
+
+def run_automatic_update(before):
+    boot_id = Path("/proc/sys/kernel/random/boot_id").read_text()
+    run(["systemctl", "start", "bootc-fetch-apply-updates.service"], timeout=3900)
+    after = boot_identity()
+    staged = after["status"]["status"].get("staged")
+    published = json.loads(Path("/var/lib/mertensia/updates/status.json").read_text())
+    require(
+        isinstance(staged, dict),
+        f"automatic service did not stage the signed fixture: {published.get('reason') or 'no reason reported'}",
+    )
+    require(
+        after["digest"] == before["digest"]
+        and Path("/proc/sys/kernel/random/boot_id").read_text() == boot_id,
+        "automatic service changed the running deployment or restarted",
+    )
+    require(
+        staged["image"]["image"]["signature"] == "containerPolicy",
+        "automatic update bypassed signatures",
+    )
+    require(
+        published["staged_digest"] == staged["image"]["imageDigest"],
+        "desktop update status is incorrect",
+    )
+    if sealed_boot():
+        trials = list(Path("/boot/loader/entries.staged").glob("bootc_*+3.conf"))
+        require(
+            len(trials) == 1 and not staged["downloadOnly"],
+            "sealed update lacks a counted trial",
+        )
+    return {
+        "staged_digest": staged["image"]["imageDigest"],
+        "no_restart": True,
+        "automatic_service": True,
+        "signature_policy_enforced": True,
+    }
 
 
 def update_recovery_pause():
@@ -1333,7 +1505,11 @@ def main():
                 if command == "probe":
                     result = live_probe()
                 elif command == "install":
-                    result = install(send)
+                    result = install(send, request.get("sealed", False))
+                elif command == "reseal":
+                    result = reseal(
+                        request["recovery_key"], request.get("check_trial", False)
+                    )
                 elif command == "root-checks":
                     result = root_checks(
                         request["recovery_key"],

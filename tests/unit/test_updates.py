@@ -67,6 +67,23 @@ class UpdateTests(unittest.TestCase):
             query.call_args.kwargs["timeout"], int(deadline.removesuffix("s"))
         )
 
+    def test_sealed_alternate_registry_still_requires_verified_trial(self):
+        reference = "registry.example/test-integration:next"
+        self.status["booted"]["image"]["image"]["image"] = reference
+        with (
+            mock.patch.object(backend, "bootc_status", return_value=self.status),
+            mock.patch.object(backend, "healthy_boot", return_value=True),
+            mock.patch.object(backend, "unmetered_network", return_value=True),
+            mock.patch.object(backend, "sealed_boot", return_value=True),
+            mock.patch.object(
+                backend, "stage_official", return_value=self.status
+            ) as stage,
+            mock.patch.object(backend, "bootc_upgrade") as unrestricted,
+        ):
+            backend.stage()
+            stage.assert_called_once_with(self.status, reference)
+            unrestricted.assert_not_called()
+
     def test_stages_integration_update_without_apply(self):
         self.status["booted"]["image"]["image"]["image"] = (
             "ghcr.io/example/mertensiaos-integration:next"
@@ -218,6 +235,71 @@ class UpdateTests(unittest.TestCase):
                 with self.assertRaisesRegex(backend.UpdateError, "strict fs-verity"):
                     backend.release_order(entry)
                 command.assert_not_called()
+
+    def test_sealed_origin_repair_requires_matching_locked_download(self):
+        reference = backend.official_reference(DEPLOYMENT)
+        unsigned = copy.deepcopy(DEPLOYMENT)
+        unsigned["downloadOnly"] = True
+        unsigned["image"]["imageDigest"] = "sha256:" + "b" * 64
+        del unsigned["image"]["image"]["signature"]
+        changed = copy.deepcopy(unsigned)
+        changed["image"]["imageDigest"] = "sha256:" + "c" * 64
+        changed["image"]["image"]["signature"] = "containerPolicy"
+        with (
+            mock.patch.object(backend, "sealed_boot", return_value=True),
+            mock.patch.object(backend, "remember_release"),
+            mock.patch.object(backend, "bootc_upgrade") as upgrade,
+            mock.patch.object(
+                backend,
+                "bootc_status",
+                side_effect=[
+                    self.status | {"staged": unsigned},
+                    self.status | {"staged": changed},
+                ],
+            ),
+            mock.patch("mertensia.boot_health.origin.set_staged_policy") as repair,
+        ):
+            with self.assertRaisesRegex(backend.UpdateError, "manifest changed"):
+                backend.stage_official(self.status, reference)
+            repair.assert_called_once_with(unsigned, reference)
+            upgrade.assert_called_once_with("--download-only")
+
+    def test_sealed_activation_guard_blocks_changed_download(self):
+        downloaded = copy.deepcopy(DEPLOYMENT)
+        downloaded["image"]["imageDigest"] = "sha256:" + "b" * 64
+        downloaded["downloadOnly"] = True
+        reference = backend.official_reference(DEPLOYMENT)
+        guard = self.root / "trial"
+        for changed in (True, False):
+            candidate = copy.deepcopy(downloaded)
+            candidate["downloadOnly"] = False
+            if changed:
+                candidate["image"]["imageDigest"] = "sha256:" + "c" * 64
+            with (
+                self.subTest(changed=changed),
+                mock.patch.object(backend, "TRIAL_GUARD", guard),
+                mock.patch.object(backend, "sealed_boot", return_value=True),
+                mock.patch.object(backend, "remember_release"),
+                mock.patch.object(backend, "bootc_upgrade"),
+                mock.patch.object(
+                    backend,
+                    "bootc_status",
+                    side_effect=[
+                        self.status | {"staged": downloaded},
+                        self.status | {"staged": candidate},
+                    ],
+                ),
+                mock.patch("mertensia.boot_health.sealed.arm_trial") as arm,
+            ):
+                if changed:
+                    with self.assertRaisesRegex(backend.UpdateError, "differs"):
+                        backend.stage_official(self.status, reference)
+                    self.assertTrue(guard.exists())
+                    arm.assert_not_called()
+                else:
+                    backend.stage_official(self.status, reference)
+                    arm.assert_called_once()
+                    self.assertFalse(guard.exists())
 
     def test_pinned_local_incompatible_and_staged_deployments_are_preserved(self):
         cases = []

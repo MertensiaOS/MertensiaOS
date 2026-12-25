@@ -930,7 +930,7 @@ class InstallerBackendTests(unittest.TestCase):
                     )
                     configure_system.assert_not_called()
                     install_shim.assert_called_once_with(
-                        "/dev/test1", b"test certificate"
+                        "/dev/test1", b"test certificate", "test"
                     )
                 else:
                     boot_format = next(

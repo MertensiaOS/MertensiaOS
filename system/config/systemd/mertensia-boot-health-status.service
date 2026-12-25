@@ -1,7 +1,8 @@
 [Unit]
 Description=Record a confirmed automatic MertensiaOS recovery
 After=greenboot-healthcheck.service
-ConditionPathExists=/run/ostree-booted
+ConditionPathExists=|/run/ostree-booted
+ConditionPathExists=|/usr/lib/mertensia/sealed/mok.der
 ConditionPathExists=!/usr/bin/mertensia-installer
 ConditionVirtualization=!container
 

@@ -52,6 +52,12 @@ elif name == "cryptsetup":
         print("  type: " + os.environ.get("FAKE_LUKS_TYPE", "LUKS2"))
         print("  device: " + os.environ.get("FAKE_BACKING_DEVICE", "/dev/fake-root-partition"))
     elif "--token-only" in args:
+        if os.environ.get("FAKE_REPLACED_TPM"):
+            marker = Path(os.environ["FAKE_RESEAL_LOG"]).with_suffix(".retried")
+            if not marker.exists() or os.environ["FAKE_REPLACED_TPM"] == "persistent":
+                marker.touch()
+                print("TPM key integrity check failed.", file=sys.stderr)
+                sys.exit(1)
         if os.environ.get("FAKE_TPM_VERIFY_FAIL") == "1":
             sys.exit(2)
     elif os.environ.get("FAKE_RECOVERY_VERIFY_FAIL") == "1":
@@ -289,6 +295,26 @@ class ResealRootTests(unittest.TestCase):
         )
         self.assertLess(records.index(recovery), records.index(enrollment))
         self.assertLess(records.index(enrollment), records.index(tpm))
+
+    def test_replacement_tpm_retries_with_verified_recovery_and_same_policy(self):
+        result = self.run_reseal(FAKE_REPLACED_TPM="once")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        first, wipe, retry = self.calls("systemd-cryptenroll")
+        self.assertEqual(wipe["args"], ["--wipe-slot=tpm2", "/dev/fake-root-partition"])
+        self.assertEqual(first, retry)
+        calls = self.calls()
+        index = calls.index(wipe)
+        self.assertIn("--token-only", calls[index - 1]["args"])
+        for offset in (-2, 1, 3):
+            self.assertIn("--disable-external-tokens", calls[index + offset]["args"])
+            self.assertTrue(calls[index + offset]["key_matches"])
+        self.assertIn("--token-only", self.calls("cryptsetup")[-1]["args"])
+
+    def test_replacement_tpm_retry_is_bounded(self):
+        result = self.run_reseal(FAKE_REPLACED_TPM="persistent")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.calls("systemd-cryptenroll")), 3)
+        self.assertNotIn("now matches", result.stdout)
 
     def test_wrong_recovery_key_does_not_change_tpm_enrollment(self):
         result = self.run_reseal(FAKE_RECOVERY_VERIFY_FAIL="1")

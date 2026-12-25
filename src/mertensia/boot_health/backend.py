@@ -43,9 +43,16 @@ def command(argv, deadline):
     return result.stdout
 
 
+TRUST = Path("/usr/lib/mertensia/sealed")
+
+
+def sealed_boot():
+    return (TRUST / "mok.der").is_file()
+
+
 def installed_system():
     if (
-        not Path("/run/ostree-booted").exists()
+        not (Path("/run/ostree-booted").exists() or sealed_boot())
         or Path("/usr/bin/mertensia-installer").exists()
     ):
         return False
@@ -95,8 +102,11 @@ def storage_checks(deadline):
             continue
     if not encrypted:
         raise HealthError("installed root has no accessible LUKS backing mapping")
-    command(["findmnt", "-nro", "TARGET", "--mountpoint", "/boot"], deadline)
-    command(["grub2-editenv", "/boot/grub2/grubenv", "list"], deadline)
+    if sealed_boot():
+        command(["bootctl", "--print-esp-path"], deadline)
+    else:
+        command(["findmnt", "-nro", "TARGET", "--mountpoint", "/boot"], deadline)
+        command(["grub2-editenv", "/boot/grub2/grubenv", "list"], deadline)
     try:
         with tempfile.TemporaryFile(
             dir="/var", prefix="mertensia-boot-health-"
@@ -240,6 +250,8 @@ def collect_status(path=EVENT):
     state = service_state(HEALTH_UNIT, deadline)
     if state.get("ActiveState") != "active" or state.get("Result") != "success":
         return
+    if sealed_boot():
+        return  # The sealed health runner records confirmed fallback directly.
     try:
         motd = Path("/etc/motd.d/boot-status").read_text()
     except OSError:
@@ -273,7 +285,7 @@ def collect_status(path=EVENT):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("check", "collect"))
+    parser.add_argument("operation", choices=("check", "collect", "sealed"))
     args = parser.parse_args(argv)
     try:
         if os.geteuid() != 0:
@@ -281,7 +293,11 @@ def main(argv=None):
         if not installed_system():
             print("Skipping boot health outside the installed system")
             return 0
-        if args.operation == "check":
+        if args.operation == "sealed":
+            from .sealed import accept_boot
+
+            accept_boot()
+        elif args.operation == "check":
             check_desktop()
         else:
             collect_status()

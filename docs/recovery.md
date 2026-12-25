@@ -94,7 +94,10 @@ sudo mertensia-reseal-root
 
 Enter the root recovery key when prompted. The tool verifies it, replaces the
 TPM enrollment for the current Secure Boot state and retains the recovery slot.
-Restart and verify automatic unlock before putting the saved key away.
+If the replacement TPM rejects an old key after enrollment, the tool verifies
+the recovery key, clears the unusable TPM slots and retries enrollment once. If
+interrupted at that point, use the recovery key and rerun the command. Restart
+and verify automatic unlock before putting the saved key away.
 
 For [experimental sealed images](building.md#owner-enrolled-uki-prototype),
 resealing also requires the signed UKI's PCR policy.
@@ -119,3 +122,28 @@ If the computer still won't start, use [support](../SUPPORT.md) and describe
 what you saw on the screen. For service diagnostics and manual intervention, see
 [boot health](boot-health.md#inspect-and-configure) and the
 [update reference](update-reference.md#after-recovery-or-manual-rollback).
+
+## Sealed boot trials
+
+The experimental sealed updater checks both signing identities and the strict
+composefs policy before activating a downloaded update. It adds a three-attempt
+counter to the new systemd-boot entry. The previous entry stays uncounted. If
+the trial setup fails, shutdown finalization is blocked for that boot. Restart
+into the existing system and inspect the update service log.
+
+[systemd boot counting](https://systemd.io/AUTOMATIC_BOOT_ASSESSMENT/)
+decrements the counter on each attempt. A stalled machine may still require a
+manual reset. An exhausted entry loses priority on the next boot. Boot
+completion depends on the desktop health check. When userspace detects a failed
+desktop on a new deployment, it requests a bootc rollback and restart only if
+the fallback digest matches the last known healthy system. A failed initial
+installation or unhealthy fallback requires manual intervention.
+
+After desktop checks, the health service refreshes the loader, MokManager and
+shim from the verified root. It stages all replacements before renaming each
+file individually. On a counted boot the same service runs
+`systemd-bless-boot good` to clear the counter. If confirmation fails, the
+service reports a failed boot and preserves the previous healthy digest. A power
+loss between replacements can leave mixed versions. Keep recovery media and the
+root recovery key available. A confirmed fallback pauses updates until an
+administrator resumes them.

@@ -9,7 +9,7 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 BUILD_MODE="${MERTENSIA_BUILD_MODE:-development}"
-BOOT_LAYOUT="${MERTENSIA_BOOT_LAYOUT:-ostree}"
+BOOT_LAYOUT="${MERTENSIA_BOOT_LAYOUT:-auto}"
 BUILD_JOBS="${MERTENSIA_BUILD_JOBS:-4}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -33,11 +33,6 @@ case "$BUILD_MODE" in
 esac
 PAYLOAD_REF="$(installer_payload_ref "$BUILD_MODE" "$BASE_IMAGE")"
 INSTALLER_PARENT="${MERTENSIA_INSTALLER_BASE_IMAGE:-$PAYLOAD_REF}"
-if [[ "$BOOT_LAYOUT" == sealed-composefs && -z "${MERTENSIA_INSTALLER_BASE_IMAGE:-}" ]]; then
-  echo "Set MERTENSIA_INSTALLER_BASE_IMAGE to the matching payload before its kernel and initramfs were split." >&2
-  exit 2
-fi
-
 if [[ "$BUILD_MODE" == production ]]; then
   echo "> Verifying and importing the signed production payload"
   bash "$ROOT_DIR/scripts/verify-release.sh" "$BASE_IMAGE" "containers-storage:$PAYLOAD_REF"
@@ -46,7 +41,7 @@ if [[ "$BUILD_MODE" == production ]]; then
     INSTALLER_PARENT="$(installer_payload_ref production "$parent_source")"
     bash "$ROOT_DIR/scripts/verify-release.sh" "$parent_source" "containers-storage:$INSTALLER_PARENT"
   fi
-elif [[ "$BOOT_LAYOUT" != sealed-composefs && "${MERTENSIA_SKIP_BASE_BUILD:-0}" != 1 ]]; then
+elif [[ "$BOOT_LAYOUT" != sealed-composefs && -z "${MERTENSIA_INSTALLER_BASE_IMAGE:-}" && "${MERTENSIA_SKIP_BASE_BUILD:-0}" != 1 ]]; then
   echo "> Building payload image: $BASE_IMAGE"
   payload_start=$SECONDS
   kind=payload
@@ -54,6 +49,29 @@ elif [[ "$BOOT_LAYOUT" != sealed-composefs && "${MERTENSIA_SKIP_BASE_BUILD:-0}" 
   python3 "$ROOT_DIR/scripts/build-inputs.py" build "$kind" "$BASE_IMAGE" --jobs "$BUILD_JOBS"
   echo "> Payload build: $((SECONDS - payload_start))s"
 fi
+
+# Select the installer layout from the imported image, never from a mutable
+# remote tag. Reject a mismatched explicit override before assembling media.
+layout=$(podman image inspect --format '{{index .Config.Labels "io.github.mertensiaos.boot-layout"}}' "$PAYLOAD_REF")
+case "$layout" in
+  ''|'<no value>'|ostree) layout=ostree ;;
+  sealed-composefs)
+    if [[ "$INSTALLER_PARENT" == "$PAYLOAD_REF" ]]; then
+      echo "A sealed payload requires a separate unsplit MERTENSIA_INSTALLER_BASE_IMAGE." >&2
+      exit 2
+    fi
+    if [[ "$BUILD_MODE" == production && -z "${MERTENSIA_TARGET_IMAGE:-}" ]]; then
+      echo "Set MERTENSIA_TARGET_IMAGE to a verified sealed channel before building production media." >&2
+      exit 2
+    fi
+    ;;
+  *) echo "Unsupported payload boot layout" >&2; exit 2 ;;
+esac
+if [[ "$BOOT_LAYOUT" != auto && "$BOOT_LAYOUT" != "$layout" ]]; then
+  echo "Requested boot layout does not match the payload" >&2
+  exit 2
+fi
+BOOT_LAYOUT=$layout
 
 if [[ -n "$edition" || "$BUILD_MODE" == production ]]; then
   desktop=$(podman image inspect --format '{{index .Config.Labels "io.github.mertensiaos.desktop"}}' "$PAYLOAD_REF")
