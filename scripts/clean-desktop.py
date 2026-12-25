@@ -107,6 +107,16 @@ def install_modules(modules):
         subprocess.run(["cp", "-aT", staged, active], check=True)
 
 
+def clean_kernel_artifacts(root: Path):
+    # Fedora kernel RPMs may leave symbol versions in /boot and an empty
+    # scriptlet directory in /var. Keep all other bootc lint findings visible.
+    for symbols in (root / "boot").glob("symvers-*.xz"):
+        symbols.unlink()
+    state = root / "var/lib/rpm-state/kernel"
+    if state.exists():
+        state.rmdir()
+
+
 def clean(*, installer=False):
     before = inventory()
     removing = sorted(name for name in before if excluded(name))
@@ -145,6 +155,7 @@ def clean(*, installer=False):
     Path("/usr/share/polkit-1/rules.d/org.rpm.dnf.v0.rules").unlink(missing_ok=True)
     # libpolkit-agent connects to the system service for PAM verification.
     subprocess.run(["systemctl", "enable", "polkit-agent-helper.socket"], check=True)
+    clean_kernel_artifacts(Path("/"))
     drop_setuid(Path("/"), installer=installer)
 
 

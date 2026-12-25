@@ -22,6 +22,27 @@ CHECK_SPEC.loader.exec_module(checks)
 
 
 class DesktopPolicyTests(unittest.TestCase):
+    def test_kernel_cleanup_preserves_other_boot_files_and_nonempty_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            boot = root / "boot"
+            boot.mkdir()
+            symbols = boot / "symvers-7.3.11-300.fc45.x86_64.xz"
+            symbols.touch()
+            (boot / "unexpected").touch()
+            state = root / "var/lib/rpm-state/kernel"
+            state.mkdir(parents=True)
+            policy.clean_kernel_artifacts(root)
+            policy.clean_kernel_artifacts(root)
+            self.assertFalse(symbols.exists())
+            self.assertFalse(state.exists())
+            self.assertTrue((boot / "unexpected").exists())
+            state.mkdir()
+            (state / "pending").touch()
+            with self.assertRaises(OSError):
+                policy.clean_kernel_artifacts(root)
+            self.assertTrue((state / "pending").exists())
+
     def test_policy_store_staged_only_on_fuse(self):
         active = Path("/etc/selinux/targeted/active")
         with (
