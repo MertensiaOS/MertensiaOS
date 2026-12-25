@@ -138,4 +138,5 @@ jobs:
             echo "::error::PR #$PR_NUMBER no longer matches the verified app-created refresh proposal."
             exit 1
           fi
+          bash scripts/check-refresh-paths.sh "$GITHUB_SHA" "$HEAD_SHA"
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
