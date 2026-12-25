@@ -7,13 +7,15 @@ its baseline has advanced.
 
 ## Trust and credentials
 
+For experimental verified boot, see [boot signing](boot-signing.md).
+
 The release job requests a GitHub OIDC token with `id-token: write`. Cosign uses
 it to get a short-lived certificate from Sigstore's Fulcio service and logs the
 signature in Rekor. The expected issuer is
 `https://token.actions.githubusercontent.com`. The trusted workflow identity is
 `https://github.com/MertensiaOS/MertensiaOS/.github/workflows/release.yml@refs/heads/main`.
-The workflow needs no repository signing secret. Restrict the `release`
-environment to `main` and require review of changes to the workflow.
+Cosign needs no repository signing secret. Restrict the `release` environment to
+`main` and require review of changes to the workflow.
 
 The payload ships a Fedora® Skopeo build with support for matching the Fulcio
 Build Signer URI. Its policy at `/etc/containers/mertensia-bootc-policy.json`
@@ -133,7 +135,10 @@ PR.
 Enable squash auto-merge and require the source and payload checks on `main`.
 Keep the refresh app subject to those rules. The workflow verifies the signed
 refresh commit and checks that CI and ISO smoke tests started for that revision
-before requesting auto-merge.
+before requesting auto-merge. CI and the auto-merge step both check that the
+refresh only modifies regular files at `build-inputs/lock.json` and
+`build-inputs/config.json`. A mode change, rename or extra path fails the check.
+If the base advances, regenerate the refresh against the new revision.
 
 ## Automated publication
 

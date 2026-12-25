@@ -230,6 +230,8 @@ jobs:
       id-token: write
     runs-on: ubuntu-24.04
     environment: release
+    outputs:
+      published_digest: ${{ steps.publish.outputs.digest }}
     timeout-minutes: 120
     steps: &publication_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -328,5 +330,27 @@ jobs:
     permissions: *publication_permissions
     runs-on: ubuntu-24.04
     environment: release
+    outputs:
+      published_digest: ${{ steps.publish.outputs.digest }}
     timeout-minutes: 120
     steps: *publication_steps
+  seal_gnome:
+    needs: release
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      needs.release.outputs.published_digest != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/boot-signing.yml
+    with:
+      digest: ${{ needs.release.outputs.published_digest }}
+  seal_plasma:
+    needs: release_plasma
+    if: >-
+      !cancelled() && needs.release_plasma.result == 'success' &&
+      needs.release_plasma.outputs.published_digest != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/boot-signing.yml
+    with:
+      digest: ${{ needs.release_plasma.outputs.published_digest }}
