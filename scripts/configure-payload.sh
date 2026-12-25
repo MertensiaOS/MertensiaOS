@@ -13,9 +13,9 @@ set -euo pipefail
 sed -Ei 's@^Exec=/usr/bin/brave-origin-stable( %U| --incognito)?$@Exec=/usr/bin/brave-origin-stable --skip-origin-startup-dialog\1@' \
   /usr/share/applications/{brave-origin,com.brave.Origin}.desktop
 
-python3 /run/mertensia-build/clean-desktop.py
-semodule -n -i /usr/share/mertensia/mertensia-homed-pam.cil \
-            -i /usr/share/mertensia/mertensia-accounts-homed.cil
+python3 /run/mertensia-build/clean-desktop.py \
+  --selinux-module /usr/share/mertensia/mertensia-homed-pam.cil \
+  --selinux-module /usr/share/mertensia/mertensia-accounts-homed.cil
 firewall-offline-cmd --set-default-zone=mertensia-public
 systemctl enable firewalld.service
 python3 /run/mertensia-build/check-desktop-policy.py

@@ -22,6 +22,37 @@ CHECK_SPEC.loader.exec_module(checks)
 
 
 class DesktopPolicyTests(unittest.TestCase):
+    def test_policy_store_staged_only_on_fuse(self):
+        active = Path("/etc/selinux/targeted/active")
+        with (
+            patch.object(
+                policy.subprocess, "check_output", return_value="overlayfs\n"
+            ) as fs,
+            patch.object(policy.subprocess, "run") as run,
+        ):
+            policy.install_modules(["a.cil"])
+            run.assert_called_once_with(["semodule", "-n", "-i", "a.cil"], check=True)
+            run.reset_mock()
+            fs.return_value = "fuse\n"
+            policy.install_modules(["a.cil", "b.cil"])
+            copy, install, commit = [c.args[0] for c in run.call_args_list]
+            staged = copy[-1]
+            self.assertEqual(copy, ["cp", "-a", active, staged])
+            self.assertEqual(
+                install,
+                [
+                    "semodule",
+                    "-n",
+                    "-S",
+                    str(staged.parent.parent),
+                    "-i",
+                    "a.cil",
+                    "-i",
+                    "b.cil",
+                ],
+            )
+            self.assertEqual(commit, ["cp", "-aT", staged, active])
+
     def test_cleanup_only_clears_reviewed_setuid_bits(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

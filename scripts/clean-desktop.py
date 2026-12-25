@@ -6,6 +6,7 @@ from pathlib import Path
 import argparse
 import stat
 import subprocess
+import tempfile
 
 
 # Package families are intentional: remove every foreign-architecture emulator
@@ -87,6 +88,25 @@ def drop_setuid(root: Path, *, installer: bool):
             path.chmod(stat.S_IMODE(mode) & ~stat.S_ISUID)
 
 
+def install_modules(modules):
+    flags = [arg for module in modules for arg in ("-i", module)]
+    active = Path("/etc/selinux/targeted/active")
+    filesystem = subprocess.check_output(["stat", "-f", "-c", "%T", active], text=True)
+    if filesystem.strip() != "fuse":
+        subprocess.run(["semodule", "-n", *flags], check=True)
+        return
+
+    # fuse-overlayfs cannot reliably rename a populated lower-layer store
+    # during libsemanage's commit. Only redirect the module store. The compiled
+    # policy and file contexts still go directly to the system policy root.
+    with tempfile.TemporaryDirectory() as store:
+        staged = Path(store) / "targeted/active"
+        staged.parent.mkdir()
+        subprocess.run(["cp", "-a", active, staged], check=True)
+        subprocess.run(["semodule", "-n", "-S", store, *flags], check=True)
+        subprocess.run(["cp", "-aT", staged, active], check=True)
+
+
 def clean(*, installer=False):
     before = inventory()
     removing = sorted(name for name in before if excluded(name))
@@ -131,4 +151,8 @@ def clean(*, installer=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--installer", action="store_true")
-    clean(installer=parser.parse_args().installer)
+    parser.add_argument("--selinux-module", action="append")
+    args = parser.parse_args()
+    clean(installer=args.installer)
+    if args.selinux_module:
+        install_modules(args.selinux_module)
