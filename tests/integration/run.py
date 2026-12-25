@@ -359,6 +359,7 @@ def build_commands(args, work):
         [
             "podman",
             "build",
+            "--squash-all",
             "--build-arg",
             f"BASE_IMAGE={installer_base}",
             "--build-arg",

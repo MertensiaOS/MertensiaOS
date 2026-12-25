@@ -259,6 +259,19 @@ class IsoMetadataTests(unittest.TestCase):
             },
         )
 
+    def test_live_whiteouts_fail_before_packaging_but_payload_layers_are_opaque(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            layer = root / "var/lib/containers/storage/overlay/layer/diff"
+            layer.mkdir(parents=True)
+            (layer / ".wh.file").touch()
+            stage["check_live_tree"](root)
+            conf = root / "usr/share/dbus-1/system.d/.wh.org.freedesktop.Passim.conf"
+            conf.parent.mkdir(parents=True)
+            conf.touch()
+            with self.assertRaisesRegex(ValueError, "whiteout"):
+                stage["check_live_tree"](root)
+
     def test_missing_boot_copy_does_not_strip_the_initramfs(self):
         exclude = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))[
             "exclude_live_initramfs"

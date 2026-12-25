@@ -78,6 +78,7 @@ require root to remove.
 
 ### What the core run checks
 
+- The live installer starts GDM and D-Bus before installation.
 - UEFI, Secure Boot, TPM 2.0, enforcing SELinux, disk selection, recovery key
   confirmation and removal of the temporary key.
 - Encrypted root, automatic and recovery-key unlock, GDM, firewall defaults,

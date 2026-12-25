@@ -511,7 +511,8 @@ class HarnessTests(unittest.TestCase):
         self.assertTrue(
             any("INTEGRATION_ROLE=payload" in command for command in commands)
         )
-        self.assertTrue(any("INTEGRATION_ROLE=live" in command for command in commands))
+        live = next(c for c in commands if "INTEGRATION_ROLE=live" in c)
+        self.assertIn("--squash-all", live)
         self.assertIn("bootc-generic-iso", commands[-1])
         self.assertIn(images["payload"], commands[-1])
         self.assertTrue(all("push" not in command for command in commands))

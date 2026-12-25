@@ -280,6 +280,10 @@ def normal_build(args):
     if args.no_cache:
         options.append("--no-cache")
     if args.kind == "installer":
+        # Image Builder can expose lower-layer files and OCI whiteouts in
+        # the live tree on fuse-overlayfs. Export the merged installer only.
+        # The separate, signed installation payload stays untouched.
+        options.append("--squash-all")
         source = args.source or args.parent
         if args.mode == "production":
             for image in dict.fromkeys((args.parent, source)):

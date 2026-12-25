@@ -192,9 +192,7 @@ def wait_for_gdm(timeout=180):
         if result.returncode == 0:
             return
         time.sleep(1)
-    raise RuntimeError(
-        "GDM did not become active within the installed-system readiness timeout"
-    )
+    raise RuntimeError("GDM did not become active within the readiness timeout")
 
 
 def status():
@@ -227,6 +225,8 @@ def live_probe():
     enforce = Path("/sys/fs/selinux/enforce")
     selinux_enforcing = enforce.is_file() and enforce.read_text().strip() == "1"
     require(selinux_enforcing, "live installer SELinux is not enforcing")
+    wait_for_gdm()
+    run(["systemctl", "is-active", "dbus.service"])
     for unit in (
         HEALTH_UNIT,
         "greenboot-set-rollback-trigger.service",
