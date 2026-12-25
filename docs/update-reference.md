@@ -95,3 +95,16 @@ digest and requires fs-verity. Older, unnumbered, and conflicting releases stay
 locked. An accepted deployment can be finalized without fetching the channel
 again. The highest order persists across rollbacks. Manual bootc commands remain
 available for explicit recovery.
+
+## Sealed registry origins
+
+bootc 1.17.1 records an unverified origin for composefs deployments even when
+signature policy enforcement was requested. The installer preserves the
+requested signed registry target. The updater checks the locked download's
+registry, reference and manifest digest before correcting that same metadata in
+a private mount namespace. It reads bootc status again and refuses activation if
+the identity or policy changed. This controls future pulls. It cannot
+authenticate an image retroactively.
+
+For a failed trial, inspect `journalctl -b -u greenboot-healthcheck.service` and
+`bootc status --json`. Keep the [recovery key](recovery.md) available.

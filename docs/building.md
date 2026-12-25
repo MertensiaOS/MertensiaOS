@@ -152,6 +152,50 @@ Boot and PCR policy keys. Keep private keys and output outside the checkout and
 sealed root. Install `ukify`, the systemd EFI stub, `systemd-measure`, TPM
 userspace libraries, `sbsign`, `sbverify` and OpenSSL.
 
+### Build a sealed development payload
+
+Use a trusted local payload built with one kernel and an empty `/boot`, plus an
+unsigned systemd-boot binary supporting the BLS `uki` field. The helper uses
+rootful Podman and Buildah. It runs the payload's bootc with access to the host
+container store and mount privileges. Use a dedicated build VM. Allow space for
+an unpacked copy of the image on a filesystem supporting anonymous temporary
+files under `/var/tmp`. Choose a new output tag.
+
+```sh
+sudo -n bash scripts/seal-payload.sh \
+  localhost/mertensiaos:base localhost/mertensiaos:sealed \
+  /usr/lib/systemd/boot/efi/linuxx64.efi.stub \
+  /usr/lib/systemd/boot/efi/systemd-bootx64.efi \
+  /path/to/secure-boot.pem /path/to/secure-boot.key /path/to/pcr-policy.key
+
+sudo -n env MERTENSIA_BOOT_LAYOUT=sealed-composefs \
+  MERTENSIA_PAYLOAD_IMAGE=localhost/mertensiaos:sealed \
+  MERTENSIA_INSTALLER_BASE_IMAGE=localhost/mertensiaos:base \
+  bash scripts/iso-image.sh
+```
+
+The helper splits the kernel, signs the loader and commits the root before
+computing its composefs digest. It signs the UKI with that digest and adds the
+owner certificate and boot layout labels. It checks the packaged UKI, loader
+signature and final storage digest before assigning the requested tag. Keep the
+printed SHA-256 certificate fingerprint for enrollment. This process does not
+publish an image or sign the OCI manifest.
+
+The sealed build masks `bootloader-update.service`. Fedora's bootupd does not
+manage the owner-signed systemd-boot installed behind shim. After successful
+desktop checks, the sealed health service refreshes the ESP from the verified
+deployment. See [sealed boot recovery](recovery.md#sealed-boot-trials).
+
+To test a copy of the signed UKI from `/boot/EFI/Linux/`, install Python
+`pefile` and run the following check. It verifies the original signature,
+changes each boot input in a temporary copy and requires signature rejection.
+
+```sh
+python3 tests/integration/check_signed_uki.py /path/to/kernel.efi /path/to/secure-boot.pem
+```
+
+### Build a standalone UKI
+
 ```sh
 python3 scripts/build-uki-prototype.py \
   --kernel /path/to/vmlinuz --initramfs /path/to/initramfs.img \
@@ -175,10 +219,11 @@ Verify that a fresh VM rejects the UKI before enrollment. In MokManager, verify
 the fingerprint before enrolling `mertensia-mok.der`. Preserve EFI variables
 across reboots and check Secure Boot remains enabled.
 
-For an opt-in installer test, label the sealed payload
+For a manually assembled installer payload, set
 `io.github.mertensiaos.boot-layout=sealed-composefs` and put the base64-encoded
-DER owner certificate in `io.github.mertensiaos.mok-certificate`. Build the ISO
-with `MERTENSIA_BOOT_LAYOUT=sealed-composefs` and set
+DER owner certificate in `io.github.mertensiaos.mok-certificate`. The ISO
+builder detects the sealed layout from the payload label. An explicit
+`MERTENSIA_BOOT_LAYOUT=sealed-composefs` also checks that label. Set
 `MERTENSIA_INSTALLER_BASE_IMAGE` to the matching unsplit image with the kernel
 and initramfs needed for live boot. The installer writes Fedora shim,
 MokManager, and the public certificate to the installed EFI partition. Its

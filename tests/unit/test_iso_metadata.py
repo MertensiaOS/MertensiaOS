@@ -1,6 +1,7 @@
 """ISO timestamp normalization preserves the filesystem contents."""
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -64,6 +65,44 @@ class IsoMetadataTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 with self.assertRaisesRegex(ValueError, "must require fs-verity"):
                     check(arguments)
+
+    def test_sealed_uki_requires_two_distinct_signed_pcr11_policies(self):
+        verify = runpy.run_path(str(STAGE.with_name("build-uki-prototype.py")))[
+            "verify_pcr_policies"
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            key = work / "key"
+            public = work / "public"
+            subprocess.run(["openssl", "genrsa", "-out", key, "2048"], check=True)
+            subprocess.run(
+                ["openssl", "pkey", "-in", key, "-pubout", "-out", public], check=True
+            )
+
+            def signed(value):
+                policy = bytes([value]) * 32
+                signature = subprocess.check_output(
+                    ["openssl", "dgst", "-sha256", "-sign", key], input=policy
+                )
+                return {
+                    "pcrs": [11],
+                    "pol": policy.hex(),
+                    "sig": base64.b64encode(signature).decode(),
+                }
+
+            def check(*entries):
+                verify(json.dumps({"sha256": entries}).encode(), public, work)
+
+            first, second = signed(1), signed(2)
+            check(first, second)
+            with self.assertRaises(ValueError):
+                check(first)
+            with self.assertRaises(ValueError):
+                check(first, first)
+            with self.assertRaises(ValueError):
+                check(first, dict(second, pcrs=[7]))
+            with self.assertRaises(subprocess.CalledProcessError):
+                check(first, dict(second, sig=first["sig"]))
 
     def test_uki_rejects_an_empty_embedded_command_line(self):
         build = runpy.run_path(str(STAGE.with_name("build-uki-prototype.py")))["build"]
@@ -219,6 +258,19 @@ class IsoMetadataTests(unittest.TestCase):
                 },
             },
         )
+
+    def test_live_whiteouts_fail_before_packaging_but_payload_layers_are_opaque(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            layer = root / "var/lib/containers/storage/overlay/layer/diff"
+            layer.mkdir(parents=True)
+            (layer / ".wh.file").touch()
+            stage["check_live_tree"](root)
+            conf = root / "usr/share/dbus-1/system.d/.wh.org.freedesktop.Passim.conf"
+            conf.parent.mkdir(parents=True)
+            conf.touch()
+            with self.assertRaisesRegex(ValueError, "whiteout"):
+                stage["check_live_tree"](root)
 
     def test_missing_boot_copy_does_not_strip_the_initramfs(self):
         exclude = runpy.run_path(str(STAGE.with_name("iso-osbuild.py")))[

@@ -1,6 +1,8 @@
 """Stage bootc updates without restarting, after local boot acceptance."""
 
 import argparse
+import base64
+import hashlib
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
@@ -10,10 +12,17 @@ from pathlib import Path
 import re
 import subprocess
 
-from mertensia.boot_health.backend import EVENT, atomic_json, installed_system
+from mertensia.boot_health.backend import (
+    TRUST,
+    sealed_boot,
+    EVENT,
+    atomic_json,
+    installed_system,
+)
 
 
 STATE = Path("/var/lib/mertensia/updates")
+TRIAL_GUARD = Path("/run/mertensia-boot-trial-incomplete")
 STATUS = STATE / "status.json"
 ACKNOWLEDGEMENT = STATE / "acknowledgement.json"
 BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
@@ -213,8 +222,13 @@ def official_reference(deployment):
     if (
         image.get("transport") == "registry"
         and image.get("signature") == "containerPolicy"
-        and re.fullmatch(
-            re.escape(RELEASE_REPOSITORY) + r"(?::[\w][\w.-]{0,127})?", reference
+        and (
+            re.fullmatch(
+                re.escape(RELEASE_REPOSITORY) + r"(?::[\w][\w.-]{0,127})?", reference
+            )
+            # A signed alternate channel must never bypass the sealed trial,
+            # trust continuity or release ordering checks.
+            or (sealed_boot() and reference and "@" not in reference)
         )
     ):
         return reference
@@ -305,6 +319,24 @@ def release_order(deployment):
         raise UpdateError(
             "Invalid release metadata in the verified deployment"
         ) from error
+    if sealed_boot():
+        labels = config.get("config", {}).get("Labels") or {}
+        expected = {
+            "boot-layout": "sealed-composefs",
+            "mok-certificate": base64.b64encode(
+                (TRUST / "mok.der").read_bytes()
+            ).decode(),
+            "pcr-public-sha256": hashlib.sha256(
+                (TRUST / "pcr.pem").read_bytes()
+            ).hexdigest(),
+        }
+        if composefs is None or any(
+            labels.get("io.github.mertensiaos." + key) != value
+            for key, value in expected.items()
+        ):
+            raise UpdateError(
+                "Sealed update changes boot trust. Owner enrollment is required."
+            )
     if order is None:
         return (0, 0)
     if not isinstance(order, str) or not re.fullmatch(
@@ -367,13 +399,65 @@ def stage_official(status, reference):
     bootc_upgrade("--download-only")
     status = bootc_status()
     if status.get("staged"):
+        staged = status["staged"]
+        if (
+            sealed_boot()
+            and staged.get("downloadOnly") is True
+            and not official_reference(staged)
+        ):
+            from mertensia.boot_health.origin import set_staged_policy
+
+            target = staged["image"]["image"]
+            if (
+                target.get("transport") != "registry"
+                or target.get("image") != reference
+                or target.get("signature") is not None
+                or official_reference(status["booted"]) != reference
+                or deployment_digest(status["booted"]) != deployment_digest(booted)
+            ):
+                raise UpdateError("Unexpected sealed download origin")
+            downloaded = deployment_digest(staged)
+            try:
+                set_staged_policy(staged, reference)
+            except (KeyError, OSError, subprocess.SubprocessError) as error:
+                raise UpdateError(
+                    "Could not preserve signed composefs origin"
+                ) from error
+            status = bootc_status()
+            if deployment_digest(status.get("staged") or {}) != downloaded:
+                raise UpdateError("Downloaded manifest changed during origin repair")
         if not tracked_download(status):
             raise UpdateError(
                 "Downloaded deployment changed before release verification"
             )
         remember_release(status["staged"], candidate=True)
+        # A failed or interrupted trial setup must leave the previous EFI
+        # entries active. The finalizer checks this volatile marker on shutdown.
+        sealed_update = sealed_boot()
+        if sealed_update:
+            verified = deployment_digest(status["staged"])
+            TRIAL_GUARD.touch(mode=0o600)
         bootc_upgrade("--from-downloaded")
         status = bootc_status()
+        if sealed_update:
+            from mertensia.boot_health import sealed
+            from mertensia.boot_health.backend import HealthError
+
+            try:
+                staged = status.get("staged") or {}
+                if (
+                    staged.get("downloadOnly") is not False
+                    or deployment_digest(staged) != verified
+                    or official_reference(staged) != reference
+                    or deployment_digest(status["booted"]) != deployment_digest(booted)
+                ):
+                    raise UpdateError("Staged image differs from the verified download")
+                sealed.arm_trial(status)
+                TRIAL_GUARD.unlink()
+            except (HealthError, KeyError, TypeError, OSError, ValueError) as error:
+                raise UpdateError(
+                    "Boot counting failed. Activation blocked until the next boot."
+                ) from error
     intent.unlink(missing_ok=True)
     return status
 

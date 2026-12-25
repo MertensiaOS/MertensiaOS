@@ -78,6 +78,7 @@ require root to remove.
 
 ### What the core run checks
 
+- The live installer starts GDM and D-Bus before installation.
 - UEFI, Secure Boot, TPM 2.0, enforcing SELinux, disk selection, recovery key
   confirmation and removal of the temporary key.
 - Encrypted root, automatic and recovery-key unlock, GDM, firewall defaults,
@@ -86,6 +87,31 @@ require root to remove.
   password changes, AccountsService visibility, group membership and retirement
   of the setup account.
 - [Brave policies, rendering and sandboxing](brave.md#acceptance-checks).
+
+## Sealed boot integration
+
+Use a dedicated build VM with the
+[sealed build tools](building.md#build-a-sealed-development-payload),
+`virt-fw-vars` and raw OVMF variables containing Microsoft Secure Boot keys.
+Generate disposable keys outside the checkout. Never give the test harness
+release keys. The instrumented guest includes a privileged test agent.
+
+```sh
+keys=$(mktemp -d)
+openssl req -new -x509 -newkey rsa:3072 -nodes -days 7 -subj /CN=MertensiaTest \
+  -keyout "$keys/mok.key" -out "$keys/mok.pem"
+openssl genrsa -out "$keys/pcr.key" 3072
+sudo -n bash scripts/test-iso.sh --build --sealed "$keys" --accel kvm
+```
+
+The harness adds its test agent before sealing the payload. It enrolls the test
+certificate in a private OVMF variable store and gives the initial boot entry
+three attempts. It confirms that the first boot requires recovery and that the
+health service clears the counter after desktop checks. It then enrolls TPM
+unlock and checks the signed PCR policy. It repeats recovery and enrollment with
+a replacement TPM. For an update test use a distinct sealed fixture signed by
+the same disposable keys. The pre-enrolled certificate leaves the interactive
+MokManager flow untested.
 
 ## Signed updates and rollback
 
@@ -104,6 +130,28 @@ sudo scripts/test-iso.sh --build --require-upgrade \
 The harness checks that an unrelated key fails before staging. It then upgrades,
 reboots, verifies the digest and accounts, rolls back and checks the original
 deployment. Use `--require-upgrade` to fail if coverage is missing.
+
+### Sealed update fixtures
+
+Combine `--sealed` and `--upgrade-image` with `--automatic-update-image` set to
+the signed integration tag. Use the same repository, boot certificate and PCR
+key for the installed and candidate images. Each new image needs a distinct
+composefs root and a higher `io.github.mertensiaos.release-order` value such as
+`2.1`. Apply labels and test instrumentation before sealing. Keep the agent and
+the scoped test registry policy in each payload.
+
+The sealed harness installs the registry target directly, checks for a
+three-attempt staged entry and compares the next boot's digest with the service
+result. For a persistent failure use `--greenboot-failure-image` with a
+separately signed sealed fixture that masks GDM. The sealed health runner checks
+GDM directly. GRUB kernel corruption and transient Greenboot scripts are
+specific to OSTree.
+
+The test agent also checks the kernel journal for interrupted fs-verity
+descriptor reads. For an interrupted lookup it remeasures the named object,
+compares the SHA-512 fs-verity measurement with its composefs address and reads
+the whole file. A mismatched measurement, read error or unexplained lookup
+failure fails the test.
 
 ## Exact release candidate upgrade gate
 

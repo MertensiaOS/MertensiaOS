@@ -17,6 +17,41 @@ GIB = 1024**3
 
 
 class InstallerDeploymentTests(unittest.TestCase):
+    def test_sealed_install_records_the_selected_esp(self):
+        partuuid = "4cdfbed4-09a0-4b12-9999-6d9ed3e3a93b"
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(
+                commands, "run", return_value=SimpleNamespace(stdout=partuuid + "\n")
+            ) as run,
+        ):
+            root = Path(directory)
+            etc = root / "state/deploy" / ("a" * 128) / "etc"
+            etc.mkdir(parents=True)
+            target = "localhost/example:test"
+            origin = etc.parent / ("a" * 128 + ".origin")
+            origin.write_text(
+                f"[origin]\ncontainer-image-reference = ostree-unverified-image:docker://{target}\n"
+            )
+            fstab = etc / "fstab"
+            fstab.write_text("# keep")
+            deployment.configure_sealed_esp(root, "/dev/vda1", target)
+            self.assertIn("ostree-image-signed:docker://" + target, origin.read_text())
+            run.assert_called_once_with(
+                ["blkid", "-s", "PARTUUID", "-o", "value", "/dev/vda1"], capture=True
+            )
+            self.assertEqual(
+                fstab.read_text(),
+                f"# keep\nPARTUUID={partuuid} /boot vfat umask=0077,nosuid,nodev,noexec 0 0\n",
+            )
+            with self.assertRaisesRegex(commands.InstallError, "Conflicting"):
+                deployment.configure_sealed_esp(root, "/dev/vda1", target)
+            fstab.unlink()
+            fstab.symlink_to(root / "outside")
+            with self.assertRaisesRegex(commands.InstallError, "Unsafe"):
+                deployment.configure_sealed_esp(root, "/dev/vda1", target)
+            self.assertFalse((root / "outside").exists())
+
     def test_sealed_image_requires_its_enrollment_metadata(self):
         labels = {
             "io.github.mertensiaos.boot-layout": "sealed-composefs",
@@ -42,6 +77,41 @@ class InstallerDeploymentTests(unittest.TestCase):
             self.assertRaisesRegex(commands.InstallError, "enrollment metadata"),
         ):
             deployment.sealed_certificate("oci:/image")
+
+    def test_live_shim_selection_requires_a_complete_pair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            esp = root / "esp"
+            esp.mkdir()
+            with (
+                mock.patch.object(deployment, "SHIM_FILES", esp),
+                mock.patch.object(deployment, "SHIM_PACKAGES", root),
+            ):
+                first = root / "16.1/EFI/fedora"
+                second = root / "16.2/EFI/fedora"
+                for path in (first, second):
+                    path.mkdir(parents=True)
+                (first / "shimx64.efi").touch()
+                (second / "mmx64.efi").touch()
+                with self.assertRaises(commands.InstallError):
+                    deployment.shim_directory()
+                (first / "mmx64.efi").touch()
+                self.assertEqual(deployment.shim_directory(), first)
+                (second / "shimx64.efi").touch()
+                with self.assertRaises(commands.InstallError):
+                    deployment.shim_directory()
+                for name in ("shimx64.efi", "mmx64.efi"):
+                    (esp / name).touch()
+                self.assertEqual(deployment.shim_directory(), esp)
+
+    def test_sealed_preflight_requires_a_valid_certificate(self):
+        with (
+            mock.patch.object(
+                deployment, "sealed_certificate", return_value=b"invalid"
+            ),
+            self.assertRaisesRegex(commands.InstallError, "openssl"),
+        ):
+            deployment.check_sealed_source("oci:/image")
 
     def test_image_size_must_be_known_and_positive(self):
         for value in ("", "unknown", "0", "-1"):

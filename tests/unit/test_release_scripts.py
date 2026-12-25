@@ -1158,7 +1158,8 @@ class ReleaseScriptTests(unittest.TestCase):
             testing["env"]["RELEASE_DIGEST"], latest["env"]["RELEASE_DIGEST"]
         )
         self.assertEqual(
-            set(workflow["jobs"]), {"acceptance", "release_plasma", "release"}
+            set(workflow["jobs"]),
+            {"acceptance", "release_plasma", "release", "seal_gnome", "seal_plasma"},
         )
         order = [
             steps.index(step)

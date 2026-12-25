@@ -2,6 +2,8 @@
 """Build a signed UKI and public enrollment materials for a boot test."""
 
 import argparse
+import base64
+import json
 import os
 from pathlib import Path
 import re
@@ -37,6 +39,39 @@ def require_strict_verity(command_line):
     ):
         raise ValueError(
             "sealed UKI must require fs-verity for every composefs boot digest"
+        )
+
+
+def verify_pcr_policies(data, public_key, directory):
+    """Require distinct PCR 11 policies for initrd unlock and running-system reseal."""
+    policies = json.loads(data.rstrip(b"\0"))
+    entries = policies.get("sha256") if isinstance(policies, dict) else None
+    if not isinstance(entries, list) or len(entries) != 2:
+        raise ValueError("expected two SHA-256 PCR policies")
+    seen = set()
+    signature = directory / "policy.sig"
+    for entry in entries:
+        if (
+            not isinstance(entry, dict)
+            or entry.get("pcrs") != [11]
+            or not isinstance(entry.get("pol"), str)
+            or not re.fullmatch("[0-9a-f]{64}", entry["pol"])
+            or entry["pol"] in seen
+            or not isinstance(entry.get("sig"), str)
+        ):
+            raise ValueError("invalid or duplicate PCR 11 policy")
+        seen.add(entry["pol"])
+        signature.write_bytes(base64.b64decode(entry["sig"], validate=True))
+        run(
+            "openssl",
+            "dgst",
+            "-sha256",
+            "-verify",
+            public_key,
+            "-signature",
+            signature,
+            input=bytes.fromhex(entry["pol"]),
+            capture_output=True,
         )
 
 
@@ -168,14 +203,21 @@ def build(args):
         run("sbverify", "--cert", args.secure_boot_certificate, uki)
         if sealed_root or args.require_fs_verity:
             cmdline_section = Path(directory) / "sealed-cmdline"
+            embedded_key = Path(directory) / "embedded.pem"
+            policies = Path(directory) / "policies.json"
             run(
                 "ukify",
                 "inspect",
                 uki,
                 "--config=/dev/null",
                 f"--section=.cmdline:binary@{cmdline_section}",
+                f"--section=.pcrpkey:binary@{embedded_key}",
+                f"--section=.pcrsig:binary@{policies}",
             )
             require_strict_verity(cmdline_section.read_bytes())
+            if embedded_key.read_bytes().rstrip(b"\0") != pcr_public.read_bytes():
+                raise ValueError("unexpected PCR public key embedded in the UKI")
+            verify_pcr_policies(policies.read_bytes(), pcr_public, Path(directory))
         if args.bootloader:
             loader = staging / "systemd-bootx64.efi"
             run(

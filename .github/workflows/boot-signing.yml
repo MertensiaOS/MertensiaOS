@@ -1,0 +1,109 @@
+name: Sign sealed boot candidate
+on:
+  workflow_call:
+    inputs:
+      digest:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: Published MertensiaOS image digest (sha256:...)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  sealed_install:
+    if: &trusted_ref github.repository == 'MertensiaOS/MertensiaOS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+          install-dir: /usr/local/bin
+          use-sudo: 'true'
+      - &tools
+        name: Prepare signing tools and pinned systemd 263 EFI binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman buildah skopeo systemd-ukify python3-pefile sbsigntool libtss2-esys-3.0.2-0t64 libtss2-rc0t64
+          test -x /usr/lib/systemd/systemd-measure
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o efi.deb https://snapshot.debian.org/file/d5dbb06be07f9695e97e5348063aaaf3735a433d
+          echo 'd67cd6017cd8d08a910b9d4d2a13b4a81447e72d23e65895b2b9203e0b7deb63  efi.deb' | sha256sum --check
+          dpkg-deb -x efi.deb efi
+      - &verify
+        name: Verify the public release and import its exact manifest
+        id: source
+        env:
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image="ghcr.io/mertensiaos/mertensiaos@$DIGEST"
+          sudo -n bash scripts/verify-release.sh "$image" containers-storage:localhost/mertensiaos:verified
+          echo "hash=${DIGEST#sha256:}" >> "$GITHUB_OUTPUT"
+          mkdir "$RUNNER_TEMP/candidate"
+          printf '%s\n' "$image" > "$RUNNER_TEMP/candidate/SOURCE"
+      - name: Test installation and TPM recovery with disposable keys
+        run: |
+          sudo apt-get install -y python3-virt-firmware qemu-system-x86 qemu-utils ovmf swtpm xorriso
+          umask 077
+          keys=$(mktemp -d /dev/shm/mertensia-vm.XXXXXXXX)
+          trap 'rm -rf -- "$keys"' EXIT
+          openssl req -new -x509 -newkey rsa:3072 -nodes -sha256 -days 1 -subj /CN=Disposable/ \
+            -keyout "$keys/mok.key" -out "$keys/mok.pem"
+          openssl genrsa -out "$keys/pcr.key" 3072
+          sudo -n bash scripts/test-iso.sh --build --sealed "$keys" --accel kvm \
+            --base-image localhost/mertensiaos:verified \
+            --efi-directory "$RUNNER_TEMP/efi/usr/lib/systemd/boot/efi" \
+            --work-dir "$RUNNER_TEMP/sealed-install" --junit "$RUNNER_TEMP/sealed-install/junit.xml"
+  sign:
+    needs: sealed_install
+    if: *trusted_ref
+    environment: boot-signing
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *cosign
+      - *tools
+      - *verify
+      - name: Sign the loader, UKI and PCR policies
+        env:
+          CERT: ${{ vars.MERTENSIA_SECURE_BOOT_CERT_B64 }}
+          PCR_HASH: ${{ vars.MERTENSIA_PCR_PUBLIC_SHA256 }}
+          BOOT_KEY: ${{ secrets.MERTENSIA_SECURE_BOOT_KEY_B64 }}
+          PCR_KEY: ${{ secrets.MERTENSIA_PCR_KEY_B64 }}
+        run: |
+          set +x
+          ulimit -c 0
+          export -n BOOT_KEY PCR_KEY
+          printf '%s\n' "$CERT" "$BOOT_KEY" "$PCR_KEY" |
+            sudo -n bash scripts/sign-boot-candidate.sh "$RUNNER_TEMP/efi/usr/lib/systemd/boot/efi" "$PCR_HASH"
+      - name: Export and verify the exact sealed archive
+        env:
+          CERT: ${{ vars.MERTENSIA_SECURE_BOOT_CERT_B64 }}
+          PCR_HASH: ${{ vars.MERTENSIA_PCR_PUBLIC_SHA256 }}
+        run: |
+          cd "$RUNNER_TEMP/candidate"
+          sudo -n podman save --format oci-archive localhost/mertensiaos:sealed > sealed.oci
+          printf '%s' "$CERT" | base64 -d > "$RUNNER_TEMP/mok.pem"
+          sudo -n bash "$GITHUB_WORKSPACE/scripts/verify-sealed-archive.sh" sealed.oci localhost/mertensiaos:sealed "$RUNNER_TEMP/mok.pem" "$PCR_HASH"
+          sha256sum SOURCE sealed.oci > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sealed-candidate-${{ steps.source.outputs.hash }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/candidate/SOURCE
+            ${{ runner.temp }}/candidate/sealed.oci
+            ${{ runner.temp }}/candidate/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

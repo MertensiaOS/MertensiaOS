@@ -7,6 +7,11 @@ does not download updates or roll back user data. After automatic recovery, OS
 staging pauses until an administrator acknowledges the recovery. See
 [automatic updates](updates.md).
 
+The GRUB behavior below applies to the default OSTree installation. The
+experimental [sealed installation](recovery.md#sealed-boot-trials) runs the same
+desktop checks with a mounted EFI partition and systemd-boot counting. Its
+240-second service timeout includes EFI refresh and fallback handling.
+
 ## What a healthy boot means
 
 The desktop health check runs when the system starts `graphical.target`. It
