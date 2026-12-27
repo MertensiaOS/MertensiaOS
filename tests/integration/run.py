@@ -230,7 +230,11 @@ def qemu_command(
         "none",
         "-no-reboot",
     ]
-    if recovery_console:
+    if args.graphical_boot and not live:
+        # With a UART present, firmware can direct the UKI's recovery
+        # prompt to a text console even without a serial kernel argument.
+        argv.extend(["-serial", "none"])
+    elif recovery_console:
         argv.extend(
             [
                 "-chardev",
@@ -280,7 +284,9 @@ def build_commands(args, work):
     payload, installer_base, installer = (
         f"{prefix}:{tag}" for tag in ("payload", "installer-base", "installer")
     )
-    target = args.target_image or payload
+    target = (
+        args.target_image or (args.sealed and args.automatic_update_image) or payload
+    )
     commands = []
     if not args.base_image:
         commands.append([sys.executable, str(INPUT_BUILDER), "build", "payload", base])
@@ -317,6 +323,30 @@ def build_commands(args, work):
             "--build-arg",
             "INTEGRATION_PUBLIC_KEY_B64=" + base64.b64encode(public).decode(),
         ]
+    if args.sealed_payload:
+        # Only instrument live media. Never rebuild the signed UKI or root.
+        commands.pop()
+        payload = args.sealed_payload
+    elif args.sealed:
+        unsplit = prefix + ":unsplit"
+        commands[-1][commands[-1].index("-t") + 1] = unsplit
+        keys = args.sealed
+        efi = args.efi_directory
+        commands.append(
+            [
+                "env",
+                "MERTENSIA_TEST_SERIAL=" + ("0" if args.graphical_boot else "1"),
+                "bash",
+                str(ROOT / "scripts/seal-payload.sh"),
+                unsplit,
+                payload,
+                str(efi / "linuxx64.efi.stub"),
+                str(efi / "systemd-bootx64.efi"),
+                str(keys / "mok.pem"),
+                str(keys / "mok.key"),
+                str(keys / "pcr.key"),
+            ]
+        )
     commands.append(
         [
             sys.executable,
@@ -330,12 +360,14 @@ def build_commands(args, work):
             payload,
             "--target",
             target,
+            *(["--boot-layout", "sealed-composefs"] if args.sealed else []),
         ]
     )
     commands.append(
         [
             "podman",
             "build",
+            "--squash-all",
             "--build-arg",
             f"BASE_IMAGE={installer_base}",
             "--build-arg",
@@ -387,6 +419,12 @@ def build_commands(args, work):
             "bootc-generic-iso",
         ]
     )
+    if args.sealed:
+        # Commit each disposable overlay once. Diffing the entire OS for
+        # every agent file is expensive on fuse-overlayfs.
+        for command in commands:
+            if command[:2] == ["podman", "build"]:
+                command.insert(2, "--layers=false")
     if args.graphical_boot:
         for command in commands:
             if (
@@ -961,6 +999,23 @@ def run_suite(args, work, firmware, results):
         stdout=subprocess.DEVNULL,
     )
     shutil.copyfile(firmware.variables, work / "OVMF_VARS")
+    if args.sealed:
+        if firmware.variables_format != "raw":
+            raise HarnessError("sealed tests require raw OVMF variables")
+        subprocess.run(
+            [
+                "virt-fw-vars",
+                "-i",
+                str(firmware.variables),
+                "--add-mok",
+                "605dab50-e046-4300-abb6-3dd810dd8b23",
+                str(args.sealed / "mok.pem"),
+                "--sb",
+                "-o",
+                str(work / "OVMF_VARS"),
+            ],
+            check=True,
+        )
     tpm_log = (work / "swtpm.log").open("ab")
 
     def start_tpm(state_directory):
@@ -1029,7 +1084,11 @@ def run_suite(args, work, firmware, results):
         )
         results.step(
             "Install actual backend and confirm recovery key",
-            lambda: guest.command("install"),
+            lambda: guest.command(
+                "install",
+                sealed=bool(args.sealed),
+                external_agent=bool(args.sealed_payload),
+            ),
         )
         recovery = guest.secret
         if not recovery:
@@ -1037,19 +1096,20 @@ def run_suite(args, work, firmware, results):
         results.step("Cleanly power off the live system", guest.poweroff)
         guest = None
 
-        def boot_installed():
+        def boot_installed(*, unlock=None, state="tpm"):
             nonlocal guest, tpm, installed_boots
             # QEMU sends swtpm a shutdown command when the VM exits. Restart
             # the emulator for each boot, reusing its state so enrolled keys
             # survive live-media removal, reboot, update and rollback.
             stop_tpm()
-            tpm = start_tpm("tpm")
+            tpm = start_tpm(state)
             installed_boots += 1
             guest = Guest(
                 args,
                 work,
                 firmware,
                 False,
+                recovery_key=unlock,
                 on_secret=results.secrets.append,
                 redact=results.redact,
                 boot_label=f"{installed_boots:03d}",
@@ -1086,6 +1146,19 @@ def run_suite(args, work, firmware, results):
 
             return results.step(name, action)
 
+        if args.sealed:
+            results.step(
+                "First sealed boot with recovery key",
+                lambda: boot_installed(unlock=recovery),
+            )
+            results.step(
+                "Enroll signed TPM policy",
+                lambda: guest.command(
+                    "reseal", recovery_key=recovery, check_trial=True
+                ),
+            )
+            results.step("Power off after enrollment", guest.poweroff)
+            guest = None
         results.step("Boot installed disk without installation media", boot_installed)
         original = results.step(
             "Verify TPM unlock, recovery key, enforcing SELinux and GDM",
@@ -1159,10 +1232,11 @@ def run_suite(args, work, firmware, results):
         )
         if args.upgrade_image:
             if args.production_upgrade_from:
-                results.step(
-                    "Persist the test agent on this disposable disk",
-                    lambda: guest.command("persist-agent"),
-                )
+                if not args.sealed_payload:
+                    results.step(
+                        "Persist the test agent on this disposable disk",
+                        lambda: guest.command("persist-agent"),
+                    )
                 results.step(
                     "Stage exact signed upgrade baseline",
                     lambda: guest.command(
@@ -1199,11 +1273,26 @@ def run_suite(args, work, firmware, results):
                     ),
                 )
             elif args.automatic_update_image:
+                if args.sealed_payload:
+                    results.step(
+                        "Scope disposable registry key to the integration repository",
+                        lambda: guest.command(
+                            "trust-test-repository",
+                            image=args.upgrade_image,
+                            public_key=base64.b64encode(
+                                args.upgrade_public_key.read_bytes()
+                            ).decode("ascii"),
+                        ),
+                    )
                 results.step(
                     "Reject signed update with an incorrect signer",
-                    lambda: guest.command("reject-update", image=args.upgrade_image),
+                    lambda: guest.command(
+                        "reject-update",
+                        image=args.upgrade_image,
+                        automatic=bool(args.sealed),
+                    ),
                 )
-                results.step(
+                automatic = results.step(
                     "Automatically stage signed update without restart",
                     lambda: guest.command(
                         "automatic-upgrade", image=args.automatic_update_image
@@ -1231,16 +1320,21 @@ def run_suite(args, work, firmware, results):
             )
             if (
                 args.production_upgrade_from
-                and upgraded["digest"] != args.upgrade_image.split("@")[1]
-            ):
+                or (args.sealed and args.automatic_update_image)
+            ) and upgraded["digest"] != args.upgrade_image.split("@")[1]:
                 raise HarnessError(
                     "Booted digest differs from the signed release candidate"
                 )
-            if args.production_upgrade_from:
+            if args.production_upgrade_from or args.sealed_payload:
                 results.step(
                     "Verify Brave Origin on the exact signed candidate",
                     lambda: guest.command("brave-checks"),
                 )
+            if (
+                args.automatic_update_image
+                and upgraded["digest"] != automatic["staged_digest"]
+            ):
+                raise HarnessError("Automatic update booted a different digest")
             if upgraded["digest"] == original["digest"]:
                 results.step(
                     "Verify upgrade changed deployment",
@@ -1328,7 +1422,7 @@ def run_suite(args, work, firmware, results):
                 raise HarnessError(
                     "rollback after transient recovery did not restore the original deployment"
                 )
-        if args.greenboot_failure_image:
+        if args.greenboot_failure_image and not args.sealed:
             results.step(
                 "Stage signed update with an unreadable test BLS kernel",
                 lambda: guest.command("stage-grub-failure", image=args.upgrade_image),
@@ -1359,6 +1453,7 @@ def run_suite(args, work, firmware, results):
                 "Verify accounts after GRUB fallback",
                 lambda: guest.command("login-checks", password=password),
             )
+        if args.greenboot_failure_image:
             results.step(
                 "Stage signed persistent-failure update",
                 lambda: guest.command("upgrade", image=args.greenboot_failure_image),
@@ -1465,11 +1560,22 @@ def run_suite(args, work, firmware, results):
             "Verify accounts after root recovery",
             lambda: guest.command("login-checks", password=password),
         )
+        if args.sealed:
+            results.step(
+                "Reseal to replacement TPM",
+                lambda: guest.command("reseal", recovery_key=recovery),
+            )
         results.step("Power off recovered system", guest.poweroff)
         guest = None
-        results.step("Boot with restored original TPM state", boot_installed)
+        if args.sealed:
+            results.step(
+                "Boot with replacement TPM",
+                lambda: boot_installed(state="tpm-recovery"),
+            )
+        else:
+            results.step("Boot with restored original TPM state", boot_installed)
         results.step(
-            "Verify automatic TPM unlock after restoring original TPM",
+            "Verify automatic TPM unlock after recovery",
             lambda: guest.command("root-checks", recovery_key=recovery),
         )
         results.step("Final clean poweroff", guest.poweroff)
@@ -1604,6 +1710,19 @@ def parser():
         action="store_true",
         help="retain production splash arguments, capture native boot/handoff and answer graphical recovery via private QMP",
     )
+    result.add_argument(
+        "--sealed",
+        type=Path,
+        metavar="TEST_KEY_DIR",
+        help="sealed test with disposable mok.pem, mok.key and pcr.key",
+    )
+    result.add_argument(
+        "--efi-directory", type=Path, default=Path("/usr/lib/systemd/boot/efi")
+    )
+    result.add_argument(
+        "--sealed-payload",
+        help="install this exact local sealed payload with a test agent in disposable /etc",
+    )
     result.add_argument("--boot-timeout", type=int, default=1800)
     result.add_argument("--operation-timeout", type=int, default=3600)
     return result
@@ -1622,6 +1741,27 @@ def main(argv=None):
         cli.error(
             "disk must be at least 24 GiB, memory at least 4096 MiB, CPUs/timeouts positive"
         )
+    if args.sealed_payload and not (
+        args.sealed
+        and args.graphical_boot
+        and args.target_image
+        and (not args.build or args.base_image)
+    ):
+        cli.error(
+            "--sealed-payload requires --sealed, --graphical-boot, --target-image and a separate --base-image when building"
+        )
+    if (
+        args.sealed
+        and args.automatic_update_image
+        and not re.fullmatch(r"[^@]+@sha256:[a-f0-9]{64}", args.upgrade_image or "")
+    ):
+        cli.error("pin --upgrade-image by digest to exercise wrong-signer rejection")
+    if (
+        args.sealed_payload
+        and args.automatic_update_image
+        and not args.upgrade_public_key
+    ):
+        cli.error("exact sealed update test requires --upgrade-public-key")
     if args.require_upgrade and not args.upgrade_image:
         cli.error("--require-upgrade requires --upgrade-image")
     if args.automatic_update_image:

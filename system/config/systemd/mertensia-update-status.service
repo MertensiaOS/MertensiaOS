@@ -1,7 +1,8 @@
 [Unit]
 Description=Refresh MertensiaOS desktop update status
 After=mertensia-boot-health-status.service
-ConditionPathExists=/run/ostree-booted
+ConditionPathExists=|/run/ostree-booted
+ConditionPathExists=|/usr/lib/mertensia/sealed/mok.der
 ConditionPathExists=!/usr/bin/mertensia-installer
 ConditionVirtualization=!container
 

@@ -4,8 +4,10 @@
 
 - **The installer stopped.**
   [Restart and reinstall MertensiaOS](#interrupted-installation).
-- **The computer asks for a key before sign-in.**
-  [Unlock the system with your saved key](#tpm-or-secure-boot-changes).
+- **The computer asks for a key before sign-in.** On first boot,
+  [enroll the boot certificate](installation.md#enroll-the-boot-certificate).
+  For later boots,
+  [unlock the system with your saved key](#tpm-or-secure-boot-changes).
 - **The computer started using an older system version.**
   [Review the recovery notification](#after-an-update-fails).
 - **You forgot your sign-in password.**
@@ -20,9 +22,8 @@ access to your account.
 
 ## Require the root recovery key at startup
 
-For a new installation, select **Require the root recovery key at every
-startup** on the disk erasure confirmation screen. Keep the generated key
-outside the computer and available when the machine starts.
+For a new verified installation, skip TPM enrollment after account setup. Keep
+the generated key outside the computer and available when the machine starts.
 
 For an existing installation, sign in and run:
 
@@ -94,10 +95,13 @@ sudo mertensia-reseal-root
 
 Enter the root recovery key when prompted. The tool verifies it, replaces the
 TPM enrollment for the current Secure Boot state and retains the recovery slot.
-Restart and verify automatic unlock before putting the saved key away.
+If the replacement TPM rejects an old key after enrollment, the tool verifies
+the recovery key, clears the unusable TPM slots and retries enrollment once. If
+interrupted at that point, use the recovery key and rerun the command. Restart
+and verify automatic unlock before putting the saved key away.
 
-For [experimental sealed images](building.md#owner-enrolled-uki-prototype),
-resealing also requires the signed UKI's PCR policy.
+For [sealed images](building.md#owner-enrolled-uki-prototype), resealing also
+requires the signed UKI's PCR policy.
 
 ## Homes and account passwords
 
@@ -119,3 +123,26 @@ If the computer still won't start, use [support](../SUPPORT.md) and describe
 what you saw on the screen. For service diagnostics and manual intervention, see
 [boot health](boot-health.md#inspect-and-configure) and the
 [update reference](update-reference.md#after-recovery-or-manual-rollback).
+
+## Sealed boot trials
+
+The sealed updater checks both signing identities and the strict composefs
+policy before activating a downloaded update. It adds a three-attempt counter to
+the new systemd-boot entry. The previous entry stays uncounted. If the trial
+setup fails, shutdown finalization is blocked for that boot. Restart into the
+existing system and inspect the update service log.
+
+[systemd boot counting](https://systemd.io/AUTOMATIC_BOOT_ASSESSMENT/)
+decrements the counter on each attempt. A stalled machine may still require a
+manual reset. An exhausted entry loses priority on the next boot. Boot
+completion depends on the desktop health check. When userspace detects a failed
+desktop on a new deployment, it requests a bootc rollback and restart only if
+the fallback digest matches the last known healthy system. A failed initial
+installation or unhealthy fallback requires manual intervention.
+
+On a counted boot the health service runs `systemd-bless-boot good` and checks
+that the entry naming the running UKI has lost its counter. A missing EFI
+variable while the entry remains counted or a failed confirmation preserves the
+previous healthy digest. A confirmed fallback pauses updates until an
+administrator resumes them. Both deployments keep the installed EFI executables.
+See [loader maintenance](boot-signing.md#loader-maintenance).

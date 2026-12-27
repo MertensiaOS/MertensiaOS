@@ -268,6 +268,8 @@ def install(
             if config.get("BUILD_MODE", "development") == "production":
                 args += ["--enforce-container-sigpolicy", "--run-fetch-check"]
             else:
+                if sealed:
+                    args.append("--enforce-container-sigpolicy")
                 args.append("--skip-fetch-check")
             deployment.install_image(
                 constants.MOUNTPOINT,
@@ -275,7 +277,7 @@ def install(
                 [*args, *bootc_args, str(constants.MOUNTPOINT)],
             )
             if sealed:
-                deployment.install_shim(efi_part, certificate)
+                deployment.install_shim(efi_part, certificate, config["TARGET_IMAGE"])
             else:
                 deployment.configure_installed_system(constants.MOUNTPOINT, luks_uuid)
             state["phase"] = "installed"
@@ -313,7 +315,12 @@ def main() -> int:
         return 1
     try:
         if args.command == "probe":
-            commands.emit("requirements", **devices.requirements())
+            config = deployment.load_config()
+            commands.emit(
+                "requirements",
+                sealed_composefs=config.get("BOOT_LAYOUT") == "sealed-composefs",
+                **devices.requirements(),
+            )
         elif args.command == "list-disks":
             commands.emit("disks", disks=devices.list_disks())
         else:

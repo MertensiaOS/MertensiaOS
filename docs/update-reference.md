@@ -38,6 +38,12 @@ staged deployments, queued manual rollbacks and digest pins. Local development
 references and references without container signature policy enforcement are
 skipped. Live installers and direct development VM images mask the updater.
 
+If a sealed download loses power before bootc records its signed origin, the
+next attempt requires a matching saved download intent and authenticates the
+exact manifest again under the installed signature policy. This can require
+another full image download. A mismatched origin, digest or signature prevents
+activation.
+
 Failed checks leave the running deployment in place. Inspect the status and
 journal before starting a new attempt.
 
@@ -95,3 +101,16 @@ digest and requires fs-verity. Older, unnumbered, and conflicting releases stay
 locked. An accepted deployment can be finalized without fetching the channel
 again. The highest order persists across rollbacks. Manual bootc commands remain
 available for explicit recovery.
+
+## Sealed registry origins
+
+bootc 1.17.1 records an unverified origin for composefs deployments even when
+signature policy enforcement was requested. The installer preserves the
+requested signed registry target. The updater checks the locked download's
+registry, reference and manifest digest before correcting that same metadata in
+a private mount namespace. It reads bootc status again and refuses activation if
+the identity or policy changed. This controls future pulls. It cannot
+authenticate an image retroactively.
+
+For a failed trial, inspect `journalctl -b -u greenboot-healthcheck.service` and
+`bootc status --json`. Keep the [recovery key](recovery.md) available.

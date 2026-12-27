@@ -6,12 +6,31 @@ import base64
 import json
 import re
 import shutil
+import ssl
+import subprocess
 import tempfile
+import uuid
 from pathlib import Path
 
 from . import commands, constants
 
 SHIM_FILES = Path("/boot/efi/EFI/fedora")
+SHIM_PACKAGES = Path("/usr/lib/efi/shim")
+
+
+def shim_directory() -> Path:
+    # Live media can omit /boot/efi while retaining Fedora's packaged binaries.
+    def complete(path):
+        return all((path / name).is_file() for name in ("shimx64.efi", "mmx64.efi"))
+
+    if complete(SHIM_FILES):
+        return SHIM_FILES
+    pairs = [path for path in SHIM_PACKAGES.glob("*/EFI/fedora") if complete(path)]
+    if len(pairs) != 1:
+        raise commands.InstallError(
+            "Expected one matching Fedora shim and MokManager pair on the live image."
+        )
+    return pairs[0]
 
 
 def load_config(path: Path = constants.CONFIG) -> dict[str, str]:
@@ -76,14 +95,70 @@ def sealed_certificate(source: str) -> bytes:
 
 def check_sealed_source(source: str) -> bytes:
     certificate = sealed_certificate(source)
-    if not all((SHIM_FILES / name).is_file() for name in ("shimx64.efi", "mmx64.efi")):
-        raise commands.InstallError(
-            "Fedora shim or MokManager is missing from the live image."
-        )
+    # Reject invalid or expired enrollment data before the first disk write.
+    pem = ssl.DER_cert_to_PEM_cert(certificate)
+    parsed = commands.run(
+        ["openssl", "x509", "-outform", "PEM"], input_text=pem, capture=True
+    ).stdout
+    if parsed != pem:
+        raise commands.InstallError("Expected one DER-encoded enrollment certificate.")
+    commands.run(["openssl", "x509", "-noout", "-checkend", "0"], input_text=pem)
+    shim_directory()
     return certificate
 
 
-def install_shim(efi_partition: str, certificate: bytes) -> None:
+def configure_sealed_esp(sysroot: Path, efi_partition: str, target: str) -> None:
+    # The sealed root contains /boot/EFI, so GPT auto-discovery may skip
+    # mounting the ESP. Persist the installer-selected partition across updates.
+    try:
+        partuuid = uuid.UUID(
+            commands.run(
+                ["blkid", "-s", "PARTUUID", "-o", "value", efi_partition], capture=True
+            ).stdout.strip()
+        )
+    except ValueError as error:
+        raise commands.InstallError("Invalid EFI partition identifier.") from error
+    deploy = sysroot / "state/deploy"
+    deployments = [p for p in deploy.iterdir() if re.fullmatch("[a-f0-9]{128}", p.name)]
+    if len(deployments) != 1:
+        raise commands.InstallError("Expected one initial composefs deployment.")
+    etc = deployments[0] / "etc"
+    if (
+        not etc.is_dir()
+        or etc.resolve()
+        != sysroot.resolve() / "state/deploy" / deployments[0].name / "etc"
+    ):
+        raise commands.InstallError("Invalid composefs configuration directory.")
+    from mertensia.boot_health.origin import require_signed_origin
+
+    try:
+        require_signed_origin(sysroot, deployments[0].name, target)
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        raise commands.InstallError(
+            "Could not preserve signed composefs origin."
+        ) from error
+    fstab = etc / "fstab"
+    if fstab.is_symlink():
+        raise commands.InstallError("Unsafe composefs fstab.")
+    existing = fstab.read_text() if fstab.exists() else ""
+    for line in existing.splitlines():
+        fields = line.split()
+        if (
+            len(fields) >= 2
+            and not fields[0].startswith("#")
+            and fields[1] in ("/boot", "/efi", "/boot/efi")
+        ):
+            raise commands.InstallError("Conflicting EFI mount in the deployment.")
+    with fstab.open("a") as stream:
+        if existing and not existing.endswith("\n"):
+            stream.write("\n")
+        stream.write(
+            f"PARTUUID={partuuid} /boot vfat umask=0077,nosuid,nodev,noexec 0 0\n"
+        )
+
+
+def install_shim(efi_partition: str, certificate: bytes, target: str) -> None:
+    configure_sealed_esp(constants.MOUNTPOINT, efi_partition, target)
     with tempfile.TemporaryDirectory(
         prefix="esp-", dir=constants.STATE_ROOT
     ) as directory:
@@ -95,9 +170,10 @@ def install_shim(efi_partition: str, certificate: bytes) -> None:
                 raise commands.InstallError(
                     "bootc did not install the systemd-boot EFI loader."
                 )
+            shim = shim_directory()
             shutil.copyfile(loader, boot / "grubx64.efi")
-            shutil.copyfile(SHIM_FILES / "mmx64.efi", boot / "mmx64.efi")
-            shutil.copyfile(SHIM_FILES / "shimx64.efi", loader)
+            shutil.copyfile(shim / "mmx64.efi", boot / "mmx64.efi")
+            shutil.copyfile(shim / "shimx64.efi", loader)
             (Path(directory) / "mertensia-mok.der").write_bytes(certificate)
         finally:
             commands.run(["umount", directory])

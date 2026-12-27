@@ -246,17 +246,10 @@ class HarnessTests(unittest.TestCase):
                 (0, mismatch, False),
             ):
                 with self.subTest(returncode=returncode, stderr=stderr):
+                    calls = []
 
                     def switch(command, **kwargs):
-                        self.assertEqual(
-                            command,
-                            [
-                                "bootc",
-                                "switch",
-                                "--enforce-container-sigpolicy",
-                                repository + ":next",
-                            ],
-                        )
+                        calls.append(command)
                         self.assertIn(signer + "-wrong-signer", policy.read_text())
                         return subprocess.CompletedProcess(
                             command, returncode, stderr=stderr
@@ -273,9 +266,21 @@ class HarnessTests(unittest.TestCase):
                     ):
                         if rejected:
                             self.assertTrue(
-                                guest.reject_wrong_signer(repository + ":next")[
-                                    "incorrect_signer_rejected"
-                                ]
+                                guest.reject_wrong_signer(
+                                    repository + ":next", automatic=True
+                                )["incorrect_signer_rejected"]
+                            )
+                            self.assertEqual(
+                                calls,
+                                [
+                                    [
+                                        "bootc",
+                                        "switch",
+                                        "--enforce-container-sigpolicy",
+                                        repository + ":next",
+                                    ],
+                                    ["bootc", "upgrade", "--download-only"],
+                                ],
                             )
                         else:
                             with self.assertRaisesRegex(
@@ -407,6 +412,122 @@ class HarnessTests(unittest.TestCase):
         with self.assertRaises(harness.HarnessError):
             harness.safe_option_path(Path("/tmp/a,unsafe"))
 
+    def test_sealed_build_signs_only_after_adding_the_agent(self):
+        args = self.args("--build", "--sealed", "/tmp/disposable")
+        commands, images = harness.build_commands(args, Path("/tmp/fixture"))
+        seal = next(c for c in commands if "MERTENSIA_TEST_SERIAL=1" in c)
+        overlay = next(c for c in commands if "INTEGRATION_ROLE=payload" in c)
+        installer = next(c for c in commands if "--boot-layout" in c)
+        self.assertLess(commands.index(overlay), commands.index(seal))
+        self.assertLess(commands.index(seal), commands.index(installer))
+        self.assertIn(overlay[overlay.index("-t") + 1], seal)
+        self.assertIn(images["payload"], seal)
+        self.assertEqual(installer[installer.index("--parent") + 1], images["base"])
+        self.assertEqual(installer[installer.index("--source") + 1], images["payload"])
+        self.assertIn("sealed-composefs", installer)
+        self.assertEqual(
+            seal[-2:], ["/tmp/disposable/mok.key", "/tmp/disposable/pcr.key"]
+        )
+
+    def test_exact_sealed_payload_is_never_rebuilt(self):
+        args = self.args(
+            "--build",
+            "--sealed",
+            "/tmp/public",
+            "--graphical-boot",
+            "--sealed-payload",
+            "localhost/test:sealed",
+            "--base-image",
+            "localhost/test:parent",
+            "--target-image",
+            "ghcr.io/mertensiaos/mertensiaos:latest",
+        )
+        commands, images = harness.build_commands(args, Path("/tmp/fixture"))
+        self.assertEqual(len(commands), 3)
+        self.assertEqual(images["payload"], args.sealed_payload)
+        self.assertIn(args.sealed_payload, commands[0])
+        self.assertIn(args.sealed_payload, commands[-1])
+        self.assertNotIn("seal-payload.sh", str(commands))
+        self.assertNotIn("INTEGRATION_ROLE=payload", str(commands))
+
+    def test_sealed_automatic_update_uses_signed_target_at_install(self):
+        fixture = "ghcr.io/example/test-integration:next"
+        args = self.args(
+            "--build",
+            "--sealed",
+            "/tmp/disposable",
+            "--upgrade-image",
+            fixture.split(":")[0] + "@sha256:" + "a" * 64,
+            "--automatic-update-image",
+            fixture,
+        )
+        commands, images = harness.build_commands(args, Path("/tmp/fixture"))
+        installer = next(c for c in commands if "--boot-layout" in c)
+        self.assertEqual(installer[installer.index("--target") + 1], fixture)
+        self.assertEqual(images["target"], fixture)
+
+    def test_interrupted_verity_read_requires_correct_object_and_measurement(self):
+        digest = "ab" * 64
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            obj = root / digest[:2] / digest[2:]
+            obj.parent.mkdir()
+            obj.write_bytes(b"test")
+            warning = (
+                f"overlayfs: lower file '{obj.name}' failed to load fs-verity info"
+            )
+            journal = "fs-verity: Error -4 getting verity descriptor size\n" + warning
+            with self.assertRaises(RuntimeError):
+                guest.verify_interrupted_reads(warning, root)
+            with mock.patch.object(guest.fcntl, "ioctl") as measure:
+                with self.assertRaises(RuntimeError):
+                    guest.verify_interrupted_reads(journal, root)
+
+                def measured(stream, request, result):
+                    result[:] = b"\x02\x00\x40\x00" + bytes.fromhex(digest)
+
+                measure.side_effect = measured
+                self.assertEqual(
+                    guest.verify_interrupted_reads(journal, root), [digest]
+                )
+
+    def test_sealed_policy_rejects_weak_or_mismatched_boot(self):
+        metadata = {
+            "keyslots": {"0": {}, "1": {}},
+            "tokens": {
+                "0": {
+                    "type": "systemd-tpm2",
+                    "tpm2-pcrs": [7, 12, 13],
+                    "tpm2_pubkey_pcrs": [11],
+                }
+            },
+        }
+        digest = "a" * 128
+        deployment = {
+            "bootType": "Uki",
+            "bootloader": "systemd",
+            "missingVerityAllowed": False,
+            "verity": digest,
+        }
+        cmdline = "root=gpt-auto composefs.digest=v1-sha512-12:" + digest
+
+        def verify(**changes):
+            guest.verify_sealed_policy(
+                metadata, {"composefs": dict(deployment, **changes)}, cmdline
+            )
+
+        verify()
+        for change in (
+            {"verity": "b" * 128},
+            {"missingVerityAllowed": True},
+            {"bootType": "Split"},
+        ):
+            with self.assertRaises(RuntimeError):
+                verify(**change)
+        metadata["tokens"]["0"]["tpm2-pcrs"] = [7]
+        with self.assertRaises(RuntimeError):
+            verify()
+
     def test_build_uses_production_files_and_separate_test_overlays(self):
         args = self.args("--build")
         commands, images = harness.build_commands(args, Path("/tmp/new-run"))
@@ -416,7 +537,8 @@ class HarnessTests(unittest.TestCase):
         self.assertTrue(
             any("INTEGRATION_ROLE=payload" in command for command in commands)
         )
-        self.assertTrue(any("INTEGRATION_ROLE=live" in command for command in commands))
+        live = next(c for c in commands if "INTEGRATION_ROLE=live" in c)
+        self.assertIn("--squash-all", live)
         self.assertIn("bootc-generic-iso", commands[-1])
         self.assertIn(images["payload"], commands[-1])
         self.assertTrue(all("push" not in command for command in commands))

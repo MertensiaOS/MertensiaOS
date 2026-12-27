@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import subprocess
 
+from mertensia.boot_health.backend import sealed_boot
+
 from .backend import BOOT_ID, STATUS, UpdateError
 from .helper import OPERATIONS, SERVICE, TIMER
 
@@ -40,7 +42,7 @@ def snapshot():
     current = bool(record) and record.get("boot_id") == BOOT_ID.read_text().strip()
     timer, service = unit_properties(TIMER), unit_properties(SERVICE)
     supported = (
-        Path("/run/ostree-booted").exists()
+        (Path("/run/ostree-booted").exists() or sealed_boot())
         and not Path("/usr/bin/mertensia-installer").exists()
         and timer.get("LoadState") == "loaded"
         and service.get("LoadState") == "loaded"

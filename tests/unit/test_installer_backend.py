@@ -368,6 +368,25 @@ class InstallerBackendTests(unittest.TestCase):
                 run.assert_not_called()
                 config.assert_not_called()
 
+    def test_probe_reports_whether_tpm_enrollment_is_deferred(self):
+        for layout in ("ostree", "sealed-composefs"):
+            with (
+                self.subTest(layout=layout),
+                mock.patch("sys.argv", ["helper", "probe"]),
+                mock.patch("os.geteuid", return_value=0),
+                mock.patch.object(
+                    images, "load_config", return_value={"BOOT_LAYOUT": layout}
+                ),
+                mock.patch.object(hardware, "requirements", return_value={"ok": True}),
+                mock.patch.object(protocol, "emit") as emit,
+            ):
+                self.assertEqual(backend.main(), 0)
+                emit.assert_called_once_with(
+                    "requirements",
+                    sealed_composefs=layout == "sealed-composefs",
+                    ok=True,
+                )
+
     def test_install_cli_requires_confirmed_identity(self):
         with (
             mock.patch("sys.argv", ["helper", "install", "--disk", "/dev/test"]),
@@ -930,7 +949,7 @@ class InstallerBackendTests(unittest.TestCase):
                     )
                     configure_system.assert_not_called()
                     install_shim.assert_called_once_with(
-                        "/dev/test1", b"test certificate"
+                        "/dev/test1", b"test certificate", "test"
                     )
                 else:
                     boot_format = next(

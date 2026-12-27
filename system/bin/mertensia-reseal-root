@@ -100,15 +100,36 @@ if "$disable_tpm"; then
     exit 0
 fi
 
-systemd-cryptenroll \
-    --wipe-slot=tpm2 \
-    --unlock-key-file="$key_file" \
-    --tpm2-device=auto \
-    "${policy[@]}" \
-    "$backing_device"
+enroll_tpm() {
+    systemd-cryptenroll \
+        --wipe-slot=tpm2 \
+        --unlock-key-file="$key_file" \
+        --tpm2-device=auto \
+        "${policy[@]}" \
+        "$backing_device"
+    verify_recovery_key
+}
 
-verify_recovery_key
-if ! cryptsetup open --test-passphrase --token-only --token-type systemd-tpm2 "$backing_device"; then
+verify_tpm() {
+    LC_ALL=C cryptsetup open --test-passphrase --token-only --token-type systemd-tpm2 "$backing_device"
+}
+
+enroll_tpm
+if ! diagnostic="$(verify_tpm 2>&1)"; then
+    echo "$diagnostic" >&2
+    # With the same PCR policy, cryptenroll can report success without
+    # replacing a key sealed by another TPM. Retry only for that specific
+    # integrity failure, after verifying independent recovery again.
+    if [[ "$diagnostic" == *"TPM key integrity check failed"* ]]; then
+        echo "Replacing the unusable TPM enrollment. Keep your recovery key available." >&2
+        systemd-cryptenroll --wipe-slot=tpm2 "$backing_device"
+        verify_recovery_key
+        enroll_tpm
+        if verify_tpm; then
+            echo "Root TPM enrollment now matches the current Secure Boot state."
+            exit 0
+        fi
+    fi
     echo "Root TPM enrollment could not be verified. Keep your recovery key and retry resealing." >&2
     exit 1
 fi

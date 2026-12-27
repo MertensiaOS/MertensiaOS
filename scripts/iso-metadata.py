@@ -139,6 +139,15 @@ def normalize_store(store: Path, epoch: int) -> None:
         (store / lock).write_bytes(b"")
 
 
+def check_live_tree(tree: Path) -> None:
+    # Whiteouts in the embedded container store are legitimate. In the
+    # assembled live OS they can break D-Bus or leave removed binaries behind.
+    for directory in ("usr", "etc"):
+        marker = next((tree / directory).rglob(".wh.*"), None)
+        if marker is not None:
+            raise ValueError(f"Unapplied container whiteout in live image: {marker}")
+
+
 def main():
     import osbuild.api
 
@@ -146,6 +155,7 @@ def main():
     tree = Path(args["tree"])
     epoch = int(os.environ["SOURCE_DATE_EPOCH"])
     if args["options"].get("store"):
+        check_live_tree(tree)
         normalize_store(tree / "var/lib/containers/storage", epoch)
         return
     normalize_fat(tree / "images/efiboot.img", epoch)

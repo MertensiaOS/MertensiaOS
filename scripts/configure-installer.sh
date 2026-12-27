@@ -18,12 +18,10 @@ fi
       /usr/share/dbus-1/services/org.gnome.Tour.service
 )
 
-python3 /run/mertensia-build/clean-desktop.py --installer
+# The live installer also invokes bootc from a system service.
+python3 /run/mertensia-build/clean-desktop.py --installer \
+  --selinux-module /usr/share/mertensia-installer/mertensia-live-bootc.cil
 python3 /run/mertensia-build/check-desktop-policy.py
-
-# The live installer can invoke bootc from a system service. Fedora policy
-# already covers direct invocations from the unconfined desktop session.
-semodule -n -i /usr/share/mertensia-installer/mertensia-live-bootc.cil
 
 # The ISO build embeds the already verified payload at this root-owned path.
 # Allow that local source only in the live image's bootc image proxy policy.

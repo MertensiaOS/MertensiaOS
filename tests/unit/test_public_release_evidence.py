@@ -26,6 +26,9 @@ class PublicationTests(unittest.TestCase):
             commands.index("publish-evidence.sh payload"),
             commands.index("scripts/publish-image.sh localhost"),
         )
+        commands = "\n".join(
+            step.get("run", "") for step in jobs["publish_sealed_gnome"]["steps"]
+        )
         self.assertLess(
             commands.index("publish-evidence.sh installer"),
             commands.index("release.json EVIDENCE > SHA256SUMS"),

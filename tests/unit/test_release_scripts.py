@@ -996,7 +996,7 @@ class ReleaseScriptTests(unittest.TestCase):
             workflow["on"]["workflow_dispatch"]["inputs"]["version"]["required"],
             "false",
         )
-        steps = workflow["jobs"]["release"]["steps"]
+        steps = workflow["jobs"]["publish_sealed_gnome"]["steps"]
         resolve = next(
             step
             for step in workflow["jobs"]["acceptance"]["steps"]
@@ -1030,6 +1030,8 @@ class ReleaseScriptTests(unittest.TestCase):
             ("gnome", "45.20261123.1", "1", "45.20261123.1"),
             ("plasma", "45.20261123.1", "1", "plasma-45.20261123.1"),
             ("gnome", "testing", "1", None),
+            ("gnome", "parent-version", "1", None),
+            ("plasma", "parent-version", "1", None),
             ("plasma", "latest", "1", None),
             ("gnome", "45.1\nversion=latest", "1", None),
         ):
@@ -1063,7 +1065,7 @@ class ReleaseScriptTests(unittest.TestCase):
         plasma = workflow["jobs"]["release_plasma"]
         acceptance = workflow["jobs"]["acceptance"]
         self.assertEqual(plasma["needs"], "acceptance")
-        self.assertEqual(job["needs"], ["acceptance", "release_plasma"])
+        self.assertEqual(job["needs"], "acceptance")
         accepted = acceptance["steps"][-1]
         self.assertEqual(accepted["id"], "accepted")
         self.assertNotIn("if", accepted)
@@ -1131,18 +1133,17 @@ class ReleaseScriptTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     publisher["env"][variable],
-                    f"${{{{ needs.acceptance.outputs.{key} }}}}",
+                    ("parent-" if variable == "RELEASE_VERSION" else "")
+                    + f"${{{{ needs.acceptance.outputs.{key} }}}}",
                 )
         self.assertEqual(acceptance["permissions"]["actions"], "read")
         self.assertIn(
             '-f branch=main -f event=push -f "head_sha=$GITHUB_SHA"', checks["run"]
         )
-        production_gate = next(
-            step for step in steps if "--production-upgrade-from" in step.get("run", "")
-        )
-        self.assertEqual(
-            production_gate["env"]["CANDIDATE"], "${{ steps.candidate.outputs.image }}"
-        )
+        self.assertNotIn("release-channel.py latest", str(steps))
+        self.assertNotIn("scripts/iso-image.sh", str(steps))
+        final = workflow["jobs"]["publish_sealed_gnome"]["steps"]
+        steps += final
         testing = next(
             step
             for step in steps
@@ -1151,14 +1152,25 @@ class ReleaseScriptTests(unittest.TestCase):
         latest = next(
             step for step in steps if "release-channel.py latest" in step.get("run", "")
         )
-        installer = [step for step in steps if step.get("if") == "inputs.build_iso"]
+        installer = [step for step in final if step.get("if") == "inputs.build_iso"]
         self.assertEqual(len(installer), 3)
         self.assertIn("sha256sum --check SHA256SUMS", installer[1]["run"])
         self.assertEqual(
             testing["env"]["RELEASE_DIGEST"], latest["env"]["RELEASE_DIGEST"]
         )
         self.assertEqual(
-            set(workflow["jobs"]), {"acceptance", "release_plasma", "release"}
+            set(workflow["jobs"]),
+            {
+                "acceptance",
+                "release_plasma",
+                "release",
+                "seal_gnome",
+                "seal_plasma",
+                "verify_gnome",
+                "verify_plasma",
+                "publish_sealed_gnome",
+                "publish_sealed_plasma",
+            },
         )
         order = [
             steps.index(step)
@@ -1170,7 +1182,6 @@ class ReleaseScriptTests(unittest.TestCase):
                 fixture,
                 gate,
                 candidate,
-                production_gate,
                 publish,
                 *installer,
                 testing,
@@ -1178,10 +1189,10 @@ class ReleaseScriptTests(unittest.TestCase):
             )
         ]
         self.assertEqual(order, sorted(order))
-        for step in (rechunk, checks, gate, production_gate, testing, latest):
+        for step in (rechunk, checks, gate, testing, latest):
             self.assertNotIn("continue-on-error", step)
             self.assertNotIn("if", step)
-        for step in steps:
+        for step in steps + workflow["jobs"]["verify_gnome"]["steps"]:
             if "run" in step:
                 checked = subprocess.run(
                     ["bash", "-n"], input=step["run"], capture_output=True, text=True
