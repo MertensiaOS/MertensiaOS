@@ -60,7 +60,7 @@ case "$layout" in
       echo "A sealed payload requires a separate unsplit MERTENSIA_INSTALLER_BASE_IMAGE." >&2
       exit 2
     fi
-    if [[ "$BUILD_MODE" == production && -z "${MERTENSIA_TARGET_IMAGE:-}" ]]; then
+    if [[ "$BUILD_MODE" == production && "$TARGET_IMAGE" != "ghcr.io/mertensiaos/mertensiaos:${edition}latest" ]]; then
       echo "Set MERTENSIA_TARGET_IMAGE to a verified sealed channel before building production media." >&2
       exit 2
     fi
@@ -69,6 +69,10 @@ case "$layout" in
 esac
 if [[ "$BOOT_LAYOUT" != auto && "$BOOT_LAYOUT" != "$layout" ]]; then
   echo "Requested boot layout does not match the payload" >&2
+  exit 2
+fi
+if [[ "$BUILD_MODE" == production && "$layout" != sealed-composefs ]]; then
+  echo "Production media requires an authenticated sealed payload." >&2
   exit 2
 fi
 BOOT_LAYOUT=$layout

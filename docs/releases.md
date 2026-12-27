@@ -1,13 +1,15 @@
 # Releases and updates
 
 Lock changes on `main` trigger independent GNOME and Plasma releases. Each
-edition must pass its own checks. GNOME uses `testing` and `latest`. Plasma uses
-`plasma-testing` and `plasma-latest`. Retry a failed edition with a fresh run if
-its baseline has advanced.
+edition must pass its own checks. Installed systems use `latest` and
+`plasma-latest`. Only verified sealed digests advance through `testing` and
+`latest` for GNOME or `plasma-testing` and `plasma-latest` for Plasma. Unsplit
+images use immutable `parent-VERSION` tags for signing and live installer
+builds. Retry a failed edition with a fresh run if its baseline has advanced.
 
 ## Trust and credentials
 
-For experimental verified boot, see [boot signing](boot-signing.md).
+For verified boot, see [boot signing](boot-signing.md).
 
 The release job requests a GitHub OIDC token with `id-token: write`. Cosign uses
 it to get a short-lived certificate from Sigstore's Fulcio service and logs the
@@ -152,16 +154,19 @@ and attempt.
    require CI for the same commit. Run the
    [installation, signed upgrade and recovery tests](testing.md) on disposable
    fixtures.
-1. Sign the candidate with a disposable key in the integration repository. Test
-   the exact digest through upgrade and rollback from the signed baseline. Use
-   signed `testing` only when `latest` is absent. Signature or registry errors
-   stop publication.
-1. The publication job verifies the tested digest and key, copies the same
-   digest to production and signs it with the release workflow identity. Only
-   this job receives production signing credentials.
-1. Build any requested ISO, then advance the testing and stable tags in that
-   order. Check release order and baseline before promotion. A failed run can
-   leave a candidate or version tag without advancing the channels.
+1. Sign the unsplit image in the integration repository with a disposable key.
+   The protected release job verifies that digest, publishes the parent under
+   its immutable tag and signs it using the release workflow identity.
+1. Run the
+   [sealed signing and VM gates](boot-signing.md#first-release-and-subsequent-updates).
+   Each edition starts with a clean installation if it has no previous sealed
+   release. A registry error or invalid signature stops the release. Subsequent
+   releases must pass a signed automatic upgrade and rollback from the current
+   sealed digest.
+1. Sign the verified sealed digest independently and build any requested ISO.
+   Recheck the baseline, edition, key continuity and release order before
+   advancing testing and stable to the same digest. A failed run can leave a
+   version tag without advancing the stable channel.
 
 ### Rechunk a payload locally
 
@@ -210,21 +215,13 @@ sha256sum --check SHA256SUMS
 
 ## Upgrade and rollback
 
-Installations that trust the previous Cosign public key need a transition image
-that contains the new bootc policy and carries both signatures. Before promoting
-a keyless-only release to a channel used by these installations, publish and
-verify a dual-signed transition digest and let users boot into it. Keep that
-digest available for older deployments that return via rollback. If the previous
-signing key is unavailable, reinstall from a verified keyless ISO after backing
-up user data.
-
-On an installed production system:
+On an installed production system, use the update service to enforce signature
+checks, release order and counted boot trials. Verify that an update is staged
+before restarting.
 
 ```sh
+sudo systemctl start bootc-fetch-apply-updates.service
 sudo bootc status
-sudo bootc upgrade --check
-sudo bootc upgrade
-sudo systemctl reboot
 ```
 
 For automatic staging, timer settings and manual rollback, see the

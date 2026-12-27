@@ -1,4 +1,4 @@
-# Signing sealed boot candidates
+# Signing and releasing verified boot images
 
 Cosign authenticates the published OCI image. Firmware and shim need a
 persistent Secure Boot identity for systemd-boot and the UKI. TPM unlock uses a
@@ -21,7 +21,7 @@ is only an encoding.
 1. Automatic updates require the registry signature policy, increasing release
    order for a new digest, the existing MOK certificate and PCR public key, and
    strict composefs verification. The machine confirms a trial only after local
-   desktop health and EFI refresh succeed.
+   desktop health succeeds and the matching boot entry is uncounted.
 
 The EFI partition and boot counters remain writable. A party with disk access
 can disrupt startup or select an older trusted image. Release ordering is a
@@ -79,30 +79,56 @@ pin=$(openssl pkey -in pcr.key -pubout | sha256sum | cut -d' ' -f1)
 gh variable set MERTENSIA_PCR_PUBLIC_SHA256 "${target[@]}" --body "$pin"
 ```
 
-## Run and validate
+## First release and subsequent updates
 
-After each successful GNOME or Plasma publication, the release workflow calls
-the signer with that edition's published digest. A signing failure leaves the
-existing publication in place. To retry manually, run **Sign sealed boot
-candidate** on `main` with an immutable `sha256:…` digest from a published,
-public MertensiaOS release. A separate job checks the production Cosign identity
-and boots a disposable, instrumented build through the sealed installer and TPM
-recovery tests. It has no access to the signing environment. After it passes,
-the signer imports the same published digest again on a fresh runner and
-verifies Cosign. It decodes keys under a private directory on the runner's
-shared-memory filesystem and removes them on exit. Before upload, it imports the
-exported archive, compares the image configuration digest (including layer diff
-IDs), checks both public identities and the loader signature, and verifies that
-changing each UKI boot input invalidates its signature. The seven-day artifact
-contains the source reference, an OCI archive and unsigned transfer checksums.
-Retrieve it from the trusted run. Verify with `sha256sum -c SHA256SUMS`, then
-import on a disposable host with `sudo -n podman load -i sealed.oci`. Compare
-the public MOK fingerprint with the offline record before enrollment.
+1. Restrict both the `release` and `boot-signing` environments to protected
+   `main`. Grant the release workflow package write access. Both GHCR packages
+   must support anonymous pulls. Use fresh, isolated x86-64 runners with KVM and
+   enough disk for the image store, ISO assembly and encrypted guest. Never
+   share a runner or container store between pull requests and signing.
+1. Check `python3 scripts/build-inputs.py check-retention`. If the lock is
+   local, run **Check upstream build inputs** and merge its reviewed retained
+   lock PR first. An edition with no previous sealed release starts with a fresh
+   install. No transition image is required.
+1. Run **Publish signed release** on `main` for each desired desktop with
+   `build_iso` enabled. Use a fresh version on retries. Subsequent lock changes
+   build both editions and update installed systems without requiring a new ISO.
+1. Verify the [signed ISO checksums](releases.md#verification) on a trusted
+   computer before writing media. Compare the certificate fingerprint with the
+   offline record. In MokManager choose **Enroll key from disk**, select
+   `mertensia-mok.der` from the installed EFI partition and confirm the
+   identity. Boot with the disk recovery passphrase, run
+   `sudo mertensia-reseal-root`, then cold boot and confirm TPM unlock. Keep the
+   recovery passphrase offline.
 
-Sealing changes the digest. The candidate needs its own install, upgrade,
-rollback and Secure Boot tests before publication. The job has no registry write
-permission and leaves release channels unchanged. Use disposable keys for
-[development builds](building.md#owner-enrolled-uki-prototype).
+The base image is signed first. A disposable-key VM tests installation and TPM
+recovery before the protected signing job imports the exact verified digest. The
+signer decodes keys in private shared memory, removes them on exit and checks
+the exported OCI archive, loader, PCR key and signed UKI sections. The manual
+**Sign sealed boot candidate** workflow only produces a seven-day diagnostic
+artifact. Use the full release workflow to publish.
+
+A separate runner checks the archive against the signing job's SHA-256 output,
+copies the manifest without changing its digest and signs it with a disposable
+integration key. On the first release it installs that payload under Secure
+Boot. Later runs install the previous sealed release, check that the wrong
+signer is rejected, stage the exact candidate with the automatic update service,
+boot it and roll back. The temporary agent and fixture trust live only in the
+VM’s writable configuration. Only the protected release job can then copy the
+verified manifest to production and sign its new digest with Cosign. Requested
+ISOs embed that digest. The updater follows `latest` for GNOME or
+`plasma-latest` for Plasma. Promotion checks the tested baseline, desktop,
+release order and both trust identities before moving the tag. A failed run may
+leave an immutable version without advancing the channel.
+
+## Loader maintenance
+
+Normal updates change UKIs and roots while preserving the known-working shim,
+MokManager and systemd-boot on disk. Monitor loader advisories and revocations
+separately. Before a firmware revocation or loader transition, test new signed
+media on the hardware, back up data, keep independent bootable recovery media
+and reinstall with the updated chain. An OS rollback cannot repair a revoked
+loader. There is no unattended loader rotation.
 
 ## Rotation and incidents
 

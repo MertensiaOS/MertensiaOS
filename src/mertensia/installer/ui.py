@@ -455,7 +455,7 @@ class InstallerWindow(SetupWindowBase):
         )
         self.enrollment_note = Gtk.Label(
             label="In MokManager, choose Enroll key from disk and select mertensia-mok.der on the installed EFI partition. "
-            "Confirm the certificate, reboot, and enter your recovery key. After setup, run sudo mertensia-reseal-root "
+            "Check the fingerprint below before enrolling. Reboot and enter your recovery key. After setup, run sudo mertensia-reseal-root "
             "to enable TPM unlock.",
             wrap=True,
             xalign=0,
@@ -591,6 +591,9 @@ class InstallerWindow(SetupWindowBase):
                 icon.set_from_icon_name("mertensia-warning-symbolic")
                 status.set_text("Could not check")
             return False
+        # Sealed installs always start with the recovery key. The owner can
+        # enroll the TPM after booting the signed image on the target machine.
+        self.recovery_key_only.set_visible(not data.get("sealed_composefs", False))
         for key, (icon, status) in self.requirement_rows.items():
             ok = bool(data.get(key))
             warning = not ok or (

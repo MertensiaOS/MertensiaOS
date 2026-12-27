@@ -48,13 +48,25 @@ The installer opens automatically without a password.
    backup is available. Type `ERASE` and select **Erase disk and install**.
 1. When the root recovery key appears, save or write it down somewhere secure
    outside the live system. Keep it accessible without this computer.
-1. Confirm that you saved the key, select **Finish installation**, then restart
-   and remove the installation media.
+1. Confirm that you saved the key and select **Finish installation**. Record the
+   certificate SHA-256 fingerprint on the completion screen before restarting.
+   Remove the installation media.
 
 If installation stops and you can erase the selected disk again, restart from
 the installation media and repeat the steps above. If you need to keep anything
 on the disk, stay in the live session and follow the
 [recovery steps](recovery.md#interrupted-installation) before restarting.
+
+## Enroll the boot certificate
+
+In MokManager, choose **Enroll key from disk** and select `mertensia-mok.der` on
+the installed disk’s EFI partition. Verify the certificate against the
+fingerprint you recorded before confirming enrollment. If you cannot verify it,
+stop and check the certificate from trusted installation media. Leave Secure
+Boot enabled.
+
+Restart and enter the root recovery key when prompted. This first unlock is
+expected. Automatic unlock requires a separate step after account setup.
 
 ## Set up your desktop
 
@@ -65,6 +77,20 @@ Select **Create account** to create the first administrator. If creation times
 out, wait a minute and retry with the same username and password. If setup
 reports success but the sign-in screen never appears, restart. Keep your
 password separate from the root recovery key.
+
+## Enable automatic unlock
+
+To have the TPM unlock the system disk, open a terminal after signing in and run
+the following command. Skip this step if you want to enter the recovery key at
+every startup.
+
+```sh
+sudo mertensia-reseal-root
+```
+
+Shut down and power on again to check that the disk unlocks automatically. Keep
+the recovery key offline for
+[firmware or TPM changes](recovery.md#tpm-or-secure-boot-changes).
 
 Once you sign in, [find and install apps](desktop.md#install-apps) or
 [check for updates](updates.md#desktop-controls).

@@ -246,17 +246,10 @@ class HarnessTests(unittest.TestCase):
                 (0, mismatch, False),
             ):
                 with self.subTest(returncode=returncode, stderr=stderr):
+                    calls = []
 
                     def switch(command, **kwargs):
-                        self.assertEqual(
-                            command,
-                            [
-                                "bootc",
-                                "switch",
-                                "--enforce-container-sigpolicy",
-                                repository + ":next",
-                            ],
-                        )
+                        calls.append(command)
                         self.assertIn(signer + "-wrong-signer", policy.read_text())
                         return subprocess.CompletedProcess(
                             command, returncode, stderr=stderr
@@ -273,9 +266,21 @@ class HarnessTests(unittest.TestCase):
                     ):
                         if rejected:
                             self.assertTrue(
-                                guest.reject_wrong_signer(repository + ":next")[
-                                    "incorrect_signer_rejected"
-                                ]
+                                guest.reject_wrong_signer(
+                                    repository + ":next", automatic=True
+                                )["incorrect_signer_rejected"]
+                            )
+                            self.assertEqual(
+                                calls,
+                                [
+                                    [
+                                        "bootc",
+                                        "switch",
+                                        "--enforce-container-sigpolicy",
+                                        repository + ":next",
+                                    ],
+                                    ["bootc", "upgrade", "--download-only"],
+                                ],
                             )
                         else:
                             with self.assertRaisesRegex(
@@ -424,6 +429,27 @@ class HarnessTests(unittest.TestCase):
             seal[-2:], ["/tmp/disposable/mok.key", "/tmp/disposable/pcr.key"]
         )
 
+    def test_exact_sealed_payload_is_never_rebuilt(self):
+        args = self.args(
+            "--build",
+            "--sealed",
+            "/tmp/public",
+            "--graphical-boot",
+            "--sealed-payload",
+            "localhost/test:sealed",
+            "--base-image",
+            "localhost/test:parent",
+            "--target-image",
+            "ghcr.io/mertensiaos/mertensiaos:latest",
+        )
+        commands, images = harness.build_commands(args, Path("/tmp/fixture"))
+        self.assertEqual(len(commands), 3)
+        self.assertEqual(images["payload"], args.sealed_payload)
+        self.assertIn(args.sealed_payload, commands[0])
+        self.assertIn(args.sealed_payload, commands[-1])
+        self.assertNotIn("seal-payload.sh", str(commands))
+        self.assertNotIn("INTEGRATION_ROLE=payload", str(commands))
+
     def test_sealed_automatic_update_uses_signed_target_at_install(self):
         fixture = "ghcr.io/example/test-integration:next"
         args = self.args(
@@ -431,7 +457,7 @@ class HarnessTests(unittest.TestCase):
             "--sealed",
             "/tmp/disposable",
             "--upgrade-image",
-            fixture,
+            fixture.split(":")[0] + "@sha256:" + "a" * 64,
             "--automatic-update-image",
             fixture,
         )

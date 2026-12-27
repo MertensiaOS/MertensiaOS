@@ -65,6 +65,123 @@ class BootSigningTests(unittest.TestCase):
                 "${{ needs." + source + ".outputs.published_digest }}",
             )
 
+    def test_only_verified_sealed_digest_reaches_installer_and_updater(self):
+        jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())[
+            "jobs"
+        ]
+        for desktop in ("gnome", "plasma"):
+            gate = jobs["verify_" + desktop]
+            self.assertIn("seal_" + desktop, gate["needs"])
+            self.assertNotIn("id-token", gate["permissions"])
+            self.assertNotIn("environment", gate)
+            self.assertIn("sha256sum -c", str(gate["steps"]))
+            self.assertIn("test-sealed-release.sh", str(gate["steps"]))
+            publish = jobs["publish_sealed_" + desktop]
+            self.assertEqual(publish["environment"], "release")
+            self.assertIn("verify_" + desktop, publish["needs"])
+            self.assertIn("seal_" + desktop, publish["needs"])
+            self.assertEqual(
+                publish["env"]["SIGNED_DIGEST"],
+                "${{ needs.seal_" + desktop + ".outputs.manifest_digest }}",
+            )
+            self.assertEqual(
+                publish["env"]["TESTED_DIGEST"],
+                "${{ needs.verify_" + desktop + ".outputs.digest }}",
+            )
+            commands = "\n".join(step.get("run", "") for step in publish["steps"])
+            self.assertLess(
+                commands.index('[[ "$TESTED_DIGEST" == "$SIGNED_DIGEST" ]]'),
+                commands.index("publish-image.sh --sealed"),
+            )
+            self.assertLess(
+                commands.index("publish-image.sh --sealed"),
+                commands.index("MERTENSIA_BOOT_LAYOUT=sealed-composefs"),
+            )
+            self.assertLess(
+                commands.index("sha256sum --check SHA256SUMS"),
+                commands.index("release-channel.py latest"),
+            )
+            self.assertIn("${prefix}latest", commands)
+
+    def test_sealed_gate_exports_only_a_passing_manifest(self):
+        source = "sha256:" + "a" * 64
+        previous = "sha256:" + "b" * 64
+        digest = "sha256:" + hashlib.sha256(b"manifest").hexdigest()
+        for baseline, success in (
+            ("initial", True),
+            (previous, True),
+            (previous, False),
+        ):
+            with (
+                self.subTest(baseline=baseline, success=success),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                work = Path(directory)
+                archive = work / "archive"
+                archive.mkdir()
+                (archive / "SOURCE").write_text(
+                    "ghcr.io/mertensiaos/mertensiaos@" + source
+                )
+                output = work / "outputs"
+                # Stub every external service and privileged invocation. The
+                # real script still computes the digest and builds both CLIs.
+                stubs = """
+sudo() {
+    printf '%s\\n' "$*" >> "$RUNNER_TEMP/calls"
+    if [[ "$1" == podman && "$*" == *upgrade-baseline* ]]; then echo "plasma-latest@$PREVIOUS"; return; fi
+    if [[ "$1" == podman ]]; then printf Y2VydA==; fi
+    if [[ "$2" == scripts/test-iso.sh ]]; then return "$VM_EXIT"; fi
+    return 0
+}
+python3() { echo "channel=plasma-latest"; echo "digest=$PREVIOUS"; }
+cosign() { printf public > "$RUNNER_TEMP/sealed-key.pub"; }
+skopeo() { printf manifest; }
+openssl() { cat >/dev/null; }
+source scripts/test-sealed-release.sh
+"""
+                result = subprocess.run(
+                    ["bash", "-c", stubs],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    env=dict(
+                        os.environ,
+                        RUNNER_TEMP=directory,
+                        PREVIOUS=baseline,
+                        VM_EXIT="0" if success else "1",
+                        GITHUB_OUTPUT=str(output),
+                        GITHUB_RUN_ID="21",
+                        GITHUB_RUN_ATTEMPT="1",
+                        DESKTOP="plasma",
+                        SOURCE_DIGEST=source,
+                    ),
+                )
+                self.assertEqual(result.returncode, 0 if success else 1, result.stderr)
+                self.assertEqual(output.exists(), success)
+                if success:
+                    self.assertIn("digest=" + digest, output.read_text())
+                    self.assertIn("previous=" + baseline, output.read_text())
+                command = (work / "calls").read_text().splitlines()[-1]
+                self.assertIn("--graphical-boot", command)
+                if baseline == "initial":
+                    self.assertIn(
+                        "--sealed-payload localhost/mertensiaos:sealed", command
+                    )
+                    self.assertIn(":plasma-latest", command)
+                else:
+                    self.assertIn(
+                        "--sealed-payload localhost/mertensiaos:previous", command
+                    )
+                    self.assertIn(
+                        "--automatic-update-image ghcr.io/mertensiaos/mertensiaos-integration:sealed-21-1-plasma",
+                        command,
+                    )
+                    self.assertIn(
+                        "--upgrade-image ghcr.io/mertensiaos/mertensiaos-integration@"
+                        + digest,
+                        command,
+                    )
+
     def test_disposable_keys(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)

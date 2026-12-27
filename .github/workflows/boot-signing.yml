@@ -1,6 +1,13 @@
 name: Sign sealed boot candidate
 on:
   workflow_call:
+    outputs:
+      archive_hash:
+        value: ${{ jobs.sign.outputs.archive_hash }}
+      manifest_digest:
+        value: ${{ jobs.sign.outputs.manifest_digest }}
+      artifact:
+        value: ${{ jobs.sign.outputs.artifact }}
     inputs:
       digest:
         required: true
@@ -65,6 +72,10 @@ jobs:
             --efi-directory "$RUNNER_TEMP/efi/usr/lib/systemd/boot/efi" \
             --work-dir "$RUNNER_TEMP/sealed-install" --junit "$RUNNER_TEMP/sealed-install/junit.xml"
   sign:
+    outputs:
+      archive_hash: ${{ steps.archive.outputs.hash }}
+      manifest_digest: ${{ steps.archive.outputs.manifest_digest }}
+      artifact: sealed-candidate-${{ steps.source.outputs.hash }}-${{ github.run_id }}-${{ github.run_attempt }}
     needs: sealed_install
     if: *trusted_ref
     environment: boot-signing
@@ -88,6 +99,7 @@ jobs:
           printf '%s\n' "$CERT" "$BOOT_KEY" "$PCR_KEY" |
             sudo -n bash scripts/sign-boot-candidate.sh "$RUNNER_TEMP/efi/usr/lib/systemd/boot/efi" "$PCR_HASH"
       - name: Export and verify the exact sealed archive
+        id: archive
         env:
           CERT: ${{ vars.MERTENSIA_SECURE_BOOT_CERT_B64 }}
           PCR_HASH: ${{ vars.MERTENSIA_PCR_PUBLIC_SHA256 }}
@@ -96,7 +108,10 @@ jobs:
           sudo -n podman save --format oci-archive localhost/mertensiaos:sealed > sealed.oci
           printf '%s' "$CERT" | base64 -d > "$RUNNER_TEMP/mok.pem"
           sudo -n bash "$GITHUB_WORKSPACE/scripts/verify-sealed-archive.sh" sealed.oci localhost/mertensiaos:sealed "$RUNNER_TEMP/mok.pem" "$PCR_HASH"
+          manifest_hash=$(skopeo inspect --raw oci-archive:sealed.oci | sha256sum | cut -d' ' -f1)
+          echo "manifest_digest=sha256:$manifest_hash" >> "$GITHUB_OUTPUT"
           sha256sum SOURCE sealed.oci > SHA256SUMS
+          echo "hash=$(sha256sum sealed.oci | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sealed-candidate-${{ steps.source.outputs.hash }}-${{ github.run_id }}-${{ github.run_attempt }}

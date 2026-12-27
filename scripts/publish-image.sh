@@ -3,6 +3,11 @@
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 candidate=false
+sealed=false
+if [[ "${1:-}" == --sealed ]]; then
+  sealed=true
+  shift
+fi
 if [[ "${1:-}" == --candidate ]]; then
   candidate=true
   shift
@@ -28,6 +33,9 @@ elif [[ "${GITHUB_WORKFLOW_REF:-}" != "${WORKFLOW_IDENTITY#https://github.com/}"
   echo "Release publishing requires OIDC from the trusted GitHub Actions workflow" >&2
   exit 2
 fi
+if "$sealed"; then
+  [[ "$VERSION" != parent-* && "$candidate" == false ]]
+fi
 if [[ ! "$VERSION" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$VERSION" == latest || "$VERSION" == testing || "$VERSION" == plasma-latest || "$VERSION" == plasma-testing ]]; then
   echo "Expected an immutable version tag" >&2
   exit 2
@@ -52,6 +60,9 @@ fi
 LOCAL_IMAGE_ID="$(podman image inspect --format '{{.Id}}' "$LOCAL_IMAGE")"
 LOCAL_IMAGE_ID="${LOCAL_IMAGE_ID#sha256:}"
 [[ "$LOCAL_IMAGE_ID" =~ ^[a-f0-9]{64}$ ]] || { echo "Podman returned an invalid local image ID" >&2; exit 1; }
+if "$sealed"; then
+  [[ $(podman image inspect --format '{{index .Config.Labels "io.github.mertensiaos.boot-layout"}}' "$LOCAL_IMAGE_ID") == sealed-composefs ]]
+fi
 bash "$ROOT_DIR/scripts/validate-image.sh" "$LOCAL_IMAGE_ID"
 if "$candidate"; then
   podman push --digestfile "$WORK/digest" "$LOCAL_IMAGE_ID" "docker://$REPOSITORY:$VERSION"

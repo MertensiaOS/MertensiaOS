@@ -401,7 +401,61 @@ class ChannelTests(unittest.TestCase):
             self.other: {release.PREFIX + "release-order": "5.1"},
         }
 
+        trust = {
+            release.PREFIX + k: v
+            for k, v in {
+                "desktop": "gnome",
+                "boot-layout": "sealed-composefs",
+                "mok-certificate": "cert",
+                "pcr-public-sha256": "pin",
+            }.items()
+        }
+        for config in self.configs.values():
+            config.update(trust)
+
+    def test_sealed_promotion_binds_edition_keys_order_and_baseline(self):
+        with (
+            patch.object(release, "resolve", return_value=self.stable) as resolve,
+            patch.object(release, "labels", side_effect=self.configs.get),
+            patch.object(release, "verify") as verify,
+        ):
+            with (
+                patch.dict(
+                    self.configs[self.candidate],
+                    {release.PREFIX + "upgrade-baseline": "latest@initial"},
+                ),
+                self.assertRaisesRegex(ValueError, "baseline"),
+            ):
+                release.promote("testing", self.candidate)
+            for label, value in (
+                ("desktop", "plasma"),
+                ("boot-layout", "ostree"),
+                ("mok-certificate", "other"),
+                ("pcr-public-sha256", "other"),
+                ("release-order", "3.1"),
+            ):
+                with (
+                    self.subTest(label=label),
+                    patch.dict(
+                        self.configs[self.candidate], {release.PREFIX + label: value}
+                    ),
+                ):
+                    with self.assertRaises(ValueError):
+                        release.promote("testing", self.candidate)
+            self.assertFalse(any(len(call.args) > 1 for call in verify.call_args_list))
+            for current in (self.stable, None):
+                resolve.side_effect = [current, self.candidate, self.candidate]
+                self.configs[self.candidate][release.PREFIX + "upgrade-baseline"] = (
+                    "latest@" + (current or "initial")
+                )
+                release.promote("latest", self.candidate)
+                verify.assert_called_with(
+                    f"{release.REPO}@{self.candidate}",
+                    f"docker://{release.REPO}:latest",
+                )
+
     def test_plasma_promotes_only_to_its_own_channel(self):
+        self.configs[self.stable][release.PREFIX + "desktop"] = "plasma"
         self.configs[self.candidate].update(
             {
                 release.PREFIX + "desktop": "plasma",
@@ -410,7 +464,9 @@ class ChannelTests(unittest.TestCase):
         )
         with (
             patch.object(
-                release, "resolve", side_effect=[self.stable, self.candidate]
+                release,
+                "resolve",
+                side_effect=[self.stable, self.candidate, self.candidate],
             ) as resolve,
             patch.object(release, "labels", side_effect=self.configs.get),
             patch.object(release, "verify") as verify,
@@ -421,19 +477,23 @@ class ChannelTests(unittest.TestCase):
             release.promote("latest", self.candidate, "plasma")
             self.assertEqual(
                 [call.args[0] for call in resolve.call_args_list],
-                ["plasma-latest", "plasma-testing"],
+                ["plasma-latest", "plasma-testing", "plasma-latest"],
             )
             verify.assert_called_with(
                 f"{release.REPO}@{self.candidate}",
                 f"docker://{release.REPO}:plasma-latest",
             )
 
-    def test_plasma_bootstrap_requires_verified_baseline(self):
+    def test_first_release_does_not_use_another_edition_or_legacy_root(self):
+        with patch.object(release, "resolve", return_value=None) as resolve:
+            self.assertEqual(release.baseline("plasma"), ("plasma-latest", "initial"))
+            resolve.assert_called_once_with("plasma-latest", optional=True)
         with (
-            patch.object(release, "resolve", side_effect=[None, self.stable]),
+            patch.object(release, "resolve", return_value=self.stable),
+            patch.object(release, "labels", return_value={}),
             patch.object(release, "verify") as verify,
         ):
-            self.assertEqual(release.baseline("plasma"), ("latest", self.stable))
+            self.assertEqual(release.baseline(), ("latest", "initial"))
             verify.assert_called_once_with(f"{release.REPO}@{self.stable}")
 
     def test_failed_gate_cannot_be_promoted_to_latest(self):
@@ -458,7 +518,11 @@ class ChannelTests(unittest.TestCase):
 
     def test_promote_the_exact_passing_testing_digest(self):
         with (
-            patch.object(release, "resolve", side_effect=[self.stable, self.candidate]),
+            patch.object(
+                release,
+                "resolve",
+                side_effect=[self.stable, self.candidate, self.candidate],
+            ),
             patch.object(release, "labels", side_effect=self.configs.get),
             patch.object(release, "verify") as verify,
         ):

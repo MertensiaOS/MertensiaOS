@@ -7,10 +7,10 @@ on:
         type: boolean
         default: false
       baseline_image:
-        description: Signed baseline digest for a release upgrade test
+        description: Official GNOME sealed baseline image by digest
         type: string
       candidate_image:
-        description: Signed candidate digest for a release upgrade test
+        description: Official GNOME sealed candidate image by digest
         type: string
   pull_request:
     paths:
@@ -43,6 +43,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install VM and container tools
         run: sudo apt-get update && sudo apt-get install -y podman skopeo qemu-system-x86 qemu-utils ovmf swtpm xorriso python3
+      - name: Prepare sealed release verification
+        if: matrix.desktop == 'gnome' && (inputs.baseline_image || inputs.candidate_image)
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.4
+          install-dir: /usr/local/bin
+          use-sudo: 'true'
       - name: Prepare development inputs for a local-only lock
         run: |
           if [[ "$(jq -er .bundle build-inputs/lock.json)" == local ]]; then
@@ -73,7 +80,15 @@ jobs:
             sudo bash scripts/test-flatpak-updates.sh "$image"
           elif [[ -n "$BASELINE_IMAGE" || -n "$CANDIDATE_IMAGE" ]]; then
             [[ -n "$BASELINE_IMAGE" && -n "$CANDIDATE_IMAGE" ]]
-            args+=(--require-upgrade --production-upgrade-from "$BASELINE_IMAGE" --upgrade-image "$CANDIDATE_IMAGE")
+            sudo apt-get install -y python3-virt-firmware
+            sudo bash scripts/verify-release.sh "$BASELINE_IMAGE"
+            sudo bash scripts/verify-release.sh "$CANDIDATE_IMAGE" containers-storage:localhost/mertensiaos:sealed
+            mkdir "$RUNNER_TEMP/cert"
+            sudo podman image inspect --format '{{index .Config.Labels "io.github.mertensiaos.mok-certificate"}}' localhost/mertensiaos:sealed |
+              base64 -d | openssl x509 -inform DER -out "$RUNNER_TEMP/cert/mok.pem"
+            args+=(--sealed "$RUNNER_TEMP/cert" --sealed-payload localhost/mertensiaos:sealed --graphical-boot
+              --target-image ghcr.io/mertensiaos/mertensiaos:latest --require-upgrade
+              --production-upgrade-from "$BASELINE_IMAGE" --upgrade-image "$CANDIDATE_IMAGE")
           fi
           sudo bash scripts/test-iso.sh "${args[@]}"
       - name: Assemble and measure uninstrumented development ISO

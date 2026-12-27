@@ -230,7 +230,11 @@ def qemu_command(
         "none",
         "-no-reboot",
     ]
-    if recovery_console:
+    if args.graphical_boot and not live:
+        # With a UART present, firmware can direct the UKI's recovery
+        # prompt to a text console even without a serial kernel argument.
+        argv.extend(["-serial", "none"])
+    elif recovery_console:
         argv.extend(
             [
                 "-chardev",
@@ -319,7 +323,11 @@ def build_commands(args, work):
             "--build-arg",
             "INTEGRATION_PUBLIC_KEY_B64=" + base64.b64encode(public).decode(),
         ]
-    if args.sealed:
+    if args.sealed_payload:
+        # Only instrument live media. Never rebuild the signed UKI or root.
+        commands.pop()
+        payload = args.sealed_payload
+    elif args.sealed:
         unsplit = prefix + ":unsplit"
         commands[-1][commands[-1].index("-t") + 1] = unsplit
         keys = args.sealed
@@ -1076,7 +1084,11 @@ def run_suite(args, work, firmware, results):
         )
         results.step(
             "Install actual backend and confirm recovery key",
-            lambda: guest.command("install", sealed=bool(args.sealed)),
+            lambda: guest.command(
+                "install",
+                sealed=bool(args.sealed),
+                external_agent=bool(args.sealed_payload),
+            ),
         )
         recovery = guest.secret
         if not recovery:
@@ -1220,10 +1232,11 @@ def run_suite(args, work, firmware, results):
         )
         if args.upgrade_image:
             if args.production_upgrade_from:
-                results.step(
-                    "Persist the test agent on this disposable disk",
-                    lambda: guest.command("persist-agent"),
-                )
+                if not args.sealed_payload:
+                    results.step(
+                        "Persist the test agent on this disposable disk",
+                        lambda: guest.command("persist-agent"),
+                    )
                 results.step(
                     "Stage exact signed upgrade baseline",
                     lambda: guest.command(
@@ -1260,9 +1273,24 @@ def run_suite(args, work, firmware, results):
                     ),
                 )
             elif args.automatic_update_image:
+                if args.sealed_payload:
+                    results.step(
+                        "Scope disposable registry key to the integration repository",
+                        lambda: guest.command(
+                            "trust-test-repository",
+                            image=args.upgrade_image,
+                            public_key=base64.b64encode(
+                                args.upgrade_public_key.read_bytes()
+                            ).decode("ascii"),
+                        ),
+                    )
                 results.step(
                     "Reject signed update with an incorrect signer",
-                    lambda: guest.command("reject-update", image=args.upgrade_image),
+                    lambda: guest.command(
+                        "reject-update",
+                        image=args.upgrade_image,
+                        automatic=bool(args.sealed),
+                    ),
                 )
                 automatic = results.step(
                     "Automatically stage signed update without restart",
@@ -1292,12 +1320,12 @@ def run_suite(args, work, firmware, results):
             )
             if (
                 args.production_upgrade_from
-                and upgraded["digest"] != args.upgrade_image.split("@")[1]
-            ):
+                or (args.sealed and args.automatic_update_image)
+            ) and upgraded["digest"] != args.upgrade_image.split("@")[1]:
                 raise HarnessError(
                     "Booted digest differs from the signed release candidate"
                 )
-            if args.production_upgrade_from:
+            if args.production_upgrade_from or args.sealed_payload:
                 results.step(
                     "Verify Brave Origin on the exact signed candidate",
                     lambda: guest.command("brave-checks"),
@@ -1691,6 +1719,10 @@ def parser():
     result.add_argument(
         "--efi-directory", type=Path, default=Path("/usr/lib/systemd/boot/efi")
     )
+    result.add_argument(
+        "--sealed-payload",
+        help="install this exact local sealed payload with a test agent in disposable /etc",
+    )
     result.add_argument("--boot-timeout", type=int, default=1800)
     result.add_argument("--operation-timeout", type=int, default=3600)
     return result
@@ -1709,6 +1741,27 @@ def main(argv=None):
         cli.error(
             "disk must be at least 24 GiB, memory at least 4096 MiB, CPUs/timeouts positive"
         )
+    if args.sealed_payload and not (
+        args.sealed
+        and args.graphical_boot
+        and args.target_image
+        and (not args.build or args.base_image)
+    ):
+        cli.error(
+            "--sealed-payload requires --sealed, --graphical-boot, --target-image and a separate --base-image when building"
+        )
+    if (
+        args.sealed
+        and args.automatic_update_image
+        and not re.fullmatch(r"[^@]+@sha256:[a-f0-9]{64}", args.upgrade_image or "")
+    ):
+        cli.error("pin --upgrade-image by digest to exercise wrong-signer rejection")
+    if (
+        args.sealed_payload
+        and args.automatic_update_image
+        and not args.upgrade_public_key
+    ):
+        cli.error("exact sealed update test requires --upgrade-public-key")
     if args.require_upgrade and not args.upgrade_image:
         cli.error("--require-upgrade requires --upgrade-image")
     if args.automatic_update_image:

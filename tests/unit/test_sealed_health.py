@@ -74,7 +74,7 @@ class SealedTests(unittest.TestCase):
                 health, "command", side_effect=lambda *_: json.dumps({"status": status})
             ),
             mock.patch.object(health, "check_desktop") as check,
-            mock.patch.object(sealed, "refresh_esp") as refresh,
+            mock.patch.object(sealed, "system_esp", return_value=self.root) as refresh,
             mock.patch.object(sealed.subprocess, "run") as run,
         ):
             sealed.accept_boot()
@@ -116,13 +116,18 @@ class SealedTests(unittest.TestCase):
             "trial": sealed.digest(status["booted"]),
         }
         self.state.write_text(json.dumps(previous))
-        sealed.BOOT_COUNT.touch()
+        entries = self.root / "loader/entries"
+        entries.mkdir(parents=True)
+        entry = entries / "bootc_trial+2-1.conf"
+        verity = "b" * 128
+        status["booted"]["composefs"]["verity"] = verity
+        entry.write_text(f"uki /EFI/Linux/bootc/bootc_composefs-{verity}.efi\n")
         with (
             mock.patch.object(
                 health, "command", return_value=json.dumps({"status": status})
             ),
             mock.patch.object(health, "check_desktop"),
-            mock.patch.object(sealed, "refresh_esp") as refresh,
+            mock.patch.object(sealed, "system_esp", return_value=self.root) as refresh,
             mock.patch.object(sealed.subprocess, "run") as run,
         ):
             refresh.side_effect = health.HealthError("ESP unavailable")
@@ -130,6 +135,10 @@ class SealedTests(unittest.TestCase):
                 sealed.accept_boot()
             run.assert_not_called()
             refresh.side_effect = None
+            with self.assertRaisesRegex(health.HealthError, "Missing boot counter"):
+                sealed.accept_boot()
+            self.assertEqual(json.loads(self.state.read_text()), previous)
+            sealed.BOOT_COUNT.touch()
             run.side_effect = subprocess.CalledProcessError(1, "systemd-bless-boot")
             with self.assertRaises(subprocess.CalledProcessError):
                 sealed.accept_boot()
@@ -138,6 +147,10 @@ class SealedTests(unittest.TestCase):
             )
             self.assertEqual(json.loads(self.state.read_text()), previous)
             run.side_effect = None
+            with self.assertRaisesRegex(health.HealthError, "not cleared"):
+                sealed.accept_boot()
+            self.assertEqual(json.loads(self.state.read_text()), previous)
+            run.side_effect = lambda *a, **k: entry.rename(entries / "bootc_trial.conf")
             sealed.accept_boot()
             self.assertEqual(
                 json.loads(self.state.read_text()), {"healthy": previous["trial"]}
@@ -166,21 +179,30 @@ class SealedTests(unittest.TestCase):
             json.loads(self.state.read_text())["trial"], sealed.digest(status["staged"])
         )
 
-    def test_stage_all_efi_files_before_replacing(self):
-        esp = self.root / "esp"
-        esp.mkdir()
-        files = {}
-        for name in ("grubx64.efi", "mmx64.efi", "BOOTX64.EFI"):
-            (esp / name).write_bytes(b"old")
-            files[name] = self.root / name
-            files[name].write_bytes(b"MZnew")
-        files["BOOTX64.EFI"].write_bytes(b"broken")
-        with self.assertRaises(health.HealthError):
-            sealed.replace_efi(esp, files)
-        self.assertEqual([p.read_bytes() for p in esp.iterdir()], [b"old"] * 3)
-        files["BOOTX64.EFI"].write_bytes(b"MZnew")
-        sealed.replace_efi(esp, files)
-        self.assertEqual([p.read_bytes() for p in esp.iterdir()], [b"MZnew"] * 3)
+    def test_health_never_overwrites_shared_efi_chain(self):
+        esp = self.root / "EFI/BOOT"
+        esp.mkdir(parents=True)
+        files = {
+            esp / name: name.encode()
+            for name in ("grubx64.efi", "mmx64.efi", "BOOTX64.EFI")
+        }
+        for path, data in files.items():
+            path.write_bytes(data)
+        with (
+            mock.patch.object(
+                health,
+                "command",
+                return_value=json.dumps({"status": {"booted": deployment("a")}}),
+            ),
+            mock.patch.object(health, "check_desktop"),
+            mock.patch.object(sealed, "system_esp", return_value=self.root),
+            mock.patch.object(
+                health, "atomic_json", side_effect=OSError("interrupted")
+            ),
+        ):
+            with self.assertRaises(OSError):
+                sealed.accept_boot()
+        self.assertEqual({p: p.read_bytes() for p in esp.iterdir()}, files)
 
     def test_update_must_keep_both_keys_and_sealed_layout(self):
         labels = {

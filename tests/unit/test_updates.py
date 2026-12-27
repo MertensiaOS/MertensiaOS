@@ -264,6 +264,57 @@ class UpdateTests(unittest.TestCase):
             repair.assert_called_once_with(unsigned, reference)
             upgrade.assert_called_once_with("--download-only")
 
+    def test_interrupted_sealed_download_requires_independent_authentication(self):
+        reference = backend.official_reference(DEPLOYMENT)
+        unsigned = copy.deepcopy(DEPLOYMENT) | {"downloadOnly": True}
+        unsigned["image"]["imageDigest"] = "sha256:" + "b" * 64
+        del unsigned["image"]["image"]["signature"]
+        self.status["staged"] = unsigned
+        with (
+            mock.patch.object(backend, "sealed_boot", return_value=True),
+            mock.patch.object(backend, "remember_release"),
+            mock.patch.object(
+                backend,
+                "command",
+                side_effect=backend.UpdateError("signature rejected"),
+            ) as verify,
+            mock.patch.object(backend, "bootc_upgrade") as upgrade,
+            mock.patch("mertensia.boot_health.origin.set_staged_policy") as repair,
+            mock.patch.object(backend, "healthy_boot", return_value=True),
+            mock.patch.object(backend, "unmetered_network", return_value=True),
+            mock.patch.object(backend, "TRIAL_GUARD", self.root / "guard"),
+            mock.patch("mertensia.boot_health.sealed.arm_trial") as arm,
+        ):
+            self.assertIn("already staged", backend.skip_reason(self.status))
+            backend.atomic_json(
+                backend.STATE / "download-intent.json",
+                backend.download_intent(DEPLOYMENT, reference),
+            )
+            self.assertIsNone(backend.skip_reason(self.status))
+            with self.assertRaisesRegex(backend.UpdateError, "signature rejected"):
+                backend.stage_official(self.status, reference)
+            self.assertIn(
+                "docker://ghcr.io/mertensiaos/mertensiaos@sha256:" + "b" * 64,
+                verify.call_args.args[0],
+            )
+            repair.assert_not_called()
+            upgrade.assert_not_called()
+            verify.side_effect = None
+            signed = copy.deepcopy(unsigned)
+            signed["image"]["image"]["signature"] = "containerPolicy"
+            with mock.patch.object(
+                backend,
+                "bootc_status",
+                side_effect=[
+                    self.status | {"staged": signed},
+                    self.status | {"staged": signed | {"downloadOnly": False}},
+                ],
+            ):
+                backend.stage_official(self.status, reference)
+            upgrade.assert_called_once_with("--from-downloaded")
+            repair.assert_called_once_with(unsigned, reference)
+            arm.assert_called_once()
+
     def test_sealed_activation_guard_blocks_changed_download(self):
         downloaded = copy.deepcopy(DEPLOYMENT)
         downloaded["image"]["imageDigest"] = "sha256:" + "b" * 64

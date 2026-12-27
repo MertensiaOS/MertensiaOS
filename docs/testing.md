@@ -133,12 +133,15 @@ deployment. Use `--require-upgrade` to fail if coverage is missing.
 
 ### Sealed update fixtures
 
-Combine `--sealed` and `--upgrade-image` with `--automatic-update-image` set to
-the signed integration tag. Use the same repository, boot certificate and PCR
-key for the installed and candidate images. Each new image needs a distinct
-composefs root and a higher `io.github.mertensiaos.release-order` value such as
-`2.1`. Apply labels and test instrumentation before sealing. Keep the agent and
-the scoped test registry policy in each payload.
+Use `--sealed` with `--upgrade-image` pinned by digest and
+`--automatic-update-image` set to the signed integration tag. Switching to the
+already installed tag is a no-op. The wrong-signer probe checks both the
+explicit switch and the automatic download command. Use the same repository,
+boot certificate and PCR key for the installed and candidate images. Each new
+image needs a distinct composefs root and a higher
+`io.github.mertensiaos.release-order` value such as `2.1`. Apply labels and test
+instrumentation before sealing. Keep the agent and the scoped test registry
+policy in each payload.
 
 The sealed harness installs the registry target directly, checks for a
 three-attempt staged entry and compares the next boot's digest with the service
@@ -155,17 +158,19 @@ failure fails the test.
 
 ## Exact release candidate upgrade gate
 
-Test the signed candidate against a verified baseline by digest. The harness
-checks TPM unlock, Greenboot, accounts and Brave, then verifies rollback. In
-**ISO installation smoke test**, set `baseline_image` and `candidate_image`. For
-a local run, substitute both digests below.
+The release workflow uses `scripts/test-sealed-release.sh` to install a signed
+sealed payload in KVM. It adds the test agent to the disposable machine's
+writable configuration, keeping the signed root and UKI intact. The first run
+tests installation and TPM replacement. Later runs also test wrong-signer
+rejection, automatic staging, the exact booted digest and rollback to the
+previous release.
 
-```sh
-sudo scripts/test-iso.sh --build --base-image localhost/mertensiaos:release \
-  --production-upgrade-from ghcr.io/mertensiaos/mertensiaos@sha256:BASELINE_DIGEST \
-  --upgrade-image ghcr.io/mertensiaos/mertensiaos@sha256:CANDIDATE_DIGEST \
-  --require-upgrade --work-dir /var/tmp/mertensia-release-upgrade
-```
+To retest two published GNOME versions, dispatch **ISO installation smoke
+test**. Supply `baseline_image` and `candidate_image` as distinct full
+`ghcr.io/mertensiaos/mertensiaos@sha256:…` references. This manual check uses
+the public certificate from the verified candidate, the production UKIs and a
+disposable TPM. It exercises direct signed switches and rollback. The Plasma leg
+still checks development media.
 
 ## Automatic updates and Flatpak permissions
 

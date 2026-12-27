@@ -315,7 +315,12 @@ def main() -> int:
         return 1
     try:
         if args.command == "probe":
-            commands.emit("requirements", **devices.requirements())
+            config = deployment.load_config()
+            commands.emit(
+                "requirements",
+                sealed_composefs=config.get("BOOT_LAYOUT") == "sealed-composefs",
+                **devices.requirements(),
+            )
         elif args.command == "list-disks":
             commands.emit("disks", disks=devices.list_disks())
         else:

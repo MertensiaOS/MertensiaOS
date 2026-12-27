@@ -64,65 +64,59 @@ def release_order(config):
 
 
 def baseline(desktop="gnome"):
-    if desktop == "plasma":
-        digest = resolve("plasma-latest", optional=True)
-        if digest:
-            verify(f"{REPO}@{digest}")
-            return "plasma-latest", digest
-        # The first Plasma release must pass an upgrade from the signed
-        # GNOME base too. Never treat a registry failure as a missing tag.
-
-    latest = resolve("latest", optional=True)
-    channel = "latest" if latest else "testing"
-    digest = latest or resolve("testing")
-    verify(f"{REPO}@{digest}")
-    return channel, digest
+    channel = "plasma-latest" if desktop == "plasma" else "latest"
+    current = resolve(channel, optional=True)
+    if current:
+        verify(f"{REPO}@{current}")
+        config = labels(current)
+        if config.get(PREFIX + "boot-layout") == "sealed-composefs":
+            if config.get(PREFIX + "desktop") != desktop:
+                raise ValueError("Wrong desktop on stable channel")
+            return channel, current
+        # Pre-launch builds never had an installed base. Their registry
+        # signatures are checked, but they cannot be a sealed upgrade source.
+        if config.get(PREFIX + "boot-layout") not in (None, "ostree"):
+            raise ValueError("Unknown stable boot layout")
+    return channel, "initial"
 
 
 def promote(channel, digest, desktop="gnome"):
     image = f"{REPO}@{digest}"
     verify(image)
     candidate = labels(digest)
-    if candidate.get(PREFIX + "desktop", "gnome") != desktop:
-        raise ValueError("Candidate desktop does not match the release channel")
-    prefix = "plasma-" if desktop == "plasma" else ""
-    latest = resolve(prefix + "latest", optional=True)
-    testing = resolve(prefix + "testing", optional=True)
-    if latest == digest:
-        raise ValueError("Candidate is already stable")
-    previous = candidate.get(PREFIX + "upgrade-baseline", "")
-    baseline_channel, _, baseline_digest = previous.partition("@")
-    if not DIGEST.fullmatch(baseline_digest):
-        raise ValueError("Candidate is missing its signed upgrade baseline")
-    if latest:
-        if (baseline_channel, baseline_digest) != (prefix + "latest", latest):
-            raise ValueError("Stable changed since this candidate's upgrade gate ran")
-        verify(f"{REPO}@{latest}")
-    elif desktop == "plasma":
-        if (baseline_channel, baseline_digest) != baseline():
-            raise ValueError(
-                "Plasma bootstrap baseline changed since the upgrade gate ran"
-            )
-    elif baseline_channel != "testing":
-        raise ValueError("Stable was deleted after the candidate's upgrade gate ran")
-    else:
-        verify(f"{REPO}@{baseline_digest}")
-        if channel == "testing" and testing != baseline_digest:
-            raise ValueError(
-                "Initial testing baseline changed since the upgrade gate ran"
-            )
-    if channel == "latest" and testing != digest:
-        raise ValueError("Stable promotion requires the current passing testing digest")
-    if channel == "testing" and testing == digest:
-        return
+    if (
+        candidate.get(PREFIX + "desktop") != desktop
+        or candidate.get(PREFIX + "boot-layout") != "sealed-composefs"
+    ):
+        raise ValueError("Wrong sealed desktop or layout")
+    stable, previous = baseline(desktop)
+    if candidate.get(PREFIX + "upgrade-baseline") != f"{stable}@{previous}":
+        raise ValueError("Stable baseline changed during testing")
+    trust = [PREFIX + key for key in ("mok-certificate", "pcr-public-sha256")]
     order = release_order(candidate)
-    if order <= release_order(labels(latest or baseline_digest)):
-        raise ValueError("Candidate is older than the upgrade baseline")
-    if channel == "testing" and testing:
-        verify(f"{REPO}@{testing}")
-        if order <= release_order(labels(testing)):
+    if not all(candidate.get(key) for key in trust) or order == (0, 0):
+        raise ValueError("Missing sealed trust or release order")
+    if previous != "initial":
+        old = labels(previous)
+        if any(old.get(key) != candidate[key] for key in trust):
+            raise ValueError("Boot trust changed. Owner migration required.")
+        if order <= release_order(old):
+            raise ValueError("Sealed release must advance release order")
+    testing = "plasma-testing" if desktop == "plasma" else "testing"
+    staged = resolve(testing, optional=True)
+    if channel == "latest" and staged != digest:
+        raise ValueError("Stable promotion requires the current passing testing digest")
+    if channel == "testing" and staged and staged != digest:
+        verify(f"{REPO}@{staged}")
+        other = labels(staged)
+        if other.get(
+            PREFIX + "boot-layout"
+        ) == "sealed-composefs" and order <= release_order(other):
             raise ValueError("Candidate is older than the testing release")
-    verify(image, f"docker://{REPO}:{prefix}{channel}")
+    target = stable if channel == "latest" else testing
+    verify(image, f"docker://{REPO}:{target}")
+    if resolve(target) != digest:
+        raise ValueError("Promoted channel digest differs from tested digest")
 
 
 def metadata(digest, destination):
@@ -175,7 +169,15 @@ def metadata(digest, destination):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("baseline", "testing", "latest", "metadata"))
+    cli.add_argument(
+        "action",
+        choices=(
+            "baseline",
+            "testing",
+            "latest",
+            "metadata",
+        ),
+    )
     cli.add_argument("digest", nargs="?")
     cli.add_argument("destination", nargs="?", type=Path)
     cli.add_argument("--desktop", choices=("gnome", "plasma"), default="gnome")

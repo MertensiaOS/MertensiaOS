@@ -32,11 +32,15 @@ jobs:
           baseline=$(python3 scripts/release-channel.py baseline)
           printf '%s\n' "$baseline" >> "$GITHUB_OUTPUT"
           digest=$(sed -n 's/^digest=//p' <<< "$baseline")
-          image="ghcr.io/mertensiaos/mertensiaos@$digest"
-          sudo bash scripts/verify-release.sh "$image" containers-storage:localhost/mertensiaos:published-inventory
-          sudo podman run --rm --network=none --entrypoint /usr/bin/rpm localhost/mertensiaos:published-inventory \
-            -qa --qf $'%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n' \
-            | awk -F '\t' '$1 != "gpg-pubkey"' | sort > "$RUNNER_TEMP/published-rpms"
+          if [[ "$digest" == initial ]]; then
+            jq -r '.inputs.payload_inventory[]' build-inputs/lock.json > "$RUNNER_TEMP/published-rpms"
+          else
+            image="ghcr.io/mertensiaos/mertensiaos@$digest"
+            sudo bash scripts/verify-release.sh "$image" containers-storage:localhost/mertensiaos:published-inventory
+            sudo podman run --rm --network=none --entrypoint /usr/bin/rpm localhost/mertensiaos:published-inventory \
+              -qa --qf $'%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n' \
+              | awk -F '\t' '$1 != "gpg-pubkey"' | sort > "$RUNNER_TEMP/published-rpms"
+          fi
           if [[ "$(jq -r .bundle build-inputs/lock.json)" != local ]]; then
             python3 scripts/build-inputs.py check-retention >/dev/null
           fi

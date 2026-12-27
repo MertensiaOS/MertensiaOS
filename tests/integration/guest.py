@@ -261,7 +261,63 @@ def live_probe():
     }
 
 
-def install(send, sealed=False):
+def install_external_agent(recovery):
+    """Instrument only the mutable configuration on the disposable QEMU disk."""
+    run(
+        ["cryptsetup", "open", "--key-file=-", root_partition(True), "test-agent"],
+        input_text=recovery,
+    )
+    try:
+        with tempfile.TemporaryDirectory(dir="/run") as root:
+            run(["mount", "/dev/mapper/test-agent", root])
+            try:
+                [etc] = Path(root).glob("state/deploy/*/etc")
+                require(etc.resolve() == etc, "unexpected configuration path")
+                agent = etc / "mertensia-integration"
+                agent.mkdir()
+                shutil.copyfile(Path(__file__), agent / "agent.py")
+                shutil.copyfile(CONTRACT_PATH, agent / "contract.json")
+                shutil.copyfile(
+                    "/usr/share/mertensia-integration/brave_probe.py",
+                    agent / "brave_probe.py",
+                )
+                shutil.copyfile(
+                    "/usr/share/mertensia-integration/add_test_policy.py",
+                    agent / "add_test_policy.py",
+                )
+                (agent / "role").write_text("payload\n")
+                units = etc / "systemd/system"
+                name = "mertensia-integration.service"
+                for unit in (name, "mertensia-integration-brave.service"):
+                    text = (Path("/usr/lib/systemd/system") / unit).read_text()
+                    (units / unit).write_text(
+                        text.replace(
+                            "/usr/libexec/mertensia-integration-agent",
+                            "/etc/mertensia-integration/agent.py",
+                        ).replace(
+                            "/usr/share/mertensia-integration/brave_probe.py",
+                            "/etc/mertensia-integration/brave_probe.py",
+                        )
+                    )
+                (units / "multi-user.target.wants" / name).symlink_to("../" + name)
+                (units / "bootc-fetch-apply-updates.timer").symlink_to("/dev/null")
+                run(
+                    [
+                        "setfiles",
+                        "-r",
+                        str(etc.parent),
+                        "/etc/selinux/targeted/contexts/files/file_contexts",
+                        str(agent),
+                        str(units),
+                    ]
+                )
+            finally:
+                run(["umount", root])
+    finally:
+        run(["cryptsetup", "close", "test-agent"])
+
+
+def install(send, sealed=False, external_agent=False):
     live_probe()
     config = Path("/usr/lib/mertensia-installer/install.conf").read_text().splitlines()
     require(
@@ -344,6 +400,8 @@ def install(send, sealed=False):
             "installed volume retains an unexpected encryption keyslot",
         )
         if sealed:
+            if external_agent:
+                install_external_agent(recovery)
             # Force the real bootloader and systemd to exercise trial
             # confirmation, even for the first installation without an update.
             with tempfile.TemporaryDirectory(dir="/run") as esp:
@@ -1349,7 +1407,7 @@ def update_recovery_pause():
     }
 
 
-def reject_wrong_signer(image):
+def reject_wrong_signer(image, *, automatic=False):
     """Prove the same signed update is rejected when its signer is wrong."""
     require(role() == "payload", "signature rejection requires the installed system")
     require(
@@ -1402,23 +1460,27 @@ def reject_wrong_signer(image):
         try:
             # Preserve the inode's production SELinux label and file mode.
             path.write_text(json.dumps(policy) + "\n")
-            failed = subprocess.run(
-                ["bootc", "switch", "--enforce-container-sigpolicy", image],
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                timeout=2400,
-            )
-            require(
-                failed.returncode != 0
-                and any(reason in failed.stderr for reason in expected_rejections),
-                f"expected bootc to reject the incorrect signer, got exit {failed.returncode}: "
-                f"{failed.stderr.strip()[-4000:]}",
-            )
-            require(
-                status()["status"].get("staged") == staged_before,
-                "rejected update changed the staged deployment",
-            )
+            operations = [["bootc", "switch", "--enforce-container-sigpolicy", image]]
+            if automatic:
+                operations.append(["bootc", "upgrade", "--download-only"])
+            for operation in operations:
+                failed = subprocess.run(
+                    operation,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=2400,
+                )
+                require(
+                    failed.returncode != 0
+                    and any(reason in failed.stderr for reason in expected_rejections),
+                    f"expected bootc to reject the incorrect signer, got exit {failed.returncode}: "
+                    f"{failed.stderr.strip()[-4000:]}",
+                )
+                require(
+                    status()["status"].get("staged") == staged_before,
+                    "rejected update changed the staged deployment",
+                )
         finally:
             path.write_bytes(original)
     return {
@@ -1505,7 +1567,11 @@ def main():
                 if command == "probe":
                     result = live_probe()
                 elif command == "install":
-                    result = install(send, request.get("sealed", False))
+                    result = install(
+                        send,
+                        request.get("sealed", False),
+                        request.get("external_agent", False),
+                    )
                 elif command == "reseal":
                     result = reseal(
                         request["recovery_key"], request.get("check_trial", False)
@@ -1523,8 +1589,26 @@ def main():
                         request["password"],
                         check_wrong_password=request.get("check_wrong_password", False),
                     )
+                elif command == "trust-test-repository":
+                    require(
+                        role() == "payload" and sealed_boot(),
+                        "expected sealed test guest",
+                    )
+                    run(
+                        [
+                            "python3",
+                            "/etc/mertensia-integration/add_test_policy.py",
+                            "--image",
+                            request["image"],
+                            "--public-key-base64",
+                            request["public_key"],
+                        ]
+                    )
+                    result = {"test_policy_installed": True}
                 elif command == "reject-update":
-                    result = reject_wrong_signer(request["image"])
+                    result = reject_wrong_signer(
+                        request["image"], automatic=request.get("automatic", False)
+                    )
                 elif command == "persist-agent":
                     result = persist_agent()
                 elif command == "upgrade":

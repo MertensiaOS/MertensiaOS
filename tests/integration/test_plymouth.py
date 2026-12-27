@@ -28,6 +28,8 @@ class GraphicalPlymouthTests(unittest.TestCase):
         self.assertTrue(
             all("INTEGRATION_GRAPHICAL_BOOT=1" in command for command in overlays)
         )
+        installed = harness.qemu_command(args, Path("/tmp/run"), firmware, live=False)
+        self.assertEqual(installed[installed.index("-serial") + 1], "none")
         args.graphical_boot = False
         command = harness.qemu_command(args, Path("/tmp/run"), firmware, live=True)
         self.assertNotIn("-qmp", command)

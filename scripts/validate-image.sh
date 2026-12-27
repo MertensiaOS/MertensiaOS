@@ -19,12 +19,21 @@ DESKTOP_CHECKS="$(<"$ROOT_DIR/scripts/check-desktop-policy.py")"
 podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   set -o pipefail
   python3 -c "${8:?Missing desktop policy checks}" --setuid-only
-  bootc container lint --fatal-warnings --no-truncate
+  if test -f /usr/lib/mertensia/sealed/mok.der; then
+    # The validated source was split into a composefs root and one UKI.
+    # The ordinary lint and Plymouth checks require the unsplit kernel.
+    test -s /usr/lib/mertensia/sealed/pcr.pem
+    test -s /usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed
+    ukis=(/boot/EFI/Linux/*.efi)
+    test "${#ukis[@]}" -eq 1 && test -s "${ukis[0]}" || exit 1
+  else
+    bootc container lint --fatal-warnings --no-truncate
+    for initrd in /usr/lib/modules/*/initramfs.img; do
+      /usr/libexec/mertensia-check-plymouth-initrd "$initrd"
+    done
+  fi
   test "$(plymouth-set-default-theme)" = mertensia
   test "$(fc-match -f '%{file}' Figtree)" = /usr/share/fonts/mertensia/Figtree-Variable.ttf
-  for initrd in /usr/lib/modules/*/initramfs.img; do
-    /usr/libexec/mertensia-check-plymouth-initrd "$initrd"
-  done
   shopt -s nullglob
   for test_artifact in \
       /usr/lib/systemd/system/mertensia-integration* \

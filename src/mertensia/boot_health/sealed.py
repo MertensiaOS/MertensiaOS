@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import tempfile
 import time
 
 from . import backend as health
@@ -24,37 +23,8 @@ def digest(deployment):
     return value
 
 
-def replace_efi(directory, files):
-    """Stage every file on the ESP before replacing any active path."""
-    staged = {}
-    try:
-        for name, source in files.items():
-            target = directory / name
-            data = source.read_bytes()
-            if not data.startswith(b"MZ") or not target.is_file():
-                raise health.HealthError("Unexpected EFI boot layout")
-            if target.read_bytes() == data:
-                continue
-            with tempfile.NamedTemporaryFile(dir=directory, delete=False) as stream:
-                staged[target] = Path(stream.name)
-                stream.write(data)
-                stream.flush()
-                os.fsync(stream.fileno())
-        for target, temporary in staged.items():
-            os.replace(temporary, target)
-            fd = os.open(directory, os.O_DIRECTORY)
-            try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
-    finally:
-        for temporary in staged.values():
-            temporary.unlink(missing_ok=True)
-
-
 def system_esp():
-    # All three sources are in /usr on the UKI-authenticated composefs root.
-    # Never take an executable or certificate from a writable staging location.
+    # Compare the writable enrollment copy with the UKI-authenticated root.
     esp = Path(
         health.command(["bootctl", "--print-esp-path"], time.monotonic() + 10).strip()
     )
@@ -109,19 +79,34 @@ def arm_trial(status):
     )
 
 
-def refresh_esp():
-    esp = system_esp()
-    pairs = list(Path("/usr/lib/efi/shim").glob("*/EFI/fedora"))
-    if len(pairs) != 1:
-        raise health.HealthError("Expected one packaged shim and MokManager pair")
-    replace_efi(
-        esp / "EFI/BOOT",
-        {
-            "grubx64.efi": Path("/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed"),
-            "mmx64.efi": pairs[0] / "mmx64.efi",
-            "BOOTX64.EFI": pairs[0] / "shimx64.efi",
-        },
-    )
+def confirm_trial(esp, booted):
+    verity = booted["composefs"].get("verity", "")
+    if not re.fullmatch("[0-9a-f]{128}", verity):
+        raise health.HealthError("Invalid trial identity")
+    expected = ["uki", f"/EFI/Linux/bootc/bootc_composefs-{verity}.efi"]
+    directory = esp / "loader/entries"
+
+    def matching_entry():
+        matches = [
+            entry
+            for entry in directory.glob("bootc_*.conf")
+            if expected in [line.split() for line in entry.read_text().splitlines()]
+        ]
+        if len(matches) != 1:
+            raise health.HealthError("Cannot identify the selected trial")
+        return matches[0]
+
+    entry = matching_entry()
+    if "+" in entry.stem:
+        if not BOOT_COUNT.exists():
+            raise health.HealthError("Missing boot counter for active trial")
+        subprocess.run(
+            ["/usr/lib/systemd/systemd-bless-boot", "good"], check=True, timeout=20
+        )
+        if matching_entry().name != entry.stem.split("+")[0] + ".conf":
+            raise health.HealthError("Trial counter was not cleared")
+    # An interruption after blessing but before saving STATE is recoverable.
+    print("Confirmed sealed boot trial", flush=True)
 
 
 def accept_boot():
@@ -157,18 +142,15 @@ def accept_boot():
         health.atomic_json(STATE, {"healthy": good, "pending": current})
         subprocess.run(["systemctl", "--no-block", "reboot"], check=True, timeout=10)
         raise
-    refresh_esp()
-    # Confirm only the entry selected by systemd-boot. Its EFI variable is
-    # absent on ordinary boots, including automatic fallback.
-    if BOOT_COUNT.exists():
-        subprocess.run(
-            ["/usr/lib/systemd/systemd-bless-boot", "good"], check=True, timeout=20
-        )
-        print("Confirmed sealed boot trial", flush=True)
+    # Never replace shared firmware executables as part of an OS trial.
+    # Both deployments depend on the chain installed by the trusted ISO.
+    esp = system_esp()
+    if state.get("trial") == current or BOOT_COUNT.exists():
+        confirm_trial(esp, status["booted"])
     exhausted = (
         state.get("trial")
         and current == good
-        and any((system_esp() / "loader/entries").glob("bootc_*+0-*.conf"))
+        and any((esp / "loader/entries").glob("bootc_*+0-*.conf"))
     )
     if (state.get("pending") or exhausted) and current == good:
         boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
@@ -182,4 +164,7 @@ def accept_boot():
                 "restored_image_digest": current,
             },
         )
+    if current == good and state.get("trial") and not exhausted:
+        # A manual fallback before exhaustion must retain the trial record.
+        return
     health.atomic_json(STATE, {"healthy": current})

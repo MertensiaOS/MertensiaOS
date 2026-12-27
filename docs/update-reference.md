@@ -38,6 +38,12 @@ staged deployments, queued manual rollbacks and digest pins. Local development
 references and references without container signature policy enforcement are
 skipped. Live installers and direct development VM images mask the updater.
 
+If a sealed download loses power before bootc records its signed origin, the
+next attempt requires a matching saved download intent and authenticates the
+exact manifest again under the installed signature policy. This can require
+another full image download. A mismatched origin, digest or signature prevents
+activation.
+
 Failed checks leave the running deployment in place. Inspect the status and
 journal before starting a new attempt.
 

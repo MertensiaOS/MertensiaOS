@@ -63,7 +63,7 @@ jobs:
             version="${VERSION_ID:?Missing OS VERSION_ID}.$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER:?}.${GITHUB_RUN_ATTEMPT:?}"
           fi
           if [[ "${DESKTOP:-gnome}" == plasma ]]; then version="plasma-$version"; fi
-          if [[ ! "$version" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$version" == latest || "$version" == testing || "$version" == plasma-latest || "$version" == plasma-testing ]]; then
+          if [[ ${#version} -gt 121 || ! "$version" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$version" == latest || "$version" == testing || "$version" == plasma-latest || "$version" == plasma-testing || "$version" == parent-* || "$version" == plasma-parent-* ]]; then
             echo "Expected a valid container tag other than latest or testing" >&2
             exit 2
           fi
@@ -184,15 +184,6 @@ jobs:
             MERTENSIA_TEST_SIGNING_KEY="$RUNNER_TEMP/release-fixture.key" \
             MERTENSIA_TEST_PUBLIC_KEY="$RUNNER_TEMP/release-fixture.pub" \
             bash scripts/publish-image.sh --candidate localhost/mertensiaos:release "$CANDIDATE_VERSION"
-      - name: Gate on exact signed baseline to candidate upgrade and rollback
-        env:
-          CANDIDATE: ${{ steps.candidate.outputs.image }}
-          BASELINE: ${{ steps.baseline.outputs.digest }}
-        run: |
-          sudo bash scripts/test-iso.sh --build --base-image localhost/mertensiaos:release \
-            --upgrade-image "$CANDIDATE" --require-upgrade --upgrade-public-key "$RUNNER_TEMP/release-fixture.pub" \
-            --production-upgrade-from "ghcr.io/mertensiaos/mertensiaos@$BASELINE" \
-            --work-dir "$RUNNER_TEMP/mertensia-channel-test" --junit "$RUNNER_TEMP/mertensia-channel-test/junit.xml"
       - name: Collect test diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -202,9 +193,6 @@ jobs:
             ${{ runner.temp }}/mertensia-release-test/result.json
             ${{ runner.temp }}/mertensia-release-test/junit.xml
             ${{ runner.temp }}/mertensia-release-test/*.log
-            ${{ runner.temp }}/mertensia-channel-test/result.json
-            ${{ runner.temp }}/mertensia-channel-test/junit.xml
-            ${{ runner.temp }}/mertensia-channel-test/*.log
           if-no-files-found: warn
       - name: Remove disposable credentials
         if: always()
@@ -221,7 +209,7 @@ jobs:
       needs.acceptance.outputs.plasma_ready == 'true'
     env:
       DESKTOP: plasma
-      RELEASE_VERSION: ${{ needs.acceptance.outputs.plasma_version }}
+      RELEASE_VERSION: parent-${{ needs.acceptance.outputs.plasma_version }}
       TESTED_DIGEST: ${{ needs.acceptance.outputs.plasma_digest }}
       TEST_PUBLIC_KEY: ${{ needs.acceptance.outputs.plasma_public_key }}
     permissions: &publication_permissions
@@ -268,63 +256,17 @@ jobs:
         env:
           REGISTRY_AUTH_FILE: /root/.docker/config.json
         run: sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_WORKFLOW_REF,GITHUB_OUTPUT,REGISTRY_AUTH_FILE env MERTENSIA_TEST_PUBLIC_KEY="$RUNNER_TEMP/release-fixture.pub" bash scripts/publish-image.sh localhost/mertensiaos:release "$RELEASE_VERSION" "$TESTED_DIGEST"
-      - name: Build installer and metadata from verified candidate
-        if: inputs.build_iso
-        env:
-          REGISTRY_AUTH_FILE: /root/.docker/config.json
-          RELEASE_IMAGE: ${{ steps.publish.outputs.image }}
-          RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
-        run: |
-          sudo env "MERTENSIA_BUILD_MODE=production" "MERTENSIA_PAYLOAD_IMAGE=$RELEASE_IMAGE" "MERTENSIA_DESKTOP=$DESKTOP" bash scripts/iso-image.sh
-          sudo python3 scripts/release-channel.py metadata "$RELEASE_DIGEST" output/installer/release.json
-          source scripts/installer-payload.sh
-          MERTENSIA_DESKTOP="$DESKTOP" MERTENSIA_PAYLOAD_IMAGE="$RELEASE_IMAGE" installer_images
-          payload="$(installer_payload_ref production "$RELEASE_IMAGE")"
-          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_STEP_SUMMARY,REGISTRY_AUTH_FILE,TESTED_DIGEST,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
-            bash scripts/publish-evidence.sh installer "$DESKTOP" "$RELEASE_VERSION" "$payload" "$INSTALLER_IMAGE"
-          sudo chown -R "$(id -u):$(id -g)" output/installer
-          (cd output/installer && sha256sum mertensiaos*installer.iso release.json EVIDENCE > SHA256SUMS)
-      - name: Sign installer checksums
-        if: inputs.build_iso
-        run: |
-          cosign sign-blob --yes --bundle output/installer/SHA256SUMS.sigstore.json output/installer/SHA256SUMS
-          bash scripts/verify-release.sh --checksums output/installer/SHA256SUMS
-          (cd output/installer && sha256sum --check SHA256SUMS)
-      - name: Save installer and signed checksums
-        if: inputs.build_iso
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mertensiaos-${{ env.RELEASE_VERSION }}
-          path: |
-            output/installer/mertensiaos*installer.iso
-            output/installer/release.json
-            output/installer/EVIDENCE
-            output/installer/SHA256SUMS
-            output/installer/SHA256SUMS.sigstore.json
-          compression-level: 0
-          retention-days: 30
-      - name: Promote passing candidate to testing
-        env:
-          RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
-          REGISTRY_AUTH_FILE: /root/.docker/config.json
-        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py testing "$RELEASE_DIGEST" --desktop "$DESKTOP"
-      - name: Promote the same passing digest to latest
-        env:
-          RELEASE_DIGEST: ${{ steps.publish.outputs.digest }}
-          REGISTRY_AUTH_FILE: /root/.docker/config.json
-        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py latest "$RELEASE_DIGEST" --desktop "$DESKTOP"
       - name: Remove registry credentials
         if: always()
         run: sudo rm -f /root/.docker/config.json
   release:
-    # The first Plasma release promotes against GNOME's existing stable baseline.
-    needs: [acceptance, release_plasma]
+    needs: acceptance
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       needs.acceptance.outputs.gnome_ready == 'true'
     env:
       DESKTOP: gnome
-      RELEASE_VERSION: ${{ needs.acceptance.outputs.gnome_version }}
+      RELEASE_VERSION: parent-${{ needs.acceptance.outputs.gnome_version }}
       TESTED_DIGEST: ${{ needs.acceptance.outputs.gnome_digest }}
       TEST_PUBLIC_KEY: ${{ needs.acceptance.outputs.gnome_public_key }}
     permissions: *publication_permissions
@@ -354,3 +296,183 @@ jobs:
     uses: ./.github/workflows/boot-signing.yml
     with:
       digest: ${{ needs.release_plasma.outputs.published_digest }}
+  verify_gnome:
+    needs: [release, seal_gnome]
+    if: "!cancelled() && needs.seal_gnome.result == 'success'"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    env:
+      DESKTOP: gnome
+      ARCHIVE_HASH: ${{ needs.seal_gnome.outputs.archive_hash }}
+      ARTIFACT: ${{ needs.seal_gnome.outputs.artifact }}
+      SOURCE_DIGEST: ${{ needs.release.outputs.published_digest }}
+    outputs: &sealed_outputs
+      digest: ${{ steps.test.outputs.digest }}
+      public_key: ${{ steps.test.outputs.public_key }}
+    steps: &sealed_verification
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.4
+          install-dir: /usr/local/bin
+          use-sudo: 'true'
+      - name: Download the signed archive from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -n "$ARTIFACT" -D "$RUNNER_TEMP/archive"
+          [[ "$ARCHIVE_HASH" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$ARCHIVE_HASH" "$RUNNER_TEMP/archive/sealed.oci" | sha256sum -c
+      - name: Prepare disposable release VM
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman skopeo qemu-system-x86 qemu-utils ovmf swtpm xorriso python3-virt-firmware
+          sudo install -d -m 0700 /root/.docker
+          printf '%s' "$GHCR_TOKEN" | sudo podman login --authfile /root/.docker/config.json ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Verify exact sealed payload and previous release in KVM
+        id: test
+        run: bash scripts/test-sealed-release.sh
+      - name: Remove disposable credentials
+        if: always()
+        run: sudo rm -f /root/.docker/config.json "$RUNNER_TEMP/sealed-key.key"
+  publish_sealed_gnome:
+    needs: [acceptance, release, seal_gnome, verify_gnome]
+    if: "!cancelled() && needs.verify_gnome.result == 'success' && github.ref == 'refs/heads/main'"
+    environment: release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    permissions: *publication_permissions
+    env:
+      DESKTOP: gnome
+      SOURCE_DIGEST: ${{ needs.release.outputs.published_digest }}
+      RELEASE_VERSION: ${{ needs.acceptance.outputs.gnome_version }}
+      SIGNED_DIGEST: ${{ needs.seal_gnome.outputs.manifest_digest }}
+      TESTED_DIGEST: ${{ needs.verify_gnome.outputs.digest }}
+      TEST_PUBLIC_KEY: ${{ needs.verify_gnome.outputs.public_key }}
+    steps: &sealed_publication
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.4
+          install-dir: /usr/local/bin
+          use-sudo: 'true'
+      - name: Install publication tools
+        run: sudo apt-get update && sudo apt-get install -y podman skopeo xorriso python3
+      - name: Authenticate registry and import the tested image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          [[ "$TESTED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$TESTED_DIGEST" == "$SIGNED_DIGEST" ]]
+          test -n "$TEST_PUBLIC_KEY"
+          printf '%s' "$TEST_PUBLIC_KEY" | base64 -d > "$RUNNER_TEMP/release-fixture.pub"
+          sudo install -d -m 0700 /root/.docker
+          printf '%s' "$GHCR_TOKEN" | sudo podman login --authfile /root/.docker/config.json ghcr.io --username "$GHCR_USER" --password-stdin
+          sudo env MERTENSIA_TEST_PUBLIC_KEY="$RUNNER_TEMP/release-fixture.pub" \
+            bash scripts/verify-release.sh --fixture "ghcr.io/mertensiaos/mertensiaos-integration@$TESTED_DIGEST" \
+            containers-storage:localhost/mertensiaos:release
+      - name: Publish and check signed payload evidence
+        env:
+          REGISTRY_AUTH_FILE: /root/.docker/config.json
+        run: |
+          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_STEP_SUMMARY,REGISTRY_AUTH_FILE,TESTED_DIGEST,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
+            bash scripts/publish-evidence.sh payload "$DESKTOP" "$RELEASE_VERSION" localhost/mertensiaos:release
+      - name: Sign the verified sealed manifest under the production identity
+        id: sealed
+        env:
+          REGISTRY_AUTH_FILE: /root/.docker/config.json
+        run: |
+          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_WORKFLOW_REF,GITHUB_OUTPUT,REGISTRY_AUTH_FILE env MERTENSIA_TEST_PUBLIC_KEY="$RUNNER_TEMP/release-fixture.pub" bash scripts/publish-image.sh --sealed localhost/mertensiaos:release "$RELEASE_VERSION" "$TESTED_DIGEST"
+      - name: Build installer and metadata from verified candidate
+        if: inputs.build_iso
+        env:
+          REGISTRY_AUTH_FILE: /root/.docker/config.json
+          RELEASE_IMAGE: ${{ steps.sealed.outputs.image }}
+          RELEASE_DIGEST: ${{ steps.sealed.outputs.digest }}
+        run: |
+          prefix=
+          if [[ "$DESKTOP" == plasma ]]; then prefix=plasma-; fi
+          sudo env MERTENSIA_BOOT_LAYOUT=sealed-composefs "MERTENSIA_INSTALLER_BASE_IMAGE=ghcr.io/mertensiaos/mertensiaos@$SOURCE_DIGEST" \
+            "MERTENSIA_TARGET_IMAGE=ghcr.io/mertensiaos/mertensiaos:${prefix}latest" "MERTENSIA_BUILD_MODE=production" "MERTENSIA_PAYLOAD_IMAGE=$RELEASE_IMAGE" "MERTENSIA_DESKTOP=$DESKTOP" bash scripts/iso-image.sh
+          sudo python3 scripts/release-channel.py metadata "$RELEASE_DIGEST" output/installer/release.json
+          source scripts/installer-payload.sh
+          MERTENSIA_DESKTOP="$DESKTOP" MERTENSIA_PAYLOAD_IMAGE="$RELEASE_IMAGE" installer_images
+          payload="$(installer_payload_ref production "$RELEASE_IMAGE")"
+          sudo --preserve-env=ACTIONS_ID_TOKEN_REQUEST_TOKEN,ACTIONS_ID_TOKEN_REQUEST_URL,GITHUB_ACTIONS,GITHUB_STEP_SUMMARY,REGISTRY_AUTH_FILE,TESTED_DIGEST,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT \
+            bash scripts/publish-evidence.sh installer "$DESKTOP" "$RELEASE_VERSION" "$payload" "$INSTALLER_IMAGE"
+          sudo chown -R "$(id -u):$(id -g)" output/installer
+          (cd output/installer && sha256sum mertensiaos*installer.iso release.json EVIDENCE > SHA256SUMS)
+      - name: Sign installer checksums
+        if: inputs.build_iso
+        run: |
+          cosign sign-blob --yes --bundle output/installer/SHA256SUMS.sigstore.json output/installer/SHA256SUMS
+          bash scripts/verify-release.sh --checksums output/installer/SHA256SUMS
+          (cd output/installer && sha256sum --check SHA256SUMS)
+      - name: Save installer and signed checksums
+        if: inputs.build_iso
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mertensiaos-${{ env.RELEASE_VERSION }}
+          path: |
+            output/installer/mertensiaos*installer.iso
+            output/installer/release.json
+            output/installer/EVIDENCE
+            output/installer/SHA256SUMS
+            output/installer/SHA256SUMS.sigstore.json
+          compression-level: 0
+          retention-days: 30
+      - name: Promote passing candidate to testing
+        env:
+          RELEASE_DIGEST: ${{ steps.sealed.outputs.digest }}
+          REGISTRY_AUTH_FILE: /root/.docker/config.json
+        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py testing "$RELEASE_DIGEST" --desktop "$DESKTOP"
+      - name: Promote the same passing digest to latest
+        env:
+          RELEASE_DIGEST: ${{ steps.sealed.outputs.digest }}
+          REGISTRY_AUTH_FILE: /root/.docker/config.json
+        run: sudo --preserve-env=REGISTRY_AUTH_FILE python3 scripts/release-channel.py latest "$RELEASE_DIGEST" --desktop "$DESKTOP"
+      - name: Remove registry credentials
+        if: always()
+        run: sudo rm -f /root/.docker/config.json
+  verify_plasma:
+    needs: [release_plasma, seal_plasma]
+    if: "!cancelled() && needs.seal_plasma.result == 'success'"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    env:
+      DESKTOP: plasma
+      ARCHIVE_HASH: ${{ needs.seal_plasma.outputs.archive_hash }}
+      ARTIFACT: ${{ needs.seal_plasma.outputs.artifact }}
+      SOURCE_DIGEST: ${{ needs.release_plasma.outputs.published_digest }}
+    outputs: *sealed_outputs
+    steps: *sealed_verification
+  publish_sealed_plasma:
+    needs: [acceptance, release_plasma, seal_plasma, verify_plasma]
+    if: "!cancelled() && needs.verify_plasma.result == 'success' && github.ref == 'refs/heads/main'"
+    environment: release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    permissions: *publication_permissions
+    env:
+      DESKTOP: plasma
+      SOURCE_DIGEST: ${{ needs.release_plasma.outputs.published_digest }}
+      RELEASE_VERSION: ${{ needs.acceptance.outputs.plasma_version }}
+      SIGNED_DIGEST: ${{ needs.seal_plasma.outputs.manifest_digest }}
+      TESTED_DIGEST: ${{ needs.verify_plasma.outputs.digest }}
+      TEST_PUBLIC_KEY: ${{ needs.verify_plasma.outputs.public_key }}
+    steps: *sealed_publication

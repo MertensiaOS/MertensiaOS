@@ -110,6 +110,8 @@ hash=$(digest "$(<"$work/base")")
 cmdline="root=gpt-auto rw"
 if [[ ${MERTENSIA_TEST_SERIAL:-0} == 1 ]]; then
     cmdline+=" console=tty0 console=ttyS0,115200n8 rd.plymouth=0 plymouth.enable=0"
+else
+    cmdline+=" quiet rhgb"
 fi
 printf '%s composefs.digest=v1-sha512-12:%s\n' "$cmdline" "$hash" > "$work/cmdline"
 python3 "$builder" --require-fs-verity --stub "$stub" \

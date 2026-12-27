@@ -31,7 +31,7 @@ unencrypted and uses a separate initramfs.
 | `MERTENSIA_BUILD_MODE`      | `development`; set `production` for a signed release                                                               |
 | `MERTENSIA_PAYLOAD_IMAGE`   | `localhost/mertensiaos:base`; production requires an official GHCR digest                                          |
 | `MERTENSIA_INSTALLER_IMAGE` | `localhost/mertensiaos:installer`                                                                                  |
-| `MERTENSIA_TARGET_IMAGE`    | Development: payload reference; production: `ghcr.io/mertensiaos/mertensiaos:latest`                               |
+| `MERTENSIA_TARGET_IMAGE`    | Development: payload reference; production: the desktop’s sealed channel                                           |
 | `MERTENSIA_SKIP_BASE_BUILD` | `1` reuses an existing development payload                                                                         |
 | `MERTENSIA_BUILD_JOBS`      | `4` independent container build stages in parallel; use `1` on memory-constrained builders                         |
 | `MERTENSIA_BUILDER_IMAGE`   | Image Builder from the lock. Development builds may override it                                                    |
@@ -81,6 +81,7 @@ the installed update target:
 ```sh
 sudo env MERTENSIA_BUILD_MODE=production \
   MERTENSIA_PAYLOAD_IMAGE=ghcr.io/mertensiaos/mertensiaos@sha256:REPLACE_WITH_64_HEX_DIGEST \
+  MERTENSIA_INSTALLER_BASE_IMAGE=ghcr.io/mertensiaos/mertensiaos@sha256:REPLACE_WITH_UNSPLIT_SOURCE_DIGEST \
   MERTENSIA_TARGET_IMAGE=ghcr.io/mertensiaos/mertensiaos:latest \
   bash scripts/iso-image.sh
 ```
@@ -182,9 +183,9 @@ printed SHA-256 certificate fingerprint for enrollment. This process does not
 publish an image or sign the OCI manifest.
 
 The sealed build masks `bootloader-update.service`. Fedora's bootupd does not
-manage the owner-signed systemd-boot installed behind shim. After successful
-desktop checks, the sealed health service refreshes the ESP from the verified
-deployment. See [sealed boot recovery](recovery.md#sealed-boot-trials).
+manage the owner-signed systemd-boot installed behind shim. OS updates preserve
+the shared EFI executables. See
+[sealed boot recovery](recovery.md#sealed-boot-trials).
 
 To test a copy of the signed UKI from `/boot/EFI/Linux/`, install Python
 `pefile` and run the following check. It verifies the original signature,

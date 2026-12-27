@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 from mertensia.boot_health.backend import (
     TRUST,
@@ -182,7 +183,9 @@ def unmetered_network():
 def skip_reason(status):
     if recovery_pending():
         return "Automatic OS updates are paused after recovery; run sudo mertensia-update resume"
-    if status.get("staged") and not tracked_download(status):
+    if status.get("staged") and not (
+        tracked_download(status) or interrupted_download(status)
+    ):
         return "An OS deployment is already staged"
     if status.get("rollbackQueued"):
         return "A manual rollback is queued"
@@ -261,6 +264,46 @@ def tracked_download(status):
         and read_record(STATE / "download-intent.json")
         == download_intent(booted, reference)
     )
+
+
+def interrupted_download(status):
+    booted = status["booted"]
+    reference = official_reference(booted)
+    staged = status.get("staged") or {}
+    target = (staged.get("image") or {}).get("image") or {}
+    return (
+        sealed_boot()
+        and reference is not None
+        and staged.get("downloadOnly") is True
+        and target.get("transport") == "registry"
+        and target.get("image") == reference
+        and target.get("signature") is None
+        and read_record(STATE / "download-intent.json")
+        == download_intent(booted, reference)
+    )
+
+
+def authenticate_download(staged, reference):
+    # A saved intent identifies our transaction but proves nothing about
+    # the signature. Check the immutable manifest under bootc's own policy.
+    repository = reference.rsplit("/", 1)
+    repository[-1] = repository[-1].split(":", 1)[0]
+    image = "/".join(repository) + "@" + deployment_digest(staged)
+    with tempfile.TemporaryDirectory(dir=STATE) as destination:
+        command(
+            [
+                "skopeo",
+                "--policy",
+                "/etc/containers/mertensia-bootc-policy.json",
+                "copy",
+                "--src-no-creds",
+                "--preserve-digests",
+                "--remove-signatures",
+                "docker://" + image,
+                "dir:" + destination,
+            ],
+            timeout=3600,
+        )
 
 
 def ostree_release_config(deployment):
@@ -395,9 +438,12 @@ def stage_official(status, reference):
     if rollback and official_reference(rollback):
         remember_release(rollback)
     intent = STATE / "download-intent.json"
-    atomic_json(intent, download_intent(booted, reference), mode=0o600)
-    bootc_upgrade("--download-only")
-    status = bootc_status()
+    if interrupted_download(status):
+        authenticate_download(status["staged"], reference)
+    else:
+        atomic_json(intent, download_intent(booted, reference), mode=0o600)
+        bootc_upgrade("--download-only")
+        status = bootc_status()
     if status.get("staged"):
         staged = status["staged"]
         if (

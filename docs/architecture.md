@@ -125,9 +125,10 @@ compares the confirmed disk snapshot in `--expected-disk` with the selected
 device and rechecks the kernel disk sequence before erasure. A missing sequence
 or changed identity stops installation.
 
-The installed system uses a LUKS root volume with TPM unlock bound to Secure
-Boot PCR 7 and a separate root recovery key. systemd-homed manages encrypted
-user homes, which unlock with their account passwords.
+The owner enrolls the boot certificate through MokManager and unlocks the LUKS
+root volume with the recovery key on first boot. Optional TPM unlock binds PCRs
+7, 12 and 13 and requires a signed PCR 11 policy. systemd-homed manages
+encrypted user homes, which unlock with their account passwords.
 
 Installer helpers emit newline-delimited JSON events. Installation retains its
 temporary LUKS key until the UI sends `confirm-recovery` on stdin and unlock/key

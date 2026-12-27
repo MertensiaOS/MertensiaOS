@@ -82,6 +82,7 @@ class InstallerFailureTests(unittest.TestCase):
             with self.subTest(allowed=allowed, recommended=recommended):
                 icon, status = mock.Mock(), mock.Mock()
                 window = SimpleNamespace(
+                    recovery_key_only=mock.Mock(),
                     requirement_rows={"memory_ok": (icon, status)},
                     requirements_heading=mock.Mock(),
                     requirements_label=mock.Mock(),
@@ -115,6 +116,14 @@ class InstallerFailureTests(unittest.TestCase):
                         "Add memory",
                         window.requirements_label.set_text.call_args.args[0],
                     )
+
+    def test_sealed_installs_defer_unlock_choice_until_first_boot(self):
+        for sealed in (True, False):
+            window = mock.Mock(requirement_rows={})
+            self.ui.InstallerWindow._probe_done(
+                window, {"ok": True, "sealed_composefs": sealed}
+            )
+            window.recovery_key_only.set_visible.assert_called_once_with(not sealed)
 
     def test_failure_is_persistent_and_preserves_original_details(self):
         window = SimpleNamespace(
