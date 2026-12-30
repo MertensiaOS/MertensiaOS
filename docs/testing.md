@@ -131,7 +131,9 @@ On a cold boot after rollback, reading the deployment metadata can take several
 seconds. The sealed health service allows up to 20 seconds for the initial
 `bootc status --json` query. A timeout fails the check before the service can
 confirm the trial or change the recorded healthy deployment. Other desktop
-probes retain their five-second command limit and shared deadline.
+probes retain their five-second command limit and shared deadline. The guest
+allows 270 seconds for sealed boot health, including 30 seconds beyond the
+service timeout for startup and polling.
 
 The harness repeats recovery and enrollment with a replacement TPM. For an
 update test use a distinct sealed fixture signed by the same disposable keys.

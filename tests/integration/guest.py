@@ -635,7 +635,10 @@ def health_fixture():
 
 def boot_health():
     require(role() == "payload", "health inspection requires the installed test system")
-    deadline = time.monotonic() + 180
+    # The sealed unit has a 240s start timeout. Allow an additional 30s for
+    # startup ordering and polling during cold rollback boots.
+    timeout = 270 if sealed_boot() else 180
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         output = run(
             ["systemctl", "show", HEALTH_UNIT, "--property=ActiveState,Result"],
@@ -697,7 +700,7 @@ def boot_health():
                 **boot_identity(),
             }
         time.sleep(1)
-    raise RuntimeError("Greenboot did not settle within 180 seconds")
+    raise RuntimeError(f"Greenboot did not settle within {timeout} seconds")
 
 
 def recovery_event():

@@ -24,6 +24,30 @@ class HarnessTests(unittest.TestCase):
     def args(self, *arguments):
         return harness.parser().parse_args(arguments)
 
+    def test_sealed_recovery_can_finish_after_the_old_health_deadline(self):
+        with (
+            mock.patch.object(guest, "role", return_value="payload"),
+            mock.patch.object(guest, "sealed_boot", return_value=True),
+            mock.patch.object(guest.time, "monotonic", side_effect=[0, 1, 241]),
+            mock.patch.object(guest.time, "sleep"),
+            mock.patch.object(
+                guest,
+                "run",
+                side_effect=[
+                    "ActiveState=activating",
+                    "ActiveState=active\nResult=success",
+                    "rollback complete",
+                ],
+            ),
+            mock.patch.object(
+                guest, "boot_identity", return_value={"digest": "original"}
+            ),
+            mock.patch.object(Path, "read_text", return_value="boot-id"),
+        ):
+            result = guest.boot_health()
+        self.assertTrue(result["healthy"])
+        self.assertEqual(result["digest"], "original")
+
     def test_management_denial_requires_the_specific_helper_error(self):
         request = {
             "username": guest.ROTATION_ACCOUNT,
