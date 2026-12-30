@@ -6,10 +6,16 @@ from pathlib import Path
 import pwd
 
 from .backend import EVENT, atomic_json
+from mertensia.accounts import capacity
+from mertensia.accounts.validation import RequestError
 from mertensia.updates.backend import BOOT_ID, STATUS
 
 
 MESSAGE = "MertensiaOS restored the previous OS version because an update could not start correctly."
+STORAGE_MESSAGE = (
+    "There may not be enough disk space to unlock another encrypted home. "
+    "Sign out before another user signs in. Ask an administrator to check storage."
+)
 UPDATE_MESSAGE = "An OS update is ready. Restart when convenient."
 PAUSED_MESSAGE = "Automatic OS updates are paused. Open OS Updates in Mertensia System to review and resume them."
 
@@ -82,6 +88,11 @@ def send_notification(message, notification_ids=None):
     # A synchronous reply confirms the daemon accepted this notification. Keep
     # the event pending when the session bus or notification service is absent.
     connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    title = "OS update ready" if message == UPDATE_MESSAGE else "OS update recovery"
+    actions = ["default", "Open OS Updates"]
+    if message == STORAGE_MESSAGE:
+        title = "Low space for encrypted homes"
+        actions = []
     reply = connection.call_sync(
         "org.freedesktop.Notifications",
         "/org/freedesktop/Notifications",
@@ -95,11 +106,9 @@ def send_notification(message, notification_ids=None):
                 "software-update-available-symbolic"
                 if message == UPDATE_MESSAGE
                 else "dialog-warning-symbolic",
-                "OS update ready"
-                if message == UPDATE_MESSAGE
-                else "OS update recovery",
+                title,
                 message,
-                ["default", "Open OS Updates"],
+                actions,
                 {"desktop-entry": GLib.Variant("s", "org.mertensia.System")},
                 -1,
             ),
@@ -144,11 +153,13 @@ def main():
         flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
     )
     notification_ids = set()
+    storage_checked = False
 
     def send(message):
         send_notification(message, notification_ids)
 
     def attempt(*_):
+        nonlocal storage_checked
         try:
             deliver(EVENT, seen, send)
         except (OSError, ValueError, GLib.Error):
@@ -157,6 +168,13 @@ def main():
             deliver_update(STATUS, update_seen, send)
         except (OSError, ValueError, GLib.Error):
             pass
+        if not storage_checked:
+            try:
+                if capacity.overcommitted():
+                    send_notification(STORAGE_MESSAGE)
+                storage_checked = True
+            except (OSError, RequestError, GLib.Error):
+                pass  # Retry after a concurrent activation or late session bus.
         return GLib.SOURCE_CONTINUE
 
     def activate(application):

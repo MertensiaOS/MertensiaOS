@@ -1,0 +1,9 @@
+[Unit]
+Description=Expand active encrypted homes with low free space
+ConditionPathExists=/var/lib/mertensia/firstboot-complete
+Wants=systemd-homed.service
+After=systemd-homed.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/mertensia-home-storage

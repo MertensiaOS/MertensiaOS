@@ -248,6 +248,18 @@
     "/usr/libexec/mertensia-accounts-helper"
   ],
   [
+    "system/bin/mertensia-home-storage",
+    "/usr/libexec/mertensia-home-storage"
+  ],
+  [
+    "system/config/systemd/mertensia-home-storage.service",
+    "/usr/lib/systemd/system/mertensia-home-storage.service"
+  ],
+  [
+    "system/config/systemd/mertensia-home-storage.timer",
+    "/usr/lib/systemd/system/mertensia-home-storage.timer"
+  ],
+  [
     "system/bin/mertensia-sync-login-users",
     "/usr/libexec/mertensia-sync-login-users"
   ],

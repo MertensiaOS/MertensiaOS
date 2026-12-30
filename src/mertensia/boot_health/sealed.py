@@ -112,9 +112,11 @@ def confirm_trial(esp, booted):
 def accept_boot():
     if not health.sealed_boot():
         raise health.HealthError("Expected sealed boot")
-    status = json.loads(
-        health.command(["bootc", "status", "--json"], time.monotonic() + 10)
-    )["status"]
+    # Reading deployment metadata on a cold rollback boot can exceed the
+    # five-second probe budget. Keep this one-shot read bounded independently.
+    status = json.loads(health.command(["bootc", "status", "--json"], timeout=20))[
+        "status"
+    ]
     current = digest(status["booted"])
     if status["booted"]["composefs"]["missingVerityAllowed"] is not False:
         raise health.HealthError("Expected strict composefs verification")

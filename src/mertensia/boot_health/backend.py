@@ -27,16 +27,17 @@ class HealthError(RuntimeError):
     pass
 
 
-def command(argv, deadline):
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
+def command(argv, deadline=None, *, timeout=5):
+    if deadline is not None:
+        timeout = min(timeout, deadline - time.monotonic())
+    if timeout <= 0:
         raise HealthError("health-check deadline reached")
     try:
-        result = subprocess.run(
-            argv, capture_output=True, text=True, timeout=min(5, remaining)
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise HealthError(f"{argv[0]} unavailable or timed out") from error
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise HealthError(f"{argv[0]} timed out after {timeout:g}s") from error
+    except OSError as error:
+        raise HealthError(f"{argv[0]} unavailable") from error
     if result.returncode:
         # Never copy command output, account records or home metadata into logs.
         raise HealthError(f"{argv[0]} exited with status {result.returncode}")

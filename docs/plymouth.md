@@ -56,10 +56,16 @@ sudo bash scripts/test-iso.sh --build --graphical-boot \
   --work-dir /var/tmp/mertensia-graphical
 ```
 
-The graphical run uses a fresh TPM to force the recovery prompt, enters the
-saved key through QMP and saves `plymouth-*.ppm` captures. Build any prebuilt
+The graphical run uses a fresh TPM to force the recovery prompt. It checks that
+the entry stays visible across two frames before sending the key once through
+QMP. The harness sends explicit key presses and releases, including Shift for
+uppercase letters. It saves `plymouth-*.ppm` captures. Build any prebuilt
 integration ISO with the same flag. The smoke workflow calls this option
 `graphical_boot`.
+
+During automatic rollback, a failed desktop can reboot while the splash is still
+visible. The harness observes each boot and checks for the graphical handoff on
+the healthy deployment after verifying its digest.
 
 On hardware or a graphical VM (`--display gtk`), also check:
 

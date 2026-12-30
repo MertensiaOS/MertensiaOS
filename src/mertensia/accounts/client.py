@@ -13,8 +13,9 @@ import subprocess
 
 import dbus
 
+from .permissions import local_permissions
 from .validation import RequestError, validate_password
-from . import passwords
+from . import capacity, passwords
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,28 @@ class Account:
     language: str
     avatar: str
     state: str
+    storage: str = ""
+    expandable: bool = False
+
+
+def storage_status(username: str, record: dict, active: bool) -> tuple[str, bool]:
+    if record.get("storage") != "luks":
+        return "", False
+    if not capacity.managed(username, record):
+        return "Unmanaged home. Check system disk space before switching users.", False
+    try:
+        size = (capacity.HOME_ROOT / (username + ".home")).lstat().st_size
+        description = f"{size / capacity.GIB:g} GiB reserved"
+        if active:
+            fs = os.statvfs(capacity.HOME_ROOT / username)
+            free = fs.f_bavail * fs.f_frsize
+            description += f" · {free / capacity.GIB:.1f} GiB available"
+    except OSError:
+        description = "Managed home"
+    return (
+        description + ". Expands when space is low if the system disk allows.",
+        active,
+    )
 
 
 def current_identity() -> Identity:
@@ -124,17 +147,23 @@ class AccountsClient:
             # AccountsService resolves homed's per-machine settings and binding
             # section, including the avatar blob directory, into public fields.
             profile = properties.GetAll("org.freedesktop.Accounts.User", timeout=30)
+            # After an offline change AccountsService may still report the old
+            # role and lock state. Read the same record the helper just updated.
+            record_json, _, _ = self.home.GetUserRecordByName(str(username), timeout=30)
+            record = json.loads(str(record_json))
+            groups, locked = local_permissions(record)
             result.append(
                 Account(
                     str(username),
                     int(uid),
                     str(profile.get("RealName") or name or username),
-                    int(profile.get("AccountType", 0)) == 1,
-                    bool(profile.get("Locked", False)),
+                    "wheel" in groups,
+                    locked,
                     int(uid) in signed_in,
                     str(profile.get("Language") or ""),
                     str(profile.get("IconFile") or ""),
                     str(state),
+                    *storage_status(str(username), record, state == "active"),
                 )
             )
         identity = current_identity()

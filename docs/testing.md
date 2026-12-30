@@ -88,6 +88,20 @@ require root to remove.
   of the setup account.
 - [Brave policies, rendering and sandboxing](brave.md#acceptance-checks).
 
+The password-change test uses a separate disposable account. After checking its
+initial password through GDM PAM, the agent waits for systemd-homed to finish
+unmounting the home. It submits one change through the desktop client and
+verifies that the old password fails and the new one works. A timeout stops the
+test before the change. The agent never retries a password change.
+
+After rotation, the agent checks that a standard user cannot grant administrator
+rights, the last administrator cannot be demoted and the caller cannot disable
+their own account. It promotes and demotes the disposable account, checks that
+an unrelated group survives, locks and unlocks the home, then verifies that only
+an exact username confirmation removes the encrypted home image. These checks
+exercise the installed helper with a simulated caller identity. Test the
+graphical Polkit prompt separately.
+
 ## Sealed boot integration
 
 Use a dedicated build VM with the
@@ -108,10 +122,22 @@ The harness adds its test agent before sealing the payload. It enrolls the test
 certificate in a private OVMF variable store and gives the initial boot entry
 three attempts. It confirms that the first boot requires recovery and that the
 health service clears the counter after desktop checks. It then enrolls TPM
-unlock and checks the signed PCR policy. It repeats recovery and enrollment with
-a replacement TPM. For an update test use a distinct sealed fixture signed by
-the same disposable keys. The pre-enrolled certificate leaves the interactive
-MokManager flow untested.
+unlock and checks the signed PCR policy. On subsequent boots the agent can
+connect before systemd measures the signed `ready` phase into PCR 11. The
+harness waits for desktop health before testing the TPM token in userspace. The
+initial unlock must still succeed without a passphrase on normal boots.
+
+On a cold boot after rollback, reading the deployment metadata can take several
+seconds. The sealed health service allows up to 20 seconds for the initial
+`bootc status --json` query. A timeout fails the check before the service can
+confirm the trial or change the recorded healthy deployment. Other desktop
+probes retain their five-second command limit and shared deadline. The guest
+allows 270 seconds for sealed boot health, including 30 seconds beyond the
+service timeout for startup and polling.
+
+The harness repeats recovery and enrollment with a replacement TPM. For an
+update test use a distinct sealed fixture signed by the same disposable keys.
+The pre-enrolled certificate leaves the interactive MokManager flow untested.
 
 ## Signed updates and rollback
 
@@ -142,6 +168,15 @@ image needs a distinct composefs root and a higher
 `io.github.mertensiaos.release-order` value such as `2.1`. Apply labels and test
 instrumentation before sealing. Keep the agent and the scoped test registry
 policy in each payload.
+
+To repeat an exact sealed automatic update test, replace `--build` with
+`--iso /path/to/mertensiaos-integration.iso` and choose a new work directory.
+Use the same instrumented ISO, `--sealed-payload`, `--sealed` certificate,
+`--graphical-boot`, `--target-image`, update references and
+`--upgrade-public-key`. The live agent configures trust on the disposable
+installed disk. The ISO already contains the payload and target, so changing
+either requires rebuilding the media. Tests that embed the key in a payload
+overlay still require `--build` to set that key.
 
 The sealed harness installs the registry target directly, checks for a
 three-attempt staged entry and compares the next boot's digest with the service
@@ -182,11 +217,17 @@ sudo bash scripts/test-flatpak-updates.sh localhost/mertensiaos:plasma-base
 ```
 
 The container checks system and user Flatpaks, permission changes, declining an
-update and Discover's update list on Plasma. In a logged-in session, check that
-Software applies unchanged or reduced permissions and leaves expanded access
-pending. Review the added permissions, cancel, then update manually. Check
-metered deferral, preferences and existing overrides. **Update All** can approve
-new access.
+update and Discover's update list on Plasma. A separate unprivileged container
+runs the installed OS notifier against a test notification service on a private
+session bus. It checks retry after a rejected delivery, suppression of restart
+notices during recovery, duplicate notifications and the **Open OS Updates**
+action sent to the service. Check the appearance and click behavior in a real
+desktop session.
+
+In a logged-in session, check that Software applies unchanged or reduced
+permissions and leaves expanded access pending. Review the added permissions,
+cancel, then update manually. Check metered deferral, preferences and existing
+overrides. **Update All** can approve new access.
 
 For OS staging, point `--automatic-update-image` at a tag resolving to the same
 signed healthy digest as `--upgrade-image` in the integration repository.
@@ -237,6 +278,9 @@ from the smoke workflow is unsigned. Use production media for release checks.
 - Setup runs in the restricted GNOME session. After setup, Plasma should start
   by default. Check session selection in GDM, screen lock, suspend, Wi-Fi,
   audio, Dolphin, file choosers and saved secrets after logout.
+- On the first Plasma login, check `systemctl --user is-active oo7-daemon`
+  before opening any application that uses saved passwords. Store a test secret
+  and check retrieval after changing the password and rebooting.
 - Install an app through Discover and launch it after reboot. Check permission
   warnings, the **Open Discover** shortcut, update and recovery notifications,
   Breeze icons and Plasma restart confirmation. Test cancellation.
@@ -280,6 +324,49 @@ Secure Boot and TPM 2.0. Record each result for the tested digest.
 - Check last-administrator and current-user safeguards. Removal must reject
   signed-in accounts and require the exact username. Delete only disposable
   accounts and verify home removal. Automatic login must stay unavailable.
+- After a role or sign-in change, compare the profile immediately with
+  `homectl inspect USER` before pressing Refresh. Test both directions.
+
+### Concurrent encrypted homes
+
+Use a disposable VM. Switching users exhausted the root filesystem on a 48 GiB
+ext4 test disk even though both accounts could sign in separately. Run this
+check with the default home settings. A successful sequential login test does
+not cover simultaneous allocation.
+
+1. Create both accounts before signing in. From a separate guest console, record
+   `df -h /`, `du -h /var/home/*.home` and `ls -lh /var/home/*.home`. Compare
+   allocated space with the apparent sizes.
+1. Sign in as the standard user. Choose **Switch User** and sign in as the
+   administrator without ending the first session. Repeat the measurements.
+   Confirm both sessions exist with `loginctl list-sessions` and check that the
+   first session is locked.
+1. If sign-in fails, inspect `journalctl -b -u systemd-homed` for allocation
+   errors. Record free space again before ending either session.
+1. Sign out both users. Once `homectl list` shows inactive homes, verify their
+   reserved sizes still match the baseline. Treat disk exhaustion or failure to
+   activate the second home as a failed test.
+
+The installed guest's initial account checks also activate both homes through
+home1 and verify that the images stay allocated and the system retains free
+space. They leave desktop switching and screen locking to the graphical test.
+
+On a disposable account, verify **System → Accounts → Encrypted storage**
+reports the reservation. Expand an active home as an administrator. Check the
+size again after logout and login. Bring the home below its low-space threshold
+and wait for `mertensia-home-storage.timer`. Check that the home grows, a
+sentinel file survives and the other image stays unchanged. With the system at
+its [storage reserve](architecture.md#encrypted-home-storage), check that
+creation and manual expansion fail cleanly and the timer leaves both images
+unchanged. Release the test allocation and verify growth resumes.
+
+Repeat with a disposable upgrade from the previous sparse home defaults. With
+two homes whose apparent sizes together exceed available storage, sign in to one
+account and check for a low-space warning. Sign out before switching users and
+verify that the update has neither resized the images nor enabled managed growth
+for them. On a managed home, simulate a failure after image allocation and
+verify that repeated timer runs do not reserve another increment while the
+filesystem size remains unchanged.
 
 ### Updates and notifications
 

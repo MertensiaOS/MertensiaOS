@@ -56,6 +56,9 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   done
   test -x /usr/libexec/mertensia-boot-health
   test -x /usr/libexec/mertensia-boot-health-notify
+  test -x /usr/libexec/mertensia-home-storage
+  test -f /usr/lib/systemd/system/mertensia-home-storage.service
+  test -L /etc/systemd/system/timers.target.wants/mertensia-home-storage.timer
   test -x /usr/bin/mertensia-update
   test -x /usr/bin/mertensia-system
   test -x /usr/libexec/mertensia-update-helper
@@ -81,6 +84,7 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
     test -f /usr/share/plasma/wallpapers/org.kde.color/contents/config/main.xml
     test "$(kreadconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin)" = org.kde.color
     test -L /etc/systemd/user/graphical-session.target.wants/gnome-software.service
+    test /etc/systemd/user/plasma-workspace.target.wants/oo7-daemon.service -ef /usr/lib/systemd/user/oo7-daemon.service
     units=$(XDG_RUNTIME_DIR=/tmp systemd-analyze --user verify plasma-workspace.target 2>&1) || {
       echo "$units" >&2
       exit 1

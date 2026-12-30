@@ -10,8 +10,12 @@ from unittest import mock
 
 import dbus
 
-from mertensia.accounts import backend, client
+from mertensia.accounts import backend, client, permissions
 from mertensia.accounts.state import LifecyclePaths
+
+
+MACHINE_ID = "11223344aabbccdd99887766ffeeaa00"
+MACHINE_UUID = "11223344-aabb-ccdd-9988-7766ffeeaa00"
 
 
 class ManagementOperations:
@@ -78,6 +82,7 @@ class AccountManagementTests(unittest.TestCase):
                 self.request("set-admin", enabled=True),
                 self.request("set-locked", enabled=True),
                 self.request("remove", confirm_username="bob"),
+                self.request("grow"),
             ):
                 with self.subTest(caller=caller, operation=request["operation"]):
                     with self.assertRaises(backend.RequestError):
@@ -96,6 +101,74 @@ class AccountManagementTests(unittest.TestCase):
         with self.assertRaisesRegex(backend.RequestError, "enabled administrator"):
             self.process(self.request("set-admin", "alice", enabled=False))
         self.assertEqual(self.operations.options, [])
+
+    def test_last_admin_check_honors_local_group_and_lock_overrides(self):
+        self.enterContext(mock.patch.object(Path, "read_text", return_value=MACHINE_ID))
+        self.operations.records["bob"] = {
+            "perMachine": [
+                {"matchMachineId": MACHINE_ID, "memberOf": ["wheel"]},
+                {"matchMachineId": MACHINE_ID, "memberOf": []},
+            ]
+        }
+        for selector in (MACHINE_ID.upper(), MACHINE_UUID, "URN:UUID:" + MACHINE_UUID):
+            self.operations.records["alice"] = {
+                "memberOf": ["wheel"],
+                "perMachine": [{"matchMachineId": [selector], "locked": True}],
+            }
+            with (
+                self.subTest(selector=selector),
+                self.assertRaisesRegex(backend.RequestError, "enabled administrator"),
+            ):
+                self.process(self.request("remove", "bob", confirm_username="bob"))
+        self.operations.manager.RemoveHome.assert_not_called()
+
+    def test_machine_id_exclusion_does_not_create_a_fallback_administrator(self):
+        self.enterContext(mock.patch.object(Path, "read_text", return_value=MACHINE_ID))
+        self.operations.records["bob"] = {
+            "perMachine": [
+                {"matchNotMachineId": MACHINE_UUID.upper(), "memberOf": ["wheel"]},
+            ]
+        }
+        with self.assertRaisesRegex(backend.RequestError, "enabled administrator"):
+            self.process(self.request("set-admin", "alice", enabled=False))
+        self.assertEqual(self.operations.options, [])
+
+    def test_global_edits_cannot_overwrite_machine_specific_settings(self):
+        self.enterContext(mock.patch.object(Path, "read_text", return_value=MACHINE_ID))
+        self.operations.records["bob"]["perMachine"] = [
+            {"matchMachineId": MACHINE_ID, "memberOf": ["audio"], "locked": True},
+        ]
+        for operation in ("set-admin", "set-locked"):
+            with self.assertRaisesRegex(backend.RequestError, "machine-specific"):
+                self.process(self.request(operation, enabled=operation == "set-admin"))
+        self.assertEqual(self.operations.options, [])
+
+    def test_local_permissions_apply_matching_entries_in_order(self):
+        record = {
+            "memberOf": ["staff"],
+            "locked": True,
+            "perMachine": [
+                {
+                    "matchMachineId": "0" * 32,
+                    "matchHostname": ["workstation"],
+                    "memberOf": ["wheel", "audio"],
+                },
+                {"matchNotHostname": "elsewhere", "locked": False},
+                {"matchNotMachineId": [MACHINE_ID], "locked": True},
+                {"matchMachineId": MACHINE_ID, "memberOf": ["audio"]},
+                {"matchHostname": ["elsewhere"], "memberOf": ["video"]},
+            ],
+        }
+        with (
+            mock.patch.object(
+                permissions.socket, "gethostname", return_value="workstation"
+            ),
+            mock.patch.object(Path, "read_text", return_value=MACHINE_ID + "\n"),
+        ):
+            self.assertEqual(
+                permissions.local_permissions(record),
+                (["staff", "wheel", "audio"], False),
+            )
 
     def test_role_changes_preserve_unrelated_groups(self):
         self.operations.records["bob"]["memberOf"] = ["wheel"]
@@ -190,15 +263,36 @@ class AccountsClientTests(unittest.TestCase):
             ("session", 1000, "alice", "seat0", "/session")
         ]
         service.FindUserByName.return_value = "/alice"
+        # The cached profile still predates promotion and locking.
+        self.home.GetUserRecordByName.return_value = (
+            json.dumps(
+                {
+                    "memberOf": [],
+                    "locked": False,
+                    "perMachine": [
+                        {
+                            "matchMachineId": MACHINE_ID,
+                            "memberOf": ["wheel"],
+                            "locked": True,
+                        }
+                    ],
+                }
+            ),
+            True,
+            "/alice",
+        )
         properties.GetAll.return_value = {
             "RealName": "Alice Morgan",
-            "AccountType": 1,
+            "AccountType": 0,
             "Locked": False,
             "Language": "fr_FR.utf8",
             "IconFile": "/var/lib/home/alice/avatar",
         }
-        with mock.patch.object(
-            client.dbus, "Interface", side_effect=[login, service, properties]
+        with (
+            mock.patch.object(Path, "read_text", return_value=MACHINE_ID),
+            mock.patch.object(
+                client.dbus, "Interface", side_effect=[login, service, properties]
+            ),
         ):
             accounts = self.client.accounts()
         self.assertEqual(
@@ -209,7 +303,7 @@ class AccountsClientTests(unittest.TestCase):
                     1000,
                     "Alice Morgan",
                     True,
-                    False,
+                    True,
                     True,
                     "fr_FR.utf8",
                     "/var/lib/home/alice/avatar",
@@ -218,6 +312,24 @@ class AccountsClientTests(unittest.TestCase):
             ],
         )
         service.FindUserByName.assert_called_once_with("alice", timeout=30)
+
+    def test_listing_drops_stale_admin_and_lock_flags_after_reenabling_user(self):
+        self.client.bus = mock.Mock()
+        self.home.ListHomes.return_value = [
+            ("bob", 60001, "inactive", 60001, "Bob", "", "", "/bob"),
+        ]
+        self.home.GetUserRecordByName.return_value = ("{}", True, "/bob")
+        login, service, properties = mock.Mock(), mock.Mock(), mock.Mock()
+        login.ListSessions.return_value = []
+        service.FindUserByName.return_value = "/bob"
+        properties.GetAll.return_value = {"AccountType": 1, "Locked": True}
+        with mock.patch.object(
+            client.dbus, "Interface", side_effect=[login, service, properties]
+        ):
+            (account,) = self.client.accounts()
+        self.assertFalse(account.administrator)
+        self.assertFalse(account.locked)
+        self.home.GetUserRecordByName.assert_called_once_with("bob", timeout=30)
 
     def test_password_change_authenticates_current_password_then_uses_pam(self):
         with mock.patch.object(client.passwords, "change_password") as pam:

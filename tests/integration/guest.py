@@ -40,6 +40,7 @@ if not ROLE.exists():
     ROLE = Path(__file__).with_name("role")
 ACCOUNT = "integration_admin"
 SECOND_ACCOUNT = "integration_user"
+ROTATION_ACCOUNT = "integration_rotation"
 
 
 def sealed_boot():
@@ -634,7 +635,10 @@ def health_fixture():
 
 def boot_health():
     require(role() == "payload", "health inspection requires the installed test system")
-    deadline = time.monotonic() + 180
+    # The sealed unit has a 240s start timeout. Allow an additional 30s for
+    # startup ordering and polling during cold rollback boots.
+    timeout = 270 if sealed_boot() else 180
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         output = run(
             ["systemctl", "show", HEALTH_UNIT, "--property=ActiveState,Result"],
@@ -696,7 +700,7 @@ def boot_health():
                 **boot_identity(),
             }
         time.sleep(1)
-    raise RuntimeError("Greenboot did not settle within 180 seconds")
+    raise RuntimeError(f"Greenboot did not settle within {timeout} seconds")
 
 
 def recovery_event():
@@ -844,7 +848,10 @@ def account_request(user, password, *, firstboot):
             timezone="UTC",
             keymap="us",
         )
-    caller = "mertensia-setup" if firstboot else ACCOUNT
+    return account_helper("mertensia-setup" if firstboot else ACCOUNT, data)
+
+
+def account_helper(caller, data, *, expect_denial=None):
     environment = os.environ.copy()
     # This root-only test fixture exercises the real helper's caller/lifecycle
     # handling. GUI polkit authorization remains a separate manual UI check.
@@ -859,9 +866,19 @@ def account_request(user, password, *, firstboot):
         timeout=300,
     )
     reply = json.loads(result.stdout.splitlines()[-1])
+    if expect_denial is not None:
+        require(
+            result.returncode == 1
+            and reply.get("ok") is False
+            and expect_denial in reply.get("message", ""),
+            f"expected account helper denial: {expect_denial}",
+        )
+        return reply
     require(
-        result.returncode == 0 and reply.get("ok") is True,
-        f"account helper failed: {reply}",
+        result.returncode == 0
+        and reply.get("ok") is True
+        and reply.get("username") == data["username"],
+        f"account helper failed during {data.get('operation', 'creation')}",
     )
     return reply
 
@@ -1077,6 +1094,8 @@ def login_checks(password, *, check_wrong_password=False):
             pam_authenticate(user, password)
     if check_wrong_password:
         password_change_checks(password)
+        account_management_checks()
+        concurrent_home_checks(password)
     # A setup caller must no longer be able to create an administrator.
     environment = os.environ.copy()
     environment["PKEXEC_UID"] = str(pwd.getpwnam("mertensia-setup").pw_uid)
@@ -1121,10 +1140,71 @@ def login_checks(password, *, check_wrong_password=False):
         "gdm_pam_authentication": True,
         "incorrect_password_check": check_wrong_password,
         "encrypted_home_password_change": check_wrong_password,
+        "account_management": check_wrong_password,
+        "concurrent_encrypted_homes": check_wrong_password,
         "login_users_cached": True,
         "setup_retired": True,
         "gdm_active": True,
     }
+
+
+def wait_for_inactive_home(username, timeout=60):
+    """Wait for homed to finish releasing the disposable PAM login."""
+    import dbus
+
+    manager = dbus.Interface(
+        dbus.SystemBus().get_object("org.freedesktop.home1", "/org/freedesktop/home1"),
+        "org.freedesktop.home1.Manager",
+    )
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if manager.GetHomeByName(username, timeout=10)[1] == "inactive":
+            return
+        time.sleep(0.2)
+    raise RuntimeError(
+        "Disposable home did not become inactive after GDM PAM authentication"
+    )
+
+
+def concurrent_home_checks(password):
+    """Keep both homes mounted as they would be during Switch User."""
+    import dbus
+
+    manager = dbus.Interface(
+        dbus.SystemBus().get_object("org.freedesktop.home1", "/org/freedesktop/home1"),
+        "org.freedesktop.home1.Manager",
+    )
+    run(["systemctl", "is-enabled", "mertensia-home-storage.timer"])
+    run(["systemctl", "is-active", "mertensia-home-storage.timer"])
+    users = (ACCOUNT, SECOND_ACCOUNT)
+    root = Path("/var/home")
+
+    def reservations():
+        sizes = []
+        for user in users:
+            image = (root / (user + ".home")).stat()
+            require(image.st_blocks * 512 >= image.st_size, "home space was released")
+            sizes.append(image.st_size)
+        fs = os.statvfs(root)
+        require(fs.f_bavail * fs.f_frsize >= 4 * 1024**3, "system space exhausted")
+        return sizes
+
+    for user in users:
+        wait_for_inactive_home(user)
+    before = reservations()
+    active = []
+    try:
+        for user in users:
+            manager.ActivateHome(
+                user, json.dumps({"password": [password]}), timeout=120
+            )
+            active.append(user)
+        require(all((root / user).is_mount() for user in users), "missing active home")
+        require(reservations() == before, "login resized an encrypted home")
+    finally:
+        for user in reversed(active):
+            manager.DeactivateHome(user, timeout=120)
+    require(reservations() == before, "logout resized an encrypted home")
 
 
 def password_change_checks(password):
@@ -1133,31 +1213,109 @@ def password_change_checks(password):
 
     # The account lives only on the disposable test disk. The other fixtures
     # keep their original credentials for reboot, upgrade and rollback checks.
-    username = "integration_rotation"
+    username = ROTATION_ACCOUNT
     changed = "Z7!v" + secrets.token_hex(24)
-    code = """import json, sys
+    code = """import dbus, json, sys
 sys.path.insert(0, '/usr/lib/mertensia/python')
 from mertensia.accounts.client import AccountsClient
+from mertensia.accounts.passwords import PamError
+from mertensia.accounts.validation import RequestError
 request = json.load(sys.stdin)
-AccountsClient().change_password(request['username'], request['current'], request['new'])
+try:
+    AccountsClient().change_password(request['username'], request['current'], request['new'])
+except dbus.DBusException as error:
+    sys.exit({
+        'org.freedesktop.home1.HomeBusy': 21,
+        'org.freedesktop.home1.AuthenticationLimitHit': 22,
+        'org.freedesktop.DBus.Error.AccessDenied': 23,
+    }.get(error.get_dbus_name(), 20))
+except RequestError as error:
+    if isinstance(error, PamError) or isinstance(error.__cause__, PamError):
+        sys.exit(24)
+    sys.exit(25)
+except Exception:
+    sys.exit(26)
 """
     account_request(username, password, firstboot=False)
     pam_authenticate(username, password)
+    # pam_end drops the home reference before homed finishes unmounting it.
+    # Wait before the one password-change request. Never retry a mutation.
+    wait_for_inactive_home(username)
     result = subprocess.run(
         ["runuser", "--user", username, "--", "/usr/bin/python3", "-I", "-c", code],
         input=json.dumps({"username": username, "current": password, "new": changed}),
         text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
         timeout=180,
     )
     # Never echo service diagnostics or the secret input into the report.
+    failure = {
+        20: "D-Bus request failed",
+        21: "homed reported a busy home",
+        22: "homed authentication limit reached",
+        23: "D-Bus access denied",
+        24: "PAM password change failed",
+        25: "account request rejected or change unconfirmed",
+        26: "unexpected client error",
+    }.get(result.returncode, "runuser or client startup failed")
     require(
         result.returncode == 0,
-        f"desktop encrypted-home password change exited {result.returncode}",
+        f"desktop encrypted-home password change exited {result.returncode}: {failure}",
     )
     pam_authenticate(username, password, expect_success=False)
     pam_authenticate(username, changed)
+
+
+def account_management_checks():
+    """Exercise administrative changes only on the disposable test accounts."""
+    username = ROTATION_ACCOUNT
+    wait_for_inactive_home(username)
+    image = Path("/home") / (username + ".home")
+    require(image.is_file(), "missing disposable encrypted home image")
+    promote = {"operation": "set-admin", "username": username, "enabled": True}
+    account_helper(SECOND_ACCOUNT, promote, expect_denial="not an administrator")
+    account_helper(
+        ACCOUNT,
+        dict(promote, username=ACCOUNT, enabled=False),
+        expect_denial="keep at least one enabled administrator",
+    )
+    account_helper(
+        ACCOUNT,
+        dict(promote, username=ACCOUNT, operation="set-locked"),
+        expect_denial="cannot remove or disable",
+    )
+
+    # Seed one unrelated group so replacing all memberships cannot pass.
+    run(["homectl", "update", "--offline", "--member-of=users", username])
+    for enabled in (True, False):
+        account_helper(ACCOUNT, dict(promote, enabled=enabled))
+        record = json.loads(run(["homectl", "inspect", "--json=short", username]))
+        groups = set(record.get("memberOf", []))
+        require(
+            "users" in groups and ("wheel" in groups) == enabled,
+            "role change lost a group or did not change wheel membership",
+        )
+        require(
+            (username in grp.getgrnam("wheel").gr_mem) == enabled,
+            "role change was not reflected in NSS",
+        )
+    for enabled in (True, False):
+        account_helper(ACCOUNT, dict(promote, operation="set-locked", enabled=enabled))
+        record = json.loads(run(["homectl", "inspect", "--json=short", username]))
+        require(
+            record.get("locked", False) is enabled, "home lock state did not change"
+        )
+
+    remove = {"operation": "remove", "username": username}
+    account_helper(
+        ACCOUNT,
+        dict(remove, confirm_username=SECOND_ACCOUNT),
+        expect_denial="type the username",
+    )
+    require(image.is_file(), "incorrect confirmation removed the encrypted home")
+    account_helper(ACCOUNT, dict(remove, confirm_username=username))
+    require(not image.exists(), "confirmed deletion left the encrypted home image")
 
 
 def persist_agent():

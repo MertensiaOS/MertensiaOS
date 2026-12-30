@@ -78,7 +78,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
 )
 
 (
-  systemctl enable mertensia-login-users.service mertensia-login-users.path
+  systemctl enable mertensia-login-users.service mertensia-login-users.path mertensia-home-storage.timer
 )
 
 (
@@ -86,6 +86,7 @@ python3 /run/mertensia-build/check-desktop-policy.py
         /usr/bin/mertensia-firstboot \
         /usr/bin/mertensia-accounts \
         /usr/bin/mertensia-reseal-root \
+        /usr/libexec/mertensia-home-storage \
         /usr/libexec/mertensia-sync-login-users \
         /usr/libexec/mertensia-setup-authorized \
         /usr/libexec/mertensia-accounts-helper && \
