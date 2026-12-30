@@ -14,6 +14,10 @@ from mertensia.accounts import backend, client, permissions
 from mertensia.accounts.state import LifecyclePaths
 
 
+MACHINE_ID = "11223344aabbccdd99887766ffeeaa00"
+MACHINE_UUID = "11223344-aabb-ccdd-9988-7766ffeeaa00"
+
+
 class ManagementOperations:
     def __init__(self):
         self.records = {
@@ -99,27 +103,40 @@ class AccountManagementTests(unittest.TestCase):
         self.assertEqual(self.operations.options, [])
 
     def test_last_admin_check_honors_local_group_and_lock_overrides(self):
-        machine = "local"
-        self.enterContext(mock.patch.object(Path, "read_text", return_value=machine))
+        self.enterContext(mock.patch.object(Path, "read_text", return_value=MACHINE_ID))
         self.operations.records["bob"] = {
-            "perMachine": [{"matchMachineId": machine, "memberOf": ["wheel"]}]
+            "perMachine": [
+                {"matchMachineId": MACHINE_ID, "memberOf": ["wheel"]},
+                {"matchMachineId": MACHINE_ID, "memberOf": []},
+            ]
         }
-        for change in ({"locked": True}, {"memberOf": []}):
+        for selector in (MACHINE_ID.upper(), MACHINE_UUID, "URN:UUID:" + MACHINE_UUID):
             self.operations.records["alice"] = {
                 "memberOf": ["wheel"],
-                "perMachine": [{"matchMachineId": [machine], **change}],
+                "perMachine": [{"matchMachineId": [selector], "locked": True}],
             }
             with (
-                self.subTest(change=change),
+                self.subTest(selector=selector),
                 self.assertRaisesRegex(backend.RequestError, "enabled administrator"),
             ):
                 self.process(self.request("remove", "bob", confirm_username="bob"))
         self.operations.manager.RemoveHome.assert_not_called()
 
+    def test_machine_id_exclusion_does_not_create_a_fallback_administrator(self):
+        self.enterContext(mock.patch.object(Path, "read_text", return_value=MACHINE_ID))
+        self.operations.records["bob"] = {
+            "perMachine": [
+                {"matchNotMachineId": MACHINE_UUID.upper(), "memberOf": ["wheel"]},
+            ]
+        }
+        with self.assertRaisesRegex(backend.RequestError, "enabled administrator"):
+            self.process(self.request("set-admin", "alice", enabled=False))
+        self.assertEqual(self.operations.options, [])
+
     def test_global_edits_cannot_overwrite_machine_specific_settings(self):
-        self.enterContext(mock.patch.object(Path, "read_text", return_value="local"))
+        self.enterContext(mock.patch.object(Path, "read_text", return_value=MACHINE_ID))
         self.operations.records["bob"]["perMachine"] = [
-            {"matchMachineId": "local", "memberOf": ["audio"], "locked": True},
+            {"matchMachineId": MACHINE_ID, "memberOf": ["audio"], "locked": True},
         ]
         for operation in ("set-admin", "set-locked"):
             with self.assertRaisesRegex(backend.RequestError, "machine-specific"):
@@ -132,23 +149,26 @@ class AccountManagementTests(unittest.TestCase):
             "locked": True,
             "perMachine": [
                 {
-                    "matchMachineId": "remote",
+                    "matchMachineId": "0" * 32,
                     "matchHostname": ["workstation"],
                     "memberOf": ["wheel", "audio"],
                 },
                 {"matchNotHostname": "elsewhere", "locked": False},
-                {"matchNotMachineId": ["local"], "locked": True},
-                {"matchMachineId": "local", "memberOf": ["audio"]},
-                {"matchHostname": ["elsewhere"], "memberOf": ["wheel"]},
+                {"matchNotMachineId": [MACHINE_ID], "locked": True},
+                {"matchMachineId": MACHINE_ID, "memberOf": ["audio"]},
+                {"matchHostname": ["elsewhere"], "memberOf": ["video"]},
             ],
         }
         with (
             mock.patch.object(
                 permissions.socket, "gethostname", return_value="workstation"
             ),
-            mock.patch.object(Path, "read_text", return_value="local\n"),
+            mock.patch.object(Path, "read_text", return_value=MACHINE_ID + "\n"),
         ):
-            self.assertEqual(permissions.local_permissions(record), (["audio"], False))
+            self.assertEqual(
+                permissions.local_permissions(record),
+                (["staff", "wheel", "audio"], False),
+            )
 
     def test_role_changes_preserve_unrelated_groups(self):
         self.operations.records["bob"]["memberOf"] = ["wheel"]
@@ -251,7 +271,7 @@ class AccountsClientTests(unittest.TestCase):
                     "locked": False,
                     "perMachine": [
                         {
-                            "matchMachineId": "local",
+                            "matchMachineId": MACHINE_ID,
                             "memberOf": ["wheel"],
                             "locked": True,
                         }
@@ -269,7 +289,7 @@ class AccountsClientTests(unittest.TestCase):
             "IconFile": "/var/lib/home/alice/avatar",
         }
         with (
-            mock.patch.object(Path, "read_text", return_value="local"),
+            mock.patch.object(Path, "read_text", return_value=MACHINE_ID),
             mock.patch.object(
                 client.dbus, "Interface", side_effect=[login, service, properties]
             ),

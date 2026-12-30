@@ -107,9 +107,9 @@ The account helper checks the caller, target and setup state under the lifecycle
 lock. It protects the last enabled administrator, prevents disabling or removing
 the caller and refuses removal of an active home. The helper and Accounts
 resolve group membership and lock status using matching homed entries for the
-local machine ID and hostname. Later matching entries replace earlier values,
-including the entire group list. The helper refuses global changes to a field
-controlled by a local override.
+local machine ID and hostname. Matching entries add group memberships, and the
+last matching lock setting wins. The helper refuses global changes to a field
+controlled by a local rule.
 
 In `accounts/`, `backend.py` controls lifecycle transitions, `state.py` owns
 locking and durable writes, and `operations.py` handles D-Bus and system
