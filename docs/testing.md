@@ -262,6 +262,9 @@ from the smoke workflow is unsigned. Use production media for release checks.
 - Setup runs in the restricted GNOME session. After setup, Plasma should start
   by default. Check session selection in GDM, screen lock, suspend, Wi-Fi,
   audio, Dolphin, file choosers and saved secrets after logout.
+- On the first Plasma login, check `systemctl --user is-active oo7-daemon`
+  before opening any application that uses saved passwords. Store a test secret
+  and check retrieval after changing the password and rebooting.
 - Install an app through Discover and launch it after reboot. Check permission
   warnings, the **Open Discover** shortcut, update and recovery notifications,
   Breeze icons and Plasma restart confirmation. Test cancellation.

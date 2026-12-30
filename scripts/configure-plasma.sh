@@ -19,6 +19,9 @@ sed -i 's/^OnlyShowIn=GNOME;$/OnlyShowIn=GNOME;KDE;/' /etc/xdg/autostart/org.mer
 grep -Fxq 'OnlyShowIn=GNOME;KDE;' /etc/xdg/autostart/org.mertensia.BootHealth.desktop
 
 # Retain oo7 for Secret Service and the same Flatpak permission review policy.
+# GDM hands off the login password, but only GNOME starts the daemon by
+# default. Start it with Plasma too so the login keyring can be unlocked.
+systemctl --global add-wants plasma-workspace.target oo7-daemon.service
 install -Dm0644 "$build/plasma/kwalletrc" /etc/xdg/kwalletrc
 portals=/usr/share/xdg-desktop-portal/kde-portals.conf
 test -f /usr/share/xdg-desktop-portal/portals/oo7-portal.portal
