@@ -8,3 +8,7 @@ podman build --build-arg "BASE_IMAGE=$IMAGE" -f "$ROOT_DIR/tests/flatpak/Contain
 podman run --rm --network none "$TEST_IMAGE"
 podman run --rm --network none --entrypoint /usr/bin/python3 "$TEST_IMAGE" \
   /usr/share/mertensia-flatpak-tests/check_desktop_activation.py
+podman run --rm --network none --user 65534:65534 \
+  --tmpfs /var/lib/mertensia:rw,nosuid,nodev,mode=1777 \
+  --entrypoint dbus-run-session "$TEST_IMAGE" -- /usr/bin/python3 \
+  /usr/share/mertensia-flatpak-tests/check_notifications.py

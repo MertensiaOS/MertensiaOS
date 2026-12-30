@@ -8,4 +8,5 @@ RUN test -s /usr/share/dnf5/libdnf.conf.d/90-mertensia.conf && \
     rm /usr/share/flatpak/remotes.d/flathub.flatpakrepo
 COPY tests/flatpak/check_updates.py /usr/share/mertensia-flatpak-tests/check_updates.py
 COPY tests/flatpak/check_desktop_activation.py /usr/share/mertensia-flatpak-tests/check_desktop_activation.py
+COPY tests/flatpak/check_notifications.py /usr/share/mertensia-flatpak-tests/check_notifications.py
 ENTRYPOINT ["dbus-run-session", "--", "/usr/bin/python3", "/usr/share/mertensia-flatpak-tests/check_updates.py"]

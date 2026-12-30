@@ -201,11 +201,17 @@ sudo bash scripts/test-flatpak-updates.sh localhost/mertensiaos:plasma-base
 ```
 
 The container checks system and user Flatpaks, permission changes, declining an
-update and Discover's update list on Plasma. In a logged-in session, check that
-Software applies unchanged or reduced permissions and leaves expanded access
-pending. Review the added permissions, cancel, then update manually. Check
-metered deferral, preferences and existing overrides. **Update All** can approve
-new access.
+update and Discover's update list on Plasma. A separate unprivileged container
+runs the installed OS notifier against a test notification service on a private
+session bus. It checks retry after a rejected delivery, suppression of restart
+notices during recovery, duplicate notifications and the **Open OS Updates**
+action sent to the service. Check the appearance and click behavior in a real
+desktop session.
+
+In a logged-in session, check that Software applies unchanged or reduced
+permissions and leaves expanded access pending. Review the added permissions,
+cancel, then update manually. Check metered deferral, preferences and existing
+overrides. **Update All** can approve new access.
 
 For OS staging, point `--automatic-update-image` at a tag resolving to the same
 signed healthy digest as `--upgrade-image` in the integration repository.
