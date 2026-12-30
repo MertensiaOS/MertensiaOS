@@ -10,7 +10,7 @@ from unittest import mock
 
 import dbus
 
-from mertensia.accounts import backend, client
+from mertensia.accounts import backend, client, permissions
 from mertensia.accounts.state import LifecyclePaths
 
 
@@ -97,6 +97,58 @@ class AccountManagementTests(unittest.TestCase):
         with self.assertRaisesRegex(backend.RequestError, "enabled administrator"):
             self.process(self.request("set-admin", "alice", enabled=False))
         self.assertEqual(self.operations.options, [])
+
+    def test_last_admin_check_honors_local_group_and_lock_overrides(self):
+        machine = "local"
+        self.enterContext(mock.patch.object(Path, "read_text", return_value=machine))
+        self.operations.records["bob"] = {
+            "perMachine": [{"matchMachineId": machine, "memberOf": ["wheel"]}]
+        }
+        for change in ({"locked": True}, {"memberOf": []}):
+            self.operations.records["alice"] = {
+                "memberOf": ["wheel"],
+                "perMachine": [{"matchMachineId": [machine], **change}],
+            }
+            with (
+                self.subTest(change=change),
+                self.assertRaisesRegex(backend.RequestError, "enabled administrator"),
+            ):
+                self.process(self.request("remove", "bob", confirm_username="bob"))
+        self.operations.manager.RemoveHome.assert_not_called()
+
+    def test_global_edits_cannot_overwrite_machine_specific_settings(self):
+        self.enterContext(mock.patch.object(Path, "read_text", return_value="local"))
+        self.operations.records["bob"]["perMachine"] = [
+            {"matchMachineId": "local", "memberOf": ["audio"], "locked": True},
+        ]
+        for operation in ("set-admin", "set-locked"):
+            with self.assertRaisesRegex(backend.RequestError, "machine-specific"):
+                self.process(self.request(operation, enabled=operation == "set-admin"))
+        self.assertEqual(self.operations.options, [])
+
+    def test_local_permissions_apply_matching_entries_in_order(self):
+        record = {
+            "memberOf": ["staff"],
+            "locked": True,
+            "perMachine": [
+                {
+                    "matchMachineId": "remote",
+                    "matchHostname": ["workstation"],
+                    "memberOf": ["wheel", "audio"],
+                },
+                {"matchNotHostname": "elsewhere", "locked": False},
+                {"matchNotMachineId": ["local"], "locked": True},
+                {"matchMachineId": "local", "memberOf": ["audio"]},
+                {"matchHostname": ["elsewhere"], "memberOf": ["wheel"]},
+            ],
+        }
+        with (
+            mock.patch.object(
+                permissions.socket, "gethostname", return_value="workstation"
+            ),
+            mock.patch.object(Path, "read_text", return_value="local\n"),
+        ):
+            self.assertEqual(permissions.local_permissions(record), (["audio"], False))
 
     def test_role_changes_preserve_unrelated_groups(self):
         self.operations.records["bob"]["memberOf"] = ["wheel"]
@@ -193,7 +245,19 @@ class AccountsClientTests(unittest.TestCase):
         service.FindUserByName.return_value = "/alice"
         # The cached profile still predates promotion and locking.
         self.home.GetUserRecordByName.return_value = (
-            '{"memberOf":["wheel"],"locked":true}',
+            json.dumps(
+                {
+                    "memberOf": [],
+                    "locked": False,
+                    "perMachine": [
+                        {
+                            "matchMachineId": "local",
+                            "memberOf": ["wheel"],
+                            "locked": True,
+                        }
+                    ],
+                }
+            ),
             True,
             "/alice",
         )
@@ -204,8 +268,11 @@ class AccountsClientTests(unittest.TestCase):
             "Language": "fr_FR.utf8",
             "IconFile": "/var/lib/home/alice/avatar",
         }
-        with mock.patch.object(
-            client.dbus, "Interface", side_effect=[login, service, properties]
+        with (
+            mock.patch.object(Path, "read_text", return_value="local"),
+            mock.patch.object(
+                client.dbus, "Interface", side_effect=[login, service, properties]
+            ),
         ):
             accounts = self.client.accounts()
         self.assertEqual(

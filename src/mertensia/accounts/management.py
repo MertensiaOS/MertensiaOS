@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from . import capacity
+from .permissions import local_permissions
 from .validation import RequestError, SETUP_USER, USERNAME_RE
 
 
@@ -37,6 +38,8 @@ def manage_account(request, caller, operations):
         and (operation == "remove" or enabled)
     ):
         raise RequestError("you cannot remove or disable the account you are using")
+    field = {"set-admin": "memberOf", "set-locked": "locked"}.get(operation)
+    groups, locked = local_permissions(record, updating=field)
     removes_admin = (
         operation == "remove"
         or operation == "set-admin"
@@ -44,22 +47,16 @@ def manage_account(request, caller, operations):
         or operation == "set-locked"
         and enabled
     )
-    if (
-        removes_admin
-        and "wheel" in record.get("memberOf", [])
-        and not record.get("locked", False)
-    ):
-        others = [
-            operations.home_record(name)
-            for name in operations.home_names()
-            if name != username
-        ]
-        if not any(
-            user
-            and "wheel" in user.get("memberOf", [])
-            and not user.get("locked", False)
-            for user in others
-        ):
+    if removes_admin and "wheel" in groups and not locked:
+        for name in operations.home_names():
+            if name == username:
+                continue
+            other = operations.home_record(name)
+            if other:
+                memberships, disabled = local_permissions(other)
+                if "wheel" in memberships and not disabled:
+                    break
+        else:
             raise RequestError("keep at least one enabled administrator account")
     if operation == "remove":
         if request.get("confirm_username") != username:
@@ -70,7 +67,7 @@ def manage_account(request, caller, operations):
             )
         operations.manager.RemoveHome(username, timeout=120)
     elif operation == "set-admin":
-        groups = [group for group in record.get("memberOf", []) if group != "wheel"]
+        groups = [group for group in groups if group != "wheel"]
         if enabled:
             groups.append("wheel")
         operations.update_properties(

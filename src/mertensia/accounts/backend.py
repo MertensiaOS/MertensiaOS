@@ -24,6 +24,7 @@ from . import state as storage
 from .operations import SystemOperations
 from .management import manage_account
 from .state import DEFAULT_PATHS, LifecyclePaths
+from .permissions import local_permissions
 from .validation import RequestError, SETUP_USER, validate_request
 
 
@@ -80,8 +81,8 @@ def identify_pkexec_caller(environment: Mapping[str, str] | None = None) -> Call
 
 
 def _record_is_administrator(record: dict[str, Any]) -> bool:
-    memberships = record.get("memberOf", [])
-    return isinstance(memberships, list) and "wheel" in memberships
+    memberships, locked = local_permissions(record)
+    return "wheel" in memberships and not locked
 
 
 def _setup_configuration(data: dict[str, Any]) -> dict[str, Any]:

@@ -13,6 +13,7 @@ import subprocess
 
 import dbus
 
+from .permissions import local_permissions
 from .validation import RequestError, validate_password
 from . import capacity, passwords
 
@@ -150,13 +151,14 @@ class AccountsClient:
             # role and lock state. Read the same record the helper just updated.
             record_json, _, _ = self.home.GetUserRecordByName(str(username), timeout=30)
             record = json.loads(str(record_json))
+            groups, locked = local_permissions(record)
             result.append(
                 Account(
                     str(username),
                     int(uid),
                     str(profile.get("RealName") or name or username),
-                    "wheel" in record.get("memberOf", []),
-                    bool(record.get("locked", False)),
+                    "wheel" in groups,
+                    locked,
                     int(uid) in signed_in,
                     str(profile.get("Language") or ""),
                     str(profile.get("IconFile") or ""),
