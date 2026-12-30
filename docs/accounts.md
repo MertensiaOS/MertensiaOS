@@ -22,6 +22,25 @@ Administrators can also change account types, disable sign-in or remove users.
 Sign the user out before removal, and back up anything you want to keep.
 Removing the account permanently deletes its encrypted home and files.
 
+## Check or expand encrypted storage
+
+Open an account and look under **Encrypted storage**. A new home reserves space
+on the system disk so it can open even when another user stays signed in. The
+reservation stays in place after sign-out. Deleting personal files frees space
+inside that home.
+
+The system checks active homes about once a minute and expands them when space
+runs low. Before copying a large file, an administrator can select **Expand…**
+while the user is signed in. Refresh the profile to check the new size. Each
+expansion permanently reserves up to 8 GiB more for that account. If there is
+too little space left for the operating system, the system declines new
+reservations. You can still free space inside your own home.
+
+If the profile says **Unmanaged home**, the account uses different storage
+settings. Older homes can take up more disk space at sign-in. On a computer with
+limited space, sign out before another user signs in. Back up important files
+before changing storage settings.
+
 ## Change your password
 
 Open **Accounts** and select your own account. Next to **Password**, select

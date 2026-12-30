@@ -111,6 +111,35 @@ In `accounts/`, `backend.py` controls lifecycle transitions, `state.py` owns
 locking and durable writes, and `operations.py` handles D-Bus and system
 commands. The helper reads one JSON request on stdin and returns a JSON result.
 
+### Encrypted home storage
+
+New accounts use preallocated LUKS images with ext4 under `/var/home`. Disabling
+homed's automatic resize and rebalancing prevents sign-in from growing an image.
+Disabling online and offline discard keeps its blocks reserved across logout.
+Deleting files frees space inside the home. Removing the account returns its
+reservation to the system.
+
+Under the account lifecycle lock, `accounts/capacity.py` starts with space
+available to ordinary users. It subtracts unallocated portions of existing home
+images, one eighth of filesystem capacity for the OS (at least 4 GiB and at most
+32 GiB), and 256 MiB for metadata and rounding. This limits home allocations.
+Other system writes can still consume that space.
+
+New homes take a quarter of the remaining budget, rounded down to 256 MiB
+increments and bounded between 2 and 16 GiB. Creation fails if 2 GiB cannot fit.
+Once a minute, `mertensia-home-storage.timer` checks active managed homes. Below
+20% free or 4 GiB free, whichever threshold is smaller, homed grows the mounted
+filesystem by roughly a quarter of the image size (1 to 8 GiB, limited to the
+remaining budget). Administrators can request one such expansion in **System →
+Accounts** before a large transfer. A write can fill the home between checks.
+Free space or expand the home before retrying.
+
+Existing homes keep their settings and sizes. The service never shrinks a home
+or unlocks one to resize it. Older sparse images may already promise more space
+than the disk holds, and homed can still grow unmanaged homes. On affected
+systems, sign out before signing in as another user. Back up data and provide
+enough storage for concurrent use before migrating existing accounts.
+
 ### Installer and temporary desktops
 
 The installer and first boot share `ui/setup.py` for fullscreen navigation,

@@ -10,7 +10,7 @@ from typing import Any
 
 import dbus
 
-from . import state
+from . import capacity, state
 from .state import LifecyclePaths
 from .validation import RequestError, SETUP_USER, validate_password
 
@@ -74,6 +74,7 @@ class SystemOperations:
             "realName": data["real_name"],
             "storage": "luks",
             "fileSystemType": "ext4",
+            **capacity.creation_fields(),
             "memberOf": ["wheel"] if data["admin"] else [],
             "enforcePasswordPolicy": True,
             "privileged": {"hashedPassword": [hash_password(data["password"])]},

@@ -281,6 +281,10 @@ class ReleaseScriptTests(unittest.TestCase):
             / "system/config/greenboot/greenboot.conf",
             "usr/libexec/mertensia-boot-health": ROOT
             / "system/bin/mertensia-boot-health",
+            "usr/libexec/mertensia-home-storage": ROOT
+            / "system/bin/mertensia-home-storage",
+            "usr/lib/systemd/system/mertensia-home-storage.service": ROOT
+            / "system/config/systemd/mertensia-home-storage.service",
             "usr/libexec/mertensia-boot-health-notify": ROOT
             / "system/bin/mertensia-boot-health-notify",
             "usr/bin/mertensia-update": ROOT / "system/bin/mertensia-update",
@@ -361,6 +365,7 @@ class ReleaseScriptTests(unittest.TestCase):
             "etc/systemd/system/greenboot-success.target.wants/mertensia-boot-health-status.service": "/usr/lib/systemd/system/mertensia-boot-health-status.service",
             "etc/systemd/system/greenboot-success.target.wants/mertensia-update-status.service": "/usr/lib/systemd/system/mertensia-update-status.service",
             "etc/systemd/system/bootc-status-updated.target.wants/mertensia-update-status.service": "/usr/lib/systemd/system/mertensia-update-status.service",
+            "etc/systemd/system/timers.target.wants/mertensia-home-storage.timer": "/usr/lib/systemd/system/mertensia-home-storage.timer",
             "etc/systemd/system/timers.target.wants/bootc-fetch-apply-updates.timer": "/usr/lib/systemd/system/bootc-fetch-apply-updates.timer",
             "etc/systemd/user/gnome-session.target.wants/gnome-software.service": "/usr/lib/systemd/user/gnome-software.service",
             "etc/systemd/user/grub-boot-success.timer": "/dev/null",

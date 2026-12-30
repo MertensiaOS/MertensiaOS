@@ -325,6 +325,39 @@ Secure Boot and TPM 2.0. Record each result for the tested digest.
 - After a role or sign-in change, compare the profile immediately with
   `homectl inspect USER` before pressing Refresh. Test both directions.
 
+### Concurrent encrypted homes
+
+Use a disposable VM. Switching users exhausted the root filesystem on a 48 GiB
+ext4 test disk even though both accounts could sign in separately. Run this
+check with the default home settings. A successful sequential login test does
+not cover simultaneous allocation.
+
+1. Create both accounts before signing in. From a separate guest console, record
+   `df -h /`, `du -h /var/home/*.home` and `ls -lh /var/home/*.home`. Compare
+   allocated space with the apparent sizes.
+1. Sign in as the standard user. Choose **Switch User** and sign in as the
+   administrator without ending the first session. Repeat the measurements.
+   Confirm both sessions exist with `loginctl list-sessions` and check that the
+   first session is locked.
+1. If sign-in fails, inspect `journalctl -b -u systemd-homed` for allocation
+   errors. Record free space again before ending either session.
+1. Sign out both users. Once `homectl list` shows inactive homes, verify their
+   reserved sizes still match the baseline. Treat disk exhaustion or failure to
+   activate the second home as a failed test.
+
+The installed guest's initial account checks also activate both homes through
+home1 and verify that the images stay allocated and the system retains free
+space. They leave desktop switching and screen locking to the graphical test.
+
+On a disposable account, verify **System → Accounts → Encrypted storage**
+reports the reservation. Expand an active home as an administrator. Check the
+size again after logout and login. Bring the home below its low-space threshold
+and wait for `mertensia-home-storage.timer`. Check that the home grows, a
+sentinel file survives and the other image stays unchanged. With the system at
+its [storage reserve](architecture.md#encrypted-home-storage), check that
+creation and manual expansion fail cleanly and the timer leaves both images
+unchanged. Release the test allocation and verify growth resumes.
+
 ### Updates and notifications
 
 - Open both System views through Settings, launchers and notifications. Check

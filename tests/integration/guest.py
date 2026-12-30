@@ -1092,6 +1092,7 @@ def login_checks(password, *, check_wrong_password=False):
     if check_wrong_password:
         password_change_checks(password)
         account_management_checks()
+        concurrent_home_checks(password)
     # A setup caller must no longer be able to create an administrator.
     environment = os.environ.copy()
     environment["PKEXEC_UID"] = str(pwd.getpwnam("mertensia-setup").pw_uid)
@@ -1137,6 +1138,7 @@ def login_checks(password, *, check_wrong_password=False):
         "incorrect_password_check": check_wrong_password,
         "encrypted_home_password_change": check_wrong_password,
         "account_management": check_wrong_password,
+        "concurrent_encrypted_homes": check_wrong_password,
         "login_users_cached": True,
         "setup_retired": True,
         "gdm_active": True,
@@ -1159,6 +1161,47 @@ def wait_for_inactive_home(username, timeout=60):
     raise RuntimeError(
         "Disposable home did not become inactive after GDM PAM authentication"
     )
+
+
+def concurrent_home_checks(password):
+    """Keep both homes mounted as they would be during Switch User."""
+    import dbus
+
+    manager = dbus.Interface(
+        dbus.SystemBus().get_object("org.freedesktop.home1", "/org/freedesktop/home1"),
+        "org.freedesktop.home1.Manager",
+    )
+    run(["systemctl", "is-enabled", "mertensia-home-storage.timer"])
+    run(["systemctl", "is-active", "mertensia-home-storage.timer"])
+    users = (ACCOUNT, SECOND_ACCOUNT)
+    root = Path("/var/home")
+
+    def reservations():
+        sizes = []
+        for user in users:
+            image = (root / (user + ".home")).stat()
+            require(image.st_blocks * 512 >= image.st_size, "home space was released")
+            sizes.append(image.st_size)
+        fs = os.statvfs(root)
+        require(fs.f_bavail * fs.f_frsize >= 4 * 1024**3, "system space exhausted")
+        return sizes
+
+    for user in users:
+        wait_for_inactive_home(user)
+    before = reservations()
+    active = []
+    try:
+        for user in users:
+            manager.ActivateHome(
+                user, json.dumps({"password": [password]}), timeout=120
+            )
+            active.append(user)
+        require(all((root / user).is_mount() for user in users), "missing active home")
+        require(reservations() == before, "login resized an encrypted home")
+    finally:
+        for user in reversed(active):
+            manager.DeactivateHome(user, timeout=120)
+    require(reservations() == before, "logout resized an encrypted home")
 
 
 def password_change_checks(password):

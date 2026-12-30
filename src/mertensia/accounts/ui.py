@@ -383,6 +383,23 @@ class AccountsView(Adw.Bin):
             lambda *_: self.show_password(account),
             enabled=own,
         )
+        if account.storage:
+            self._row(
+                profile,
+                "Encrypted storage",
+                account.storage,
+                "Expand…"
+                if account.expandable and self.identity.administrator
+                else None,
+                lambda *_: self._confirm_admin(
+                    account,
+                    f"Expand {account.name}’s home?",
+                    "Reserve up to 8 GiB more from the system disk. This reduces space available to other accounts. You cannot undo this change here.",
+                    "grow",
+                    None,
+                    "Expand",
+                ),
+            )
         page.add(profile)
         administration = Adw.PreferencesGroup(title="Account permissions")
         self._row(
@@ -613,16 +630,15 @@ class AccountsView(Adw.Bin):
 
         def response(_dialog, response):
             if response == "apply":
+                request = {"operation": operation, "username": account.username}
+                if enabled is not None:
+                    request["enabled"] = enabled
                 self._run(
-                    lambda: self.admin_request(
-                        {
-                            "operation": operation,
-                            "username": account.username,
-                            "enabled": enabled,
-                        }
-                    ),
+                    lambda: self.admin_request(request),
                     lambda _: self._changed(
-                        "Account updated. Sign out and back in for changed permissions."
+                        "Encrypted home expanded."
+                        if operation == "grow"
+                        else "Account updated. Sign out and back in for changed permissions."
                     ),
                 )
 

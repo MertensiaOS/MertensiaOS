@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from . import capacity
 from .validation import RequestError, SETUP_USER, USERNAME_RE
 
 
@@ -12,6 +13,7 @@ def manage_account(request, caller, operations):
         "set-admin",
         "set-locked",
         "remove",
+        "grow",
     }:
         raise RequestError("unsupported account operation")
     if (
@@ -23,6 +25,9 @@ def manage_account(request, caller, operations):
     record = operations.home_record(username)
     if record is None:
         raise RequestError("the encrypted account no longer exists")
+    if operation == "grow":
+        capacity.grow(operations, username, record, automatic=False)
+        return username
     if operation != "remove" and not isinstance(request.get("enabled"), bool):
         raise RequestError("enabled must be a boolean")
     enabled = request.get("enabled", False)

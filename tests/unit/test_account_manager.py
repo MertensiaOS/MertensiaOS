@@ -78,6 +78,7 @@ class AccountManagementTests(unittest.TestCase):
                 self.request("set-admin", enabled=True),
                 self.request("set-locked", enabled=True),
                 self.request("remove", confirm_username="bob"),
+                self.request("grow"),
             ):
                 with self.subTest(caller=caller, operation=request["operation"]):
                     with self.assertRaises(backend.RequestError):

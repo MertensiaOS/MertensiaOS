@@ -56,6 +56,9 @@ podman run --rm --entrypoint /usr/bin/bash "$IMAGE" -euc "$(cat <<'BASH'
   done
   test -x /usr/libexec/mertensia-boot-health
   test -x /usr/libexec/mertensia-boot-health-notify
+  test -x /usr/libexec/mertensia-home-storage
+  test -f /usr/lib/systemd/system/mertensia-home-storage.service
+  test -L /etc/systemd/system/timers.target.wants/mertensia-home-storage.timer
   test -x /usr/bin/mertensia-update
   test -x /usr/bin/mertensia-system
   test -x /usr/libexec/mertensia-update-helper

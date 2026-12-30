@@ -200,8 +200,11 @@ class AccountBackendStaticTests(unittest.TestCase):
     def test_homed_create_uses_one_complete_user_record(self):
         operations = accounts.SystemOperations()
         operations._manager = SimpleNamespace(CreateHome=mock.Mock())
-        with mock.patch.object(
-            system_ops, "hash_password", return_value="$6$test-hash"
+        with (
+            mock.patch.object(
+                system_ops.capacity, "available", return_value=32 * 1024**3
+            ),
+            mock.patch.object(system_ops, "hash_password", return_value="$6$test-hash"),
         ):
             operations.create_home(
                 {
@@ -219,7 +222,11 @@ class AccountBackendStaticTests(unittest.TestCase):
         self.assertEqual(record["secret"]["password"], ["correct horse battery staple"])
         self.assertEqual(record["privileged"]["hashedPassword"], ["$6$test-hash"])
         self.assertEqual(record["memberOf"], ["wheel"])
-        self.assertNotEqual(record.get("diskSize"), 0)
+        self.assertEqual(record["diskSize"], 8 * 1024**3)
+        self.assertEqual(record["rebalanceWeight"], 0)
+        self.assertEqual(record["autoResizeMode"], "off")
+        self.assertFalse(record["luksDiscard"])
+        self.assertFalse(record["luksOfflineDiscard"])
 
     def test_password_hash_is_not_passed_in_argv(self):
         completed = SimpleNamespace(stdout="$6$generated\n")
@@ -249,6 +256,9 @@ class AccountBackendStaticTests(unittest.TestCase):
         )
         with (
             mock.patch.object(system_ops, "hash_password", return_value="$6$test-hash"),
+            mock.patch.object(
+                system_ops.capacity, "available", return_value=32 * 1024**3
+            ),
             self.assertRaisesRegex(
                 validation.RequestError, "same username and password"
             ),

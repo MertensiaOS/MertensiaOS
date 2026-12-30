@@ -14,7 +14,7 @@ import subprocess
 import dbus
 
 from .validation import RequestError, validate_password
-from . import passwords
+from . import capacity, passwords
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,28 @@ class Account:
     language: str
     avatar: str
     state: str
+    storage: str = ""
+    expandable: bool = False
+
+
+def storage_status(username: str, record: dict, active: bool) -> tuple[str, bool]:
+    if record.get("storage") != "luks":
+        return "", False
+    if not capacity.managed(username, record):
+        return "Unmanaged home. Check system disk space before switching users.", False
+    try:
+        size = (capacity.HOME_ROOT / (username + ".home")).lstat().st_size
+        description = f"{size / capacity.GIB:g} GiB reserved"
+        if active:
+            fs = os.statvfs(capacity.HOME_ROOT / username)
+            free = fs.f_bavail * fs.f_frsize
+            description += f" · {free / capacity.GIB:.1f} GiB available"
+    except OSError:
+        description = "Managed home"
+    return (
+        description + ". Expands when space is low if the system disk allows.",
+        active,
+    )
 
 
 def current_identity() -> Identity:
@@ -139,6 +161,7 @@ class AccountsClient:
                     str(profile.get("Language") or ""),
                     str(profile.get("IconFile") or ""),
                     str(state),
+                    *storage_status(str(username), record, state == "active"),
                 )
             )
         identity = current_identity()

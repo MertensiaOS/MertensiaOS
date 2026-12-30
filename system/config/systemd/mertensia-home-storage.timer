@@ -1,0 +1,10 @@
+[Unit]
+Description=Check free space in active encrypted homes
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
