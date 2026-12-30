@@ -88,6 +88,20 @@ require root to remove.
   of the setup account.
 - [Brave policies, rendering and sandboxing](brave.md#acceptance-checks).
 
+The password-change test uses a separate disposable account. After checking its
+initial password through GDM PAM, the agent waits for systemd-homed to finish
+unmounting the home. It submits one change through the desktop client and
+verifies that the old password fails and the new one works. A timeout stops the
+test before the change. The agent never retries a password change.
+
+After rotation, the agent checks that a standard user cannot grant administrator
+rights, the last administrator cannot be demoted and the caller cannot disable
+their own account. It promotes and demotes the disposable account, checks that
+an unrelated group survives, locks and unlocks the home, then verifies that only
+an exact username confirmation removes the encrypted home image. These checks
+exercise the installed helper with a simulated caller identity. Test the
+graphical Polkit prompt separately.
+
 ## Sealed boot integration
 
 Use a dedicated build VM with the
@@ -308,6 +322,8 @@ Secure Boot and TPM 2.0. Record each result for the tested digest.
 - Check last-administrator and current-user safeguards. Removal must reject
   signed-in accounts and require the exact username. Delete only disposable
   accounts and verify home removal. Automatic login must stay unavailable.
+- After a role or sign-in change, compare the profile immediately with
+  `homectl inspect USER` before pressing Refresh. Test both directions.
 
 ### Updates and notifications
 

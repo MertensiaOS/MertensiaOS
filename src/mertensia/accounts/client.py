@@ -124,13 +124,17 @@ class AccountsClient:
             # AccountsService resolves homed's per-machine settings and binding
             # section, including the avatar blob directory, into public fields.
             profile = properties.GetAll("org.freedesktop.Accounts.User", timeout=30)
+            # After an offline change AccountsService may still report the old
+            # role and lock state. Read the same record the helper just updated.
+            record_json, _, _ = self.home.GetUserRecordByName(str(username), timeout=30)
+            record = json.loads(str(record_json))
             result.append(
                 Account(
                     str(username),
                     int(uid),
                     str(profile.get("RealName") or name or username),
-                    int(profile.get("AccountType", 0)) == 1,
-                    bool(profile.get("Locked", False)),
+                    "wheel" in record.get("memberOf", []),
+                    bool(record.get("locked", False)),
                     int(uid) in signed_in,
                     str(profile.get("Language") or ""),
                     str(profile.get("IconFile") or ""),

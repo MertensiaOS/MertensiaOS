@@ -8,6 +8,7 @@ import re
 import shlex
 import socket
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -23,17 +24,69 @@ class HarnessTests(unittest.TestCase):
     def args(self, *arguments):
         return harness.parser().parse_args(arguments)
 
+    def test_management_denial_requires_the_specific_helper_error(self):
+        request = {
+            "username": guest.ROTATION_ACCOUNT,
+            "operation": "set-admin",
+            "enabled": True,
+        }
+        reason = "not an administrator"
+        with (
+            mock.patch.object(
+                guest.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1002)
+            ),
+            mock.patch.object(guest.subprocess, "run") as invoke,
+        ):
+            invoke.return_value = SimpleNamespace(
+                returncode=1, stdout=json.dumps({"ok": False, "message": reason})
+            )
+            guest.account_helper(guest.SECOND_ACCOUNT, request, expect_denial=reason)
+            self.assertEqual(invoke.call_args.kwargs["env"]["PKEXEC_UID"], "1002")
+            for code, reply in [
+                (0, {"ok": True, "username": guest.ROTATION_ACCOUNT}),
+                (1, {"ok": False, "message": "unrelated failure"}),
+                (0, {"ok": False, "message": reason}),
+            ]:
+                invoke.return_value = SimpleNamespace(
+                    returncode=code, stdout=json.dumps(reply)
+                )
+                with self.assertRaisesRegex(
+                    RuntimeError, "expected account helper denial"
+                ):
+                    guest.account_helper(
+                        guest.SECOND_ACCOUNT, request, expect_denial=reason
+                    )
+
+    def test_role_change_losing_unrelated_group_stops_before_removal(self):
+        with (
+            mock.patch.object(guest, "wait_for_inactive_home"),
+            mock.patch.object(Path, "is_file", return_value=True),
+            mock.patch.object(guest, "account_helper") as helper,
+            mock.patch.object(guest, "run", return_value='{"memberOf":["wheel"]}'),
+            self.assertRaisesRegex(RuntimeError, "lost a group"),
+        ):
+            guest.account_management_checks()
+        self.assertEqual(helper.call_args.args[1]["operation"], "set-admin")
+        self.assertFalse(
+            any(c.args[1]["operation"] == "remove" for c in helper.call_args_list)
+        )
+
     def test_password_rotation_uses_a_disposable_account_and_checks_both_credentials(
         self,
     ):
         original = "fixture-password"
+        steps = mock.Mock()
         with (
             mock.patch.object(guest, "account_request") as create,
             mock.patch.object(guest, "pam_authenticate") as authenticate,
+            mock.patch.object(guest, "wait_for_inactive_home") as wait,
             mock.patch.object(
                 guest.subprocess, "run", return_value=SimpleNamespace(returncode=0)
             ) as change,
         ):
+            steps.attach_mock(authenticate, "authenticate")
+            steps.attach_mock(wait, "wait")
+            steps.attach_mock(change, "change")
             guest.password_change_checks(original)
 
         change.assert_called_once()
@@ -45,13 +98,85 @@ class HarnessTests(unittest.TestCase):
         self.assertNotEqual(request["new"], original)
         create.assert_called_once_with(username, original, firstboot=False)
         self.assertEqual(
-            authenticate.call_args_list,
+            steps.mock_calls,
             [
-                mock.call(username, original),
-                mock.call(username, original, expect_success=False),
-                mock.call(username, request["new"]),
+                mock.call.authenticate(username, original),
+                mock.call.wait(username),
+                mock.call.change(*change.call_args.args, **change.call_args.kwargs),
+                mock.call.authenticate(username, original, expect_success=False),
+                mock.call.authenticate(username, request["new"]),
             ],
         )
+
+    def test_rotation_waits_through_homed_deactivation(self):
+        with (
+            mock.patch("dbus.SystemBus"),
+            mock.patch("dbus.Interface") as interface,
+            mock.patch.object(guest.time, "sleep") as sleep,
+        ):
+            lookup = interface.return_value.GetHomeByName
+            lookup.side_effect = [
+                (1000, state) for state in ("active", "deactivating", "inactive")
+            ]
+            guest.wait_for_inactive_home("rotation")
+        self.assertEqual(lookup.call_args_list, [mock.call("rotation", timeout=10)] * 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_stuck_home_stops_before_password_change(self):
+        with (
+            mock.patch.object(guest, "account_request"),
+            mock.patch.object(guest, "pam_authenticate"),
+            mock.patch("dbus.SystemBus"),
+            mock.patch("dbus.Interface") as interface,
+            mock.patch.object(guest.time, "monotonic", side_effect=[0, 1, 61]),
+            mock.patch.object(guest.time, "sleep"),
+            mock.patch.object(guest.subprocess, "run") as change,
+            self.assertRaisesRegex(RuntimeError, "did not become inactive"),
+        ):
+            interface.return_value.GetHomeByName.return_value = (1000, "deactivating")
+            guest.password_change_checks("private-fixture-value")
+        change.assert_not_called()
+
+    def test_rotation_failure_reports_only_a_fixed_category(self):
+        import dbus
+        from mertensia.accounts import client, passwords
+
+        secret = "private-fixture-value"
+        busy = dbus.DBusException(secret, name="org.freedesktop.home1.HomeBusy")
+        pam = client.RequestError(secret)
+        pam.__cause__ = passwords.PamError(20)
+
+        def run_child(argv, **kwargs):
+            self.assertEqual(kwargs["stdout"], subprocess.DEVNULL)
+            self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)
+            with (
+                mock.patch.object(sys, "path", list(sys.path)),
+                mock.patch.object(sys, "stdin", io.StringIO(kwargs["input"])),
+                self.assertRaises(SystemExit) as result,
+            ):
+                exec(argv[-1], {})
+            return SimpleNamespace(returncode=result.exception.code)
+
+        for error, category in (
+            (busy, "busy home"),
+            (dbus.DBusException(secret), "D-Bus request failed"),
+            (pam, "PAM password change failed"),
+            (client.RequestError(secret), "account request rejected"),
+            (ValueError(secret), "unexpected client error"),
+        ):
+            with (
+                self.subTest(category=category),
+                mock.patch.object(guest, "account_request"),
+                mock.patch.object(guest, "pam_authenticate"),
+                mock.patch.object(guest, "wait_for_inactive_home"),
+                mock.patch.object(guest.subprocess, "run", side_effect=run_child),
+                mock.patch.object(client, "AccountsClient") as accounts,
+                self.assertRaisesRegex(RuntimeError, category) as failure,
+            ):
+                accounts.return_value.change_password.side_effect = error
+                guest.password_change_checks(secret)
+            self.assertNotIn(secret, str(failure.exception))
+            accounts.return_value.change_password.assert_called_once()
 
     def test_persisted_agent_has_its_own_local_enablement(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -190,9 +190,15 @@ class AccountsClientTests(unittest.TestCase):
             ("session", 1000, "alice", "seat0", "/session")
         ]
         service.FindUserByName.return_value = "/alice"
+        # The cached profile still predates promotion and locking.
+        self.home.GetUserRecordByName.return_value = (
+            '{"memberOf":["wheel"],"locked":true}',
+            True,
+            "/alice",
+        )
         properties.GetAll.return_value = {
             "RealName": "Alice Morgan",
-            "AccountType": 1,
+            "AccountType": 0,
             "Locked": False,
             "Language": "fr_FR.utf8",
             "IconFile": "/var/lib/home/alice/avatar",
@@ -209,7 +215,7 @@ class AccountsClientTests(unittest.TestCase):
                     1000,
                     "Alice Morgan",
                     True,
-                    False,
+                    True,
                     True,
                     "fr_FR.utf8",
                     "/var/lib/home/alice/avatar",
@@ -218,6 +224,24 @@ class AccountsClientTests(unittest.TestCase):
             ],
         )
         service.FindUserByName.assert_called_once_with("alice", timeout=30)
+
+    def test_listing_drops_stale_admin_and_lock_flags_after_reenabling_user(self):
+        self.client.bus = mock.Mock()
+        self.home.ListHomes.return_value = [
+            ("bob", 60001, "inactive", 60001, "Bob", "", "", "/bob"),
+        ]
+        self.home.GetUserRecordByName.return_value = ("{}", True, "/bob")
+        login, service, properties = mock.Mock(), mock.Mock(), mock.Mock()
+        login.ListSessions.return_value = []
+        service.FindUserByName.return_value = "/bob"
+        properties.GetAll.return_value = {"AccountType": 1, "Locked": True}
+        with mock.patch.object(
+            client.dbus, "Interface", side_effect=[login, service, properties]
+        ):
+            (account,) = self.client.accounts()
+        self.assertFalse(account.administrator)
+        self.assertFalse(account.locked)
+        self.home.GetUserRecordByName.assert_called_once_with("bob", timeout=30)
 
     def test_password_change_authenticates_current_password_then_uses_pam(self):
         with mock.patch.object(client.passwords, "change_password") as pam:
