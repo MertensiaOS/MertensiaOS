@@ -108,10 +108,20 @@ The harness adds its test agent before sealing the payload. It enrolls the test
 certificate in a private OVMF variable store and gives the initial boot entry
 three attempts. It confirms that the first boot requires recovery and that the
 health service clears the counter after desktop checks. It then enrolls TPM
-unlock and checks the signed PCR policy. It repeats recovery and enrollment with
-a replacement TPM. For an update test use a distinct sealed fixture signed by
-the same disposable keys. The pre-enrolled certificate leaves the interactive
-MokManager flow untested.
+unlock and checks the signed PCR policy. On subsequent boots the agent can
+connect before systemd measures the signed `ready` phase into PCR 11. The
+harness waits for desktop health before testing the TPM token in userspace. The
+initial unlock must still succeed without a passphrase on normal boots.
+
+On a cold boot after rollback, reading the deployment metadata can take several
+seconds. The sealed health service allows up to 20 seconds for the initial
+`bootc status --json` query. A timeout fails the check before the service can
+confirm the trial or change the recorded healthy deployment. Other desktop
+probes retain their five-second command limit and shared deadline.
+
+The harness repeats recovery and enrollment with a replacement TPM. For an
+update test use a distinct sealed fixture signed by the same disposable keys.
+The pre-enrolled certificate leaves the interactive MokManager flow untested.
 
 ## Signed updates and rollback
 
@@ -142,6 +152,15 @@ image needs a distinct composefs root and a higher
 `io.github.mertensiaos.release-order` value such as `2.1`. Apply labels and test
 instrumentation before sealing. Keep the agent and the scoped test registry
 policy in each payload.
+
+To repeat an exact sealed automatic update test, replace `--build` with
+`--iso /path/to/mertensiaos-integration.iso` and choose a new work directory.
+Use the same instrumented ISO, `--sealed-payload`, `--sealed` certificate,
+`--graphical-boot`, `--target-image`, update references and
+`--upgrade-public-key`. The live agent configures trust on the disposable
+installed disk. The ISO already contains the payload and target, so changing
+either requires rebuilding the media. Tests that embed the key in a payload
+overlay still require `--build` to set that key.
 
 The sealed harness installs the registry target directly, checks for a
 three-attempt staged entry and compares the next boot's digest with the service

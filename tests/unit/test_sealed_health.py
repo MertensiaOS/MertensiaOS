@@ -66,12 +66,38 @@ class SealedTests(unittest.TestCase):
         )
         self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
+    def test_slow_bootc_status_has_a_bounded_budget_and_fails_before_confirmation(self):
+        self.state.write_text(json.dumps({"healthy": sealed.digest(deployment("a"))}))
+        previous = self.state.read_bytes()
+        with (
+            mock.patch.object(health.subprocess, "run") as run,
+            mock.patch.object(health, "check_desktop") as check,
+            mock.patch.object(sealed, "confirm_trial") as confirm,
+        ):
+            run.side_effect = subprocess.TimeoutExpired("bootc", 20, output="private")
+            with self.assertRaisesRegex(
+                health.HealthError, "^bootc timed out after 20s$"
+            ):
+                sealed.accept_boot()
+            run.assert_called_once_with(
+                ["bootc", "status", "--json"],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            check.assert_not_called()
+            confirm.assert_not_called()
+        self.assertEqual(self.state.read_bytes(), previous)
+        self.assertFalse(self.event.exists())
+
     def test_rollback_only_once_and_confirm_recovery(self):
         original, candidate = deployment("a"), deployment("b")
         status = {"booted": original}
         with (
             mock.patch.object(
-                health, "command", side_effect=lambda *_: json.dumps({"status": status})
+                health,
+                "command",
+                side_effect=lambda *_, **kw: json.dumps({"status": status}),
             ),
             mock.patch.object(health, "check_desktop") as check,
             mock.patch.object(sealed, "system_esp", return_value=self.root) as refresh,

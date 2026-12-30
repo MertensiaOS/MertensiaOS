@@ -99,6 +99,15 @@ class BootHealthTests(unittest.TestCase):
         with (
             mock.patch.object(backend.time, "monotonic", return_value=10),
             mock.patch.object(
+                backend.subprocess, "run", side_effect=OSError("private")
+            ) as run,
+        ):
+            with self.assertRaisesRegex(backend.HealthError, "^busctl unavailable$"):
+                backend.command(["busctl", "call"], 100)
+            self.assertEqual(run.call_args.kwargs["timeout"], 5)
+        with (
+            mock.patch.object(backend.time, "monotonic", return_value=10),
+            mock.patch.object(
                 backend.subprocess,
                 "run",
                 return_value=subprocess.CompletedProcess(

@@ -466,6 +466,59 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(installer[installer.index("--target") + 1], fixture)
         self.assertEqual(images["target"], fixture)
 
+    def test_prebuilt_iso_can_scope_a_key_only_for_exact_sealed_updates(self):
+        repository = "registry.example/test-integration"
+        public = harness.ROOT / "system/config/containers/rekor.pub"
+        common = [
+            "--check",
+            "--iso",
+            "integration.iso",
+            "--upgrade-image",
+            repository + "@sha256:" + "a" * 64,
+            "--upgrade-public-key",
+            str(public),
+        ]
+        automatic = ["--automatic-update-image", repository + ":next"]
+        exact = [
+            "--sealed",
+            "/tmp/public",
+            "--graphical-boot",
+            "--sealed-payload",
+            "localhost/test:sealed",
+            "--target-image",
+            repository + ":next",
+        ]
+        with (
+            mock.patch.object(
+                harness, "capabilities", return_value={"ok": True}
+            ) as check,
+            mock.patch("sys.stdout", new_callable=io.StringIO),
+            mock.patch("sys.stderr", new_callable=io.StringIO),
+        ):
+            self.assertEqual(harness.main(common + automatic + exact), 0)
+            key = check.call_args.args[0].upgrade_public_key
+            self.assertEqual(base64.b64decode(key).strip(), public.read_bytes().strip())
+            for options in ([], automatic, exact):
+                with self.subTest(options=options), self.assertRaises(SystemExit):
+                    harness.main(common + options)
+            check.assert_called_once()
+
+    def test_upgrade_key_rejects_malformed_or_mixed_private_material(self):
+        public = (harness.ROOT / "system/config/containers/rekor.pub").read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.pem"
+            for data in (
+                b"-----BEGIN PUBLIC KEY-----\ninvalid\n-----END PUBLIC KEY-----",
+                b"-----BEGIN PRIVATE KEY-----",
+                public + b"\n-----BEGIN PRIVATE KEY-----",
+            ):
+                path.write_bytes(data)
+                with (
+                    mock.patch("sys.stderr", new_callable=io.StringIO),
+                    self.assertRaises(SystemExit),
+                ):
+                    self.args("--upgrade-public-key", str(path))
+
     def test_interrupted_verity_read_requires_correct_object_and_measurement(self):
         digest = "ab" * 64
         with tempfile.TemporaryDirectory() as tmp:
@@ -633,6 +686,43 @@ class HarnessTests(unittest.TestCase):
             self.assertIn("QEMU is still running", message)
             self.assertIn("live.serial.log", message)
             self.assertIn("qemu-live.log", message)
+
+    def test_graphical_timeout_reports_input_state_without_a_serial_log_or_key(self):
+        firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
+        args = self.args("--graphical-boot", "--boot-timeout", "2")
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(harness.subprocess, "Popen"),
+            mock.patch.object(harness, "wait_path"),
+            mock.patch.object(harness.socket, "socket"),
+            mock.patch.object(harness, "GraphicalBoot") as graphics,
+            mock.patch.object(harness.Guest, "receive", side_effect=socket.timeout()),
+        ):
+            graphics.return_value.splash_seen = True
+            graphics.return_value.prompt_answered = False
+            graphics.return_value.error = "graphical boot observation failed"
+            with self.assertRaises(harness.HarnessError) as raised:
+                harness.Guest(
+                    args, Path(directory), firmware, False, recovery_key="private-key"
+                )
+        message = str(raised.exception)
+        self.assertIn("graphical boot observation failed", message)
+        self.assertIn("recovery input sent=False", message)
+        self.assertNotIn(".serial.log", message)
+        self.assertNotIn("private-key", message)
+
+    def test_dry_run_never_hands_off_an_existing_work_directory(self):
+        firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(harness, "capabilities", return_value={"ok": True}),
+            mock.patch.object(harness, "find_firmware", return_value=firmware),
+            mock.patch.object(harness, "handoff_diagnostics") as handoff,
+            mock.patch("sys.stdout", new_callable=io.StringIO) as output,
+        ):
+            self.assertEqual(harness.main(["--dry-run", "--work-dir", directory]), 0)
+            self.assertEqual(len(json.loads(output.getvalue())["commands"]), 2)
+            handoff.assert_not_called()
 
     def test_sudo_handoff_changes_reports_and_directory_but_not_private_tpm_state(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -869,6 +959,7 @@ class HarnessTests(unittest.TestCase):
                 instance = mock.Mock()
                 instance.secret = "private-test-recovery-key"
                 instance.command.return_value = {"digest": "original-deployment"}
+                instance.check_root.return_value = {"digest": "original-deployment"}
                 instance.serial.prompt_answered = True
                 # QEMU's normal shutdown also shuts down swtpm, removing its
                 # control socket. The next boot must start a fresh emulator.
@@ -904,6 +995,23 @@ class HarnessTests(unittest.TestCase):
 
 
 class GreenbootRecoveryTests(unittest.TestCase):
+    def test_graphical_handoff_is_required_only_after_a_healthy_recovery(self):
+        failed, restored = mock.Mock(), mock.Mock()
+        failed.command.return_value = {"healthy": False, "digest": "broken"}
+        failed.wait_for_reboot.return_value = True
+        restored.command.return_value = {"healthy": True, "digest": "original"}
+        restored.verify_graphical_handoff.side_effect = harness.HarnessError(
+            "no display"
+        )
+        with self.assertRaisesRegex(harness.HarnessError, "no display"):
+            harness.follow_greenboot(
+                mock.Mock(side_effect=[failed, restored]), "original"
+            )
+        failed.verify_graphical_handoff.assert_not_called()
+        restored.verify_graphical_handoff.assert_called_once()
+        failed.close.assert_called_once()
+        restored.close.assert_called_once()
+
     def test_follows_expected_reboots_then_checks_restored_digest(self):
         ready = mock.Mock()
         ready.command.return_value = {"healthy": True, "digest": "original"}
@@ -917,6 +1025,7 @@ class GreenbootRecoveryTests(unittest.TestCase):
         instance, result = harness.follow_greenboot(boot, "original")
         self.assertIs(instance, ready)
         self.assertEqual(result["automatic_reboots"], 2)
+        ready.verify_graphical_handoff.assert_called_once()
         ready.close.assert_not_called()
 
     def test_running_unhealthy_guest_is_never_force_rebooted(self):
@@ -980,6 +1089,23 @@ class GreenbootRecoveryTests(unittest.TestCase):
             harness.follow_greenboot(
                 lambda: instance, "original", terminal_unhealthy=True
             )
+
+    def test_failed_automatic_recovery_reports_the_booted_digest_and_health_journal(
+        self,
+    ):
+        instance = mock.Mock()
+        instance.command.return_value = {
+            "healthy": False,
+            "digest": "original",
+            "journal": "Desktop readiness timed out",
+        }
+        instance.wait_for_reboot.return_value = False
+        with self.assertRaisesRegex(
+            harness.HarnessError,
+            "did not reboot.*original.*Desktop readiness timed out",
+        ):
+            harness.follow_greenboot(lambda: instance, "original")
+        instance.close.assert_called_once()
 
     def test_recovery_options_require_distinct_signed_fixtures_in_one_repository(self):
         base = "ghcr.io/example/mertensia-integration:"
@@ -1217,6 +1343,43 @@ class TestSigningPolicyTests(unittest.TestCase):
 
 
 class TPMUnlockResultTests(unittest.TestCase):
+    def test_sealed_boot_waits_for_desktop_before_testing_either_tpm(self):
+        for expect_tpm in (True, False):
+            with self.subTest(expect_tpm=expect_tpm):
+                instance = harness.Guest.__new__(harness.Guest)
+                instance.args = SimpleNamespace(sealed=Path("/test-keys"))
+                instance.command = mock.Mock(
+                    side_effect=[{"healthy": True}, {"digest": "booted"}]
+                )
+                result = instance.check_root("fixture", expect_tpm=expect_tpm)
+                self.assertEqual(result, {"digest": "booted"})
+                self.assertEqual(
+                    instance.command.call_args_list,
+                    [
+                        mock.call("boot-health"),
+                        mock.call(
+                            "root-checks", recovery_key="fixture", expect_tpm=expect_tpm
+                        ),
+                    ],
+                )
+
+    def test_sealed_health_failure_stops_before_token_check(self):
+        instance = harness.Guest.__new__(harness.Guest)
+        instance.args = SimpleNamespace(sealed=Path("/test-keys"))
+        instance.command = mock.Mock(return_value={"healthy": False})
+        with self.assertRaisesRegex(harness.HarnessError, "desktop health"):
+            instance.check_root("fixture")
+        instance.command.assert_called_once_with("boot-health")
+
+    def test_unsealed_root_check_does_not_wait_for_signed_boot_phases(self):
+        instance = harness.Guest.__new__(harness.Guest)
+        instance.args = SimpleNamespace(sealed=None)
+        instance.command = mock.Mock()
+        instance.check_root("fixture", expect_offline=True)
+        instance.command.assert_called_once_with(
+            "root-checks", recovery_key="fixture", expect_offline=True
+        )
+
     def test_original_tpm_requires_success(self):
         for code in (0, 1, 2, 4, -9):
             with self.subTest(code=code):
@@ -1246,6 +1409,7 @@ class TPMUnlockResultTests(unittest.TestCase):
             (0, ""),
             (1, "Failed to create TPM2 context: State not recoverable"),
             (1, "Failed to load external token plugin systemd-tpm2"),
+            (1, "No signature for current PCR policy in TPM2 signature JSON"),
             (1, "Unknown option"),
             (2, "Permission denied"),
             (2, "No key available with this token"),

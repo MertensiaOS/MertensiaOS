@@ -80,6 +80,14 @@ class GraphicalBoot:
         return path.read_bytes()
 
     def type_recovery(self):
+        # A first frame can appear while Plymouth is still taking keyboard
+        # control. Require the entry to remain visible before sending anything.
+        if self.stop.wait(0.5):
+            return
+        current = self.screenshot("current")
+        if not classify_ppm(current)[1]:
+            return
+        (self.work / (self.prefix + "-recovery.ppm")).write_bytes(current)
         for character in self.key + "\n":
             # Preserve the installer's uppercase, case-sensitive recovery key.
             code = {"-": "minus", "\n": "ret"}.get(character, character.lower())
@@ -88,9 +96,16 @@ class GraphicalBoot:
             keys = [{"type": "qcode", "data": code}]
             if character.isupper():
                 keys.insert(0, {"type": "qcode", "data": "shift"})
+            # Release Shift before the next character, independently of
+            # QEMU's virtual clock and the host's scheduling delays.
+            events = [
+                {"type": "key", "data": {"down": down, "key": key}}
+                for down, order in ((True, keys), (False, reversed(keys)))
+                for key in order
+            ]
             with self.lock:
-                qmp(self.monitor, "send-key", keys=keys, **{"hold-time": 10})
-            if self.stop.wait(0.04):
+                qmp(self.monitor, "input-send-event", events=events)
+            if self.stop.wait(0.1):
                 return
         self.prompt_answered = True
         self.key = None
@@ -104,7 +119,6 @@ class GraphicalBoot:
                     (self.work / (self.prefix + "-boot.ppm")).write_bytes(current)
                     self.splash_seen = True
                 if prompt and self.key is not None and not self.prompt_answered:
-                    (self.work / (self.prefix + "-recovery.ppm")).write_bytes(current)
                     self.type_recovery()
                 if self.stop.wait(0.2):
                     return

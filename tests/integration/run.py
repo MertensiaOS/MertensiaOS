@@ -311,17 +311,9 @@ def build_commands(args, work):
             f"INTEGRATION_UPGRADE_IMAGE={args.upgrade_image}",
         ]
     if args.upgrade_public_key and not args.production_upgrade_from:
-        public = args.upgrade_public_key.read_bytes()
-        if (
-            not public.startswith(b"-----BEGIN PUBLIC KEY-----")
-            or b"PRIVATE KEY" in public
-        ):
-            raise HarnessError(
-                "--upgrade-public-key must contain a PEM public signing key"
-            )
         commands[-1][2:2] = [
             "--build-arg",
-            "INTEGRATION_PUBLIC_KEY_B64=" + base64.b64encode(public).decode(),
+            "INTEGRATION_PUBLIC_KEY_B64=" + args.upgrade_public_key,
         ]
     if args.sealed_payload:
         # Only instrument live media. Never rebuild the signed UKI or root.
@@ -543,9 +535,10 @@ class Guest:
                 raise HarnessError(
                     "guest booted without answering the expected initramfs recovery prompt"
                 )
-            if self.graphics:
-                self.graphics.verify_handoff(args.boot_timeout)
-                self.graphics.close()
+            # A failed desktop trial can reboot without ever leaving Plymouth.
+            # Keep observing it, but let follow_greenboot check health first.
+            if not expect_reboot:
+                self.verify_graphical_handoff()
         except socket.timeout as error:
             if expect_reboot and self.process and self.process.poll() == 0:
                 self.close()
@@ -565,10 +558,16 @@ class Guest:
             )
             message = (
                 f"timed out after {args.boot_timeout}s waiting for the integration agent on the {stage}; "
-                f"QEMU is {state}. Inspect {work / (serial_name + '.serial.log')} "
-                f"and {work / (log_name + '.log')}. "
-                "A guest that reached Linux should log integration-agent startup errors on its serial console."
+                f"QEMU is {state}. Inspect {work / (log_name + '.log')}. "
             )
+            if self.graphics and not live:
+                message += (
+                    f"Graphical splash seen={self.graphics.splash_seen}, "
+                    f"recovery input sent={self.graphics.prompt_answered}. "
+                    f"{self.graphics.error or ''}"
+                ).rstrip()
+            else:
+                message += f"Inspect {work / (serial_name + '.serial.log')} for startup errors."
             self.close()
             raise HarnessError(message) from error
         except Exception as error:
@@ -584,6 +583,15 @@ class Guest:
                     "guest rebooted before its agent handshake"
                 ) from error
             raise
+
+    def verify_graphical_handoff(self):
+        if self.graphics:
+            try:
+                self.graphics.verify_handoff(self.args.boot_timeout)
+            except (OSError, RuntimeError, ValueError) as error:
+                raise HarnessError(f"Graphical handoff failed: {error}") from error
+            finally:
+                self.graphics.close()
 
     def receive(self):
         line = self.stream.readline(1024 * 1024)
@@ -630,6 +638,19 @@ class Guest:
             else:
                 raise HarnessError("guest returned an unexpected protocol message")
 
+    def check_root(self, recovery_key, **expectations):
+        if self.args.sealed:
+            # The agent can start before PCR 11 reaches the signed "ready"
+            # phase. Sealed desktop health requires GDM, which starts after
+            # systemd-pcrphase.service via systemd-user-sessions.service.
+            health = self.command("boot-health")
+            if not health["healthy"]:
+                raise HarnessError(
+                    "Sealed desktop health failed before TPM verification. "
+                    + health_diagnostic(health)
+                )
+        return self.command("root-checks", recovery_key=recovery_key, **expectations)
+
     def poweroff(self):
         self.command("poweroff")
         try:
@@ -671,6 +692,11 @@ class Guest:
             self.log.close()
 
 
+def health_diagnostic(health):
+    journal = health.get("journal", "").strip()
+    return f"Deployment {health.get('digest', 'unknown')}. {journal or 'No health journal available.'}"
+
+
 def follow_greenboot(boot, expected_digest, *, terminal_unhealthy=False, max_reboots=8):
     """Follow bounded guest-requested reboots, never resetting a running guest."""
     history = []
@@ -690,6 +716,7 @@ def follow_greenboot(boot, expected_digest, *, terminal_unhealthy=False, max_reb
                     raise HarnessError(
                         "automatic recovery booted the wrong deployment digest"
                     )
+                instance.verify_graphical_handoff()
                 keep = True
                 return instance, {
                     "automatic_reboots": attempt,
@@ -709,9 +736,12 @@ def follow_greenboot(boot, expected_digest, *, terminal_unhealthy=False, max_reb
                     "boots": history,
                     "manual_intervention": True,
                 }
-            raise HarnessError(
+            reason = (
                 "unhealthy guest stopped without the expected manual-intervention diagnostic"
+                if terminal_unhealthy
+                else "unhealthy guest did not reboot during automatic recovery"
             )
+            raise HarnessError(f"{reason}. {health_diagnostic(health)}")
         except ExpectedReboot:
             history.append({"attempt": attempt, "reboot_before_health_response": True})
         finally:
@@ -1162,7 +1192,7 @@ def run_suite(args, work, firmware, results):
         results.step("Boot installed disk without installation media", boot_installed)
         original = results.step(
             "Verify TPM unlock, recovery key, enforcing SELinux and GDM",
-            lambda: guest.command("root-checks", recovery_key=recovery),
+            lambda: guest.check_root(recovery),
         )
         results.step(
             "Verify Brave Origin policies, native sandbox and site isolation as an unprivileged user",
@@ -1197,7 +1227,7 @@ def run_suite(args, work, firmware, results):
             results.step("Boot repaired first installation", boot_installed)
             results.step(
                 "Verify first-boot setup remains healthy without accounts",
-                lambda: guest.command("root-checks", recovery_key=recovery),
+                lambda: guest.check_root(recovery),
             )
         results.step(
             "Create initial administrator and additional encrypted account",
@@ -1218,9 +1248,7 @@ def run_suite(args, work, firmware, results):
         results.step("Reboot installed disk with persistent TPM state", boot_installed)
         results.step(
             "Verify offline boot, root unlock and Greenboot",
-            lambda: guest.command(
-                "root-checks", recovery_key=recovery, expect_offline=True
-            ),
+            lambda: guest.check_root(recovery, expect_offline=True),
         )
         results.step(
             "Restore networking after healthy offline boot",
@@ -1250,7 +1278,7 @@ def run_suite(args, work, firmware, results):
                 results.step("Boot exact signed upgrade baseline", boot_installed)
                 original = results.step(
                     "Verify baseline root, TPM and Greenboot",
-                    lambda: guest.command("root-checks", recovery_key=recovery),
+                    lambda: guest.check_root(recovery),
                 )
                 if original["digest"] != args.production_upgrade_from.split("@")[1]:
                     raise HarnessError(
@@ -1263,9 +1291,7 @@ def run_suite(args, work, firmware, results):
                 )
                 candidate_options = {}
                 if args.upgrade_public_key:
-                    candidate_options["public_key"] = base64.b64encode(
-                        args.upgrade_public_key.read_bytes()
-                    ).decode("ascii")
+                    candidate_options["public_key"] = args.upgrade_public_key
                 results.step(
                     "Stage exact signed release candidate",
                     lambda: guest.command(
@@ -1279,9 +1305,7 @@ def run_suite(args, work, firmware, results):
                         lambda: guest.command(
                             "trust-test-repository",
                             image=args.upgrade_image,
-                            public_key=base64.b64encode(
-                                args.upgrade_public_key.read_bytes()
-                            ).decode("ascii"),
+                            public_key=args.upgrade_public_key,
                         ),
                     )
                 results.step(
@@ -1316,7 +1340,7 @@ def run_suite(args, work, firmware, results):
             results.step("Boot updated deployment", boot_installed)
             upgraded = results.step(
                 "Verify updated root and recovery unlock",
-                lambda: guest.command("root-checks", recovery_key=recovery),
+                lambda: guest.check_root(recovery),
             )
             if (
                 args.production_upgrade_from
@@ -1357,7 +1381,7 @@ def run_suite(args, work, firmware, results):
             results.step("Boot rollback deployment", boot_installed)
             rolled_back = results.step(
                 "Verify rolled-back root and recovery unlock",
-                lambda: guest.command("root-checks", recovery_key=recovery),
+                lambda: guest.check_root(recovery),
             )
             if rolled_back["digest"] != original["digest"]:
                 results.step(
@@ -1402,7 +1426,7 @@ def run_suite(args, work, firmware, results):
                 raise HarnessError("transient fixture did not cause a Greenboot retry")
             results.step(
                 "Verify root unlock after transient recovery",
-                lambda: guest.command("root-checks", recovery_key=recovery),
+                lambda: guest.check_root(recovery),
             )
             results.step(
                 "Verify accounts after transient recovery",
@@ -1416,7 +1440,7 @@ def run_suite(args, work, firmware, results):
             results.step("Boot original after transient fixture", boot_installed)
             restored = results.step(
                 "Verify original before rollback-failure tests",
-                lambda: guest.command("root-checks", recovery_key=recovery),
+                lambda: guest.check_root(recovery),
             )
             if restored["digest"] != original["digest"]:
                 raise HarnessError(
@@ -1447,7 +1471,7 @@ def run_suite(args, work, firmware, results):
             )
             results.step(
                 "Verify root after GRUB fallback",
-                lambda: guest.command("root-checks", recovery_key=recovery),
+                lambda: guest.check_root(recovery),
             )
             results.step(
                 "Verify accounts after GRUB fallback",
@@ -1478,7 +1502,7 @@ def run_suite(args, work, firmware, results):
             )
             results.step(
                 "Verify TPM and recovery unlock after automatic rollback",
-                lambda: guest.command("root-checks", recovery_key=recovery),
+                lambda: guest.check_root(recovery),
             )
             results.step(
                 "Verify accounts after automatic rollback",
@@ -1515,7 +1539,7 @@ def run_suite(args, work, firmware, results):
                 results.step("Boot repaired fallback deployment", boot_installed)
                 results.step(
                     "Verify repaired fallback is healthy",
-                    lambda: guest.command("root-checks", recovery_key=recovery),
+                    lambda: guest.check_root(recovery),
                 )
         else:
             results.skip(
@@ -1552,9 +1576,7 @@ def run_suite(args, work, firmware, results):
         )
         results.step(
             "Verify recovered root with original TPM token unusable",
-            lambda: guest.command(
-                "root-checks", recovery_key=recovery, expect_tpm=False
-            ),
+            lambda: guest.check_root(recovery, expect_tpm=False),
         )
         results.step(
             "Verify accounts after root recovery",
@@ -1576,7 +1598,7 @@ def run_suite(args, work, firmware, results):
             results.step("Boot with restored original TPM state", boot_installed)
         results.step(
             "Verify automatic TPM unlock after recovery",
-            lambda: guest.command("root-checks", recovery_key=recovery),
+            lambda: guest.check_root(recovery),
         )
         results.step("Final clean poweroff", guest.poweroff)
         guest = None
@@ -1603,6 +1625,25 @@ def run_suite(args, work, firmware, results):
         tpm_log.close()
         # Do not leave encryption keys or account passwords in report artifacts.
         recovery = password = None
+
+
+def encoded_public_key(filename):
+    """Validate once, then pass only the public key to the builder or guest."""
+    try:
+        data = Path(filename).read_bytes()
+        if not data.startswith(b"-----BEGIN PUBLIC KEY-----") or b"PRIVATE KEY" in data:
+            raise ValueError
+        public = subprocess.run(
+            ["openssl", "pkey", "-pubin", "-pubout"],
+            input=data,
+            capture_output=True,
+            check=True,
+        ).stdout
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise argparse.ArgumentTypeError(
+            "expected a readable PEM public signing key"
+        ) from error
+    return base64.b64encode(public).decode("ascii")
 
 
 def parser():
@@ -1666,8 +1707,8 @@ def parser():
     )
     result.add_argument(
         "--upgrade-public-key",
-        type=Path,
-        help="trust this public key for the integration update repo in test overlays only (with --build)",
+        type=encoded_public_key,
+        help="trust this public key in a test overlay or on the disposable disk for an exact sealed automatic update",
     )
     result.add_argument(
         "--require-upgrade",
@@ -1782,8 +1823,13 @@ def main(argv=None):
                 )
         except ValueError as error:
             cli.error(str(error))
-    if args.upgrade_public_key and not (args.build and args.upgrade_image):
-        cli.error("--upgrade-public-key requires --build and --upgrade-image")
+    runtime_key = args.iso and args.sealed_payload and args.automatic_update_image
+    if args.upgrade_public_key and not (
+        args.upgrade_image and (args.build or runtime_key)
+    ):
+        cli.error(
+            "--upgrade-public-key requires --upgrade-image and either --build or an exact sealed automatic update with --iso"
+        )
     if (
         args.greenboot_failure_image or args.greenboot_transient_image
     ) and not args.upgrade_image:
@@ -1911,7 +1957,7 @@ def main(argv=None):
         print(f"Integration failed: {message}", file=sys.stderr)
         return 1
     finally:
-        if work is not None:
+        if work is not None and not args.dry_run:
             try:
                 handoff_diagnostics(work, results)
             except (HarnessError, OSError) as error:

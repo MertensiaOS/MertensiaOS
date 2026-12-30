@@ -1,6 +1,7 @@
 """Host-only checks for opt-in graphical boot observation and recovery input."""
 
 from pathlib import Path
+import tempfile
 import threading
 import unittest
 from unittest import mock
@@ -10,6 +11,35 @@ from integration import run as harness
 
 
 class GraphicalPlymouthTests(unittest.TestCase):
+    def test_recovery_guest_can_report_health_before_desktop_handoff(self):
+        firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
+        args = harness.parser().parse_args(["--graphical-boot"])
+        hello = {
+            "type": "hello",
+            "role": "payload",
+            "protocol": harness.CONTRACT["protocol"],
+        }
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(harness.subprocess, "Popen"),
+            mock.patch.object(harness, "wait_path"),
+            mock.patch.object(harness.socket, "socket"),
+            mock.patch.object(harness, "GraphicalBoot") as graphics,
+            mock.patch.object(harness.Guest, "receive", return_value=hello),
+        ):
+            guest = harness.Guest(
+                args, Path(directory), firmware, False, expect_reboot=True
+            )
+            try:
+                graphics.return_value.verify_handoff.assert_not_called()
+                graphics.return_value.close.assert_not_called()
+                guest.verify_graphical_handoff()
+                graphics.return_value.verify_handoff.assert_called_once_with(
+                    args.boot_timeout
+                )
+            finally:
+                guest.close()
+
     def test_graphical_fixture_uses_private_qmp_and_keeps_serial_default(self):
         firmware = harness.Firmware(Path("/tmp/CODE.fd"), Path("/tmp/VARS.fd"))
         args = harness.parser().parse_args(
@@ -57,21 +87,46 @@ class GraphicalPlymouthTests(unittest.TestCase):
         observer = object.__new__(plymouth.GraphicalBoot)
         observer.key = "AB-23"
         observer.monitor = Path("/tmp/private-qmp.sock")
+        observer.work = mock.MagicMock()
+        observer.prefix = "plymouth-recovery"
+        observer.screenshot = mock.Mock(return_value=b"prompt")
         observer.stop = mock.Mock()
         observer.stop.wait.return_value = False
         observer.lock = threading.Lock()
         observer.prompt_answered = False
-        with mock.patch.object(plymouth, "qmp") as qmp:
+        with (
+            mock.patch.object(plymouth, "qmp") as qmp,
+            mock.patch.object(plymouth, "classify_ppm", return_value=(True, True)),
+        ):
             observer.type_recovery()
         self.assertTrue(observer.prompt_answered)
         self.assertIsNone(observer.key)
-        calls = qmp.call_args_list
-        self.assertEqual(
-            calls[0].kwargs["keys"],
-            [{"type": "qcode", "data": "shift"}, {"type": "qcode", "data": "a"}],
-        )
-        self.assertEqual(calls[2].kwargs["keys"], [{"type": "qcode", "data": "minus"}])
-        self.assertEqual(calls[-1].kwargs["keys"], [{"type": "qcode", "data": "ret"}])
+        for call, codes in zip(
+            qmp.call_args_list,
+            [["shift", "a"], ["shift", "b"], ["minus"], ["2"], ["3"], ["ret"]],
+            strict=True,
+        ):
+            self.assertEqual(call.args, (observer.monitor, "input-send-event"))
+            events = call.kwargs["events"]
+            self.assertEqual(
+                [
+                    (event["data"]["key"]["data"], event["data"]["down"])
+                    for event in events
+                ],
+                [(code, True) for code in codes]
+                + [(code, False) for code in reversed(codes)],
+            )
+
+    def test_disappearing_prompt_never_receives_input(self):
+        observer = object.__new__(plymouth.GraphicalBoot)
+        observer.key = "AB-23"
+        observer.stop = mock.Mock()
+        observer.stop.wait.return_value = False
+        observer.screenshot = mock.Mock(return_value=b"P6\n1 1\n255\n\0\0\0")
+        with mock.patch.object(plymouth, "qmp") as qmp:
+            observer.type_recovery()
+        qmp.assert_not_called()
+        self.assertEqual(observer.key, "AB-23")
 
     def test_blank_screen_does_not_count_as_graphical_handoff(self):
         observer = object.__new__(plymouth.GraphicalBoot)
