@@ -16,6 +16,7 @@ from gi.repository import GLib
 
 SERVICE = "org.freedesktop.Notifications"
 STATE = Path("/var/lib/mertensia")
+HOMES = Path("/var/home")
 
 
 class Notifications(dbus.service.Object):
@@ -62,6 +63,11 @@ def check(home, service):
     publish(event, recovery)
     publish(status, paused)
 
+    # Model two pre-upgrade sparse images without writing personal data.
+    for name in ("alice.home", "bob.home"):
+        with (HOMES / name).open("xb") as image:
+            image.truncate(32 * 1024**3)
+
     process = subprocess.Popen(
         ["/usr/libexec/mertensia-boot-health-notify"],
         env=dict(
@@ -102,16 +108,27 @@ def check(home, service):
         publish(status, {"version": 1, "boot_id": boot})
         wait_for(lambda: restart_record() == {}, "restart notice reset")
 
-        if [item[0] for item in service.accepted] != [
+        warning = "Low space for encrypted homes"
+        wait_for(
+            lambda: any(item[0] == warning for item in service.accepted),
+            "home storage warning",
+        )
+        warnings = [item for item in service.accepted if item[0] == warning]
+        if len(warnings) != 1 or "Sign out" not in warnings[0][1] or warnings[0][2]:
+            raise AssertionError(
+                "Expected one storage warning without an update action"
+            )
+        updates = [item for item in service.accepted if item[0] != warning]
+        if [item[0] for item in updates] != [
             "OS update recovery",
             "OS update ready",
         ]:
             raise AssertionError(
                 f"Missing, duplicate or out-of-order notices: {service.accepted}"
             )
-        if "paused" not in service.accepted[0][1]:
+        if "paused" not in updates[0][1]:
             raise AssertionError("Recovery notice did not explain the pause")
-        for _, _, actions, hints in service.accepted:
+        for _, _, actions, hints in updates:
             if (
                 actions != ["default", "Open OS Updates"]
                 or hints.get("desktop-entry") != "org.mertensia.System"
@@ -127,9 +144,10 @@ def main():
         os.getuid() == 0
         or not Path("/run/.containerenv").exists()
         or not STATE.is_mount()
+        or not HOMES.is_mount()
     ):
         raise RuntimeError(
-            "Use the disposable notifier container and private state mount"
+            "Use the disposable notifier container with private state and home mounts"
         )
     DBusGMainLoop(set_as_default=True)
     service = Notifications()
@@ -143,7 +161,7 @@ def main():
         loop.quit()
         worker.join(timeout=5)
     print(
-        "Private session bus: recovery retry, pause, restart and duplicate suppression passed"
+        "Private session bus: storage warning, recovery retry, pause, restart and duplicate suppression passed"
     )
 
 

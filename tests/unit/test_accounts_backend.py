@@ -223,6 +223,7 @@ class AccountBackendStaticTests(unittest.TestCase):
         self.assertEqual(record["privileged"]["hashedPassword"], ["$6$test-hash"])
         self.assertEqual(record["memberOf"], ["wheel"])
         self.assertEqual(record["diskSize"], 8 * 1024**3)
+        self.assertIs(record["mertensiaManagedHome"], True)
         self.assertEqual(record["rebalanceWeight"], 0)
         self.assertEqual(record["autoResizeMode"], "off")
         self.assertFalse(record["luksDiscard"])

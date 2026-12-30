@@ -360,6 +360,14 @@ its [storage reserve](architecture.md#encrypted-home-storage), check that
 creation and manual expansion fail cleanly and the timer leaves both images
 unchanged. Release the test allocation and verify growth resumes.
 
+Repeat with a disposable upgrade from the previous sparse home defaults. With
+two homes whose apparent sizes together exceed available storage, sign in to one
+account and check for a low-space warning. Sign out before switching users and
+verify that the update has neither resized the images nor enabled managed growth
+for them. On a managed home, simulate a failure after image allocation and
+verify that repeated timer runs do not reserve another increment while the
+filesystem size remains unchanged.
+
 ### Updates and notifications
 
 - Open both System views through Settings, launchers and notifications. Check

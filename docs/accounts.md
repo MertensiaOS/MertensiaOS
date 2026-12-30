@@ -36,6 +36,10 @@ expansion permanently reserves up to 8 GiB more for that account. If there is
 too little space left for the operating system, the system declines new
 reservations. You can still free space inside your own home.
 
+If a desktop warning says the disk may be too full to unlock another home, save
+your work and sign out before someone else signs in. Ask an administrator to
+check space for all accounts. The warning does not block switching.
+
 If the profile says **Unmanaged home**, the account uses different storage
 settings. Older homes can take up more disk space at sign-in. On a computer with
 limited space, sign out before another user signs in. Back up important files

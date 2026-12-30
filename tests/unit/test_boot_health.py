@@ -365,6 +365,16 @@ class RecoveryEventTests(unittest.TestCase):
         self.assertEqual(values[6]["desktop-entry"], "org.mertensia.System")
         self.assertEqual(args[-2], 5000)
 
+    def test_legacy_home_warning_advises_sign_out_without_an_updates_action(self):
+        from gi.repository import Gio
+
+        with mock.patch.object(Gio, "bus_get_sync") as bus:
+            notifier.send_notification(notifier.STORAGE_MESSAGE)
+        values = bus.return_value.call_sync.call_args.args[4].unpack()
+        self.assertIn("encrypted homes", values[3])
+        self.assertIn("Sign out", values[4])
+        self.assertEqual(values[5], [])
+
     def test_setup_account_never_connects_to_the_notification_service(self):
         with (
             mock.patch.object(notifier.pwd, "getpwuid") as lookup,

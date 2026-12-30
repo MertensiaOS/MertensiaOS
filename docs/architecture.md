@@ -127,7 +127,9 @@ Under the account lifecycle lock, `accounts/capacity.py` starts with space
 available to ordinary users. It subtracts unallocated portions of existing home
 images, one eighth of filesystem capacity for the OS (at least 4 GiB and at most
 32 GiB), and 256 MiB for metadata and rounding. This limits home allocations.
-Other system writes can still consume that space.
+Logins happen outside this lock, so the helper checks image allocations twice,
+rejects a changing snapshot and uses the lower free-space reading. Other system
+writes can still consume that space.
 
 New homes take a quarter of the remaining budget, rounded down to 256 MiB
 increments and bounded between 2 and 16 GiB. Creation fails if 2 GiB cannot fit.
@@ -138,11 +140,27 @@ remaining budget). Administrators can request one such expansion in **System →
 Accounts** before a large transfer. A write can fill the home between checks.
 Free space or expand the home before retrying.
 
-Existing homes keep their settings and sizes. The service never shrinks a home
-or unlocks one to resize it. Older sparse images may already promise more space
-than the disk holds, and homed can still grow unmanaged homes. On affected
-systems, sign out before signing in as another user. Back up data and provide
-enough storage for concurrent use before migrating existing accounts.
+The account helper marks new homes with `mertensiaManagedHome` in their homed
+records. Both expansion paths check that marker and reject conflicting storage
+settings, image paths or mount points in the record, per-machine overrides and
+local bindings. If one home fails its check, the timer service reports the
+failure and continues checking the other active homes.
+
+Before asking homed to expand an image, the helper writes its inode, target size
+and original filesystem capacity to `/var/lib/mertensia/home-resizes/USERNAME`.
+It reserves any outstanding bytes and blocks further increments until both the
+target image size and filesystem growth are observed. A timeout can leave a
+resize in progress. If the check continues to fail, back up the account and
+inspect the homed journal, image size and mounted filesystem before attempting
+recovery.
+
+At desktop login, the notifier warns when existing sparse home allocations would
+consume the system reserve. It does not intercept PAM or prevent login. Existing
+homes keep their settings and sizes. The service never shrinks a home or unlocks
+one to resize it. Older sparse images may already promise more space than the
+disk holds, and homed can still grow unmanaged homes. On affected systems, sign
+out before signing in as another user. Back up data and provide enough storage
+for concurrent use before migrating existing accounts.
 
 ### Installer and temporary desktops
 
