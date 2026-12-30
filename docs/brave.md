@@ -54,7 +54,10 @@ modified launchers remains unconfirmed. See
 ## Acceptance checks
 
 The [ISO tests](testing.md) check policies, sandboxing, site isolation,
-rendering, storage and default handlers. In a logged-in session, also check
+rendering, storage and default handlers. They save site data, close Brave, write
+a different value in a fresh profile on the same local site and reopen the
+original profile to verify its data survived. Both profiles belong to one
+disposable user. In a logged-in session, also check
 
 - Links, local HTML, normal and private windows, downloads and uploads.
 - Password retrieval after sign-in, extensions, calls, screen-sharing approval
@@ -63,7 +66,11 @@ rendering, storage and default handlers. In a logged-in session, also check
   default browser changes after updates.
 - Database refresh in `brave://safe-browsing` and warnings on the official
   [Safe Browsing test pages](https://support.brave.app/hc/en-us/articles/15222663599629-Safe-Browsing-in-Brave).
-  Record the RPM version and results.
+  On a fresh profile, record the initial database size and check again after the
+  first successful update. Reload the Database Manager before reading the update
+  status and size. Check both the phishing and malware examples for the browser
+  warning without proceeding past it. Record the RPM version, the time until the
+  lists are ready and any difference in behavior before and after the update.
 
 ______________________________________________________________________
 

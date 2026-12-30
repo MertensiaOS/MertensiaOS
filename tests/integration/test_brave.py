@@ -87,6 +87,46 @@ class BraveProbeTests(unittest.TestCase):
         ):
             probe.probe()
 
+    def test_restarts_with_independent_profiles_on_the_same_origin(self):
+        original = Path("/profiles/original")
+        url = "http://127.0.0.1:8123/"
+        other, reopened = mock.Mock(), mock.Mock()
+        other.evaluate.side_effect = [True, True]
+        reopened.evaluate.return_value = True
+        with mock.patch.object(
+            probe, "Browser", side_effect=[other, reopened]
+        ) as launch:
+            probe.check_profile_storage(original, url)
+        self.assertEqual(
+            launch.call_args_list,
+            [mock.call(Path("/profiles/other")), mock.call(original)],
+        )
+        for browser in (other, reopened):
+            browser.page.assert_called_once_with(url)
+            browser.quit.assert_called_once_with()
+            browser.close.assert_called_once_with()
+
+    def test_rejects_storage_leaks_failed_writes_and_lost_profiles(self):
+        for reads, expected in (
+            ([False], "inherited"),
+            ([True, False], "could not write"),
+            ([True, True, False], "after restart"),
+        ):
+            other, reopened = mock.Mock(), mock.Mock()
+            other.evaluate.side_effect = reads[:2]
+            reopened.evaluate.side_effect = reads[2:]
+            with (
+                self.subTest(expected=expected),
+                mock.patch.object(probe, "Browser", side_effect=[other, reopened]),
+                self.assertRaisesRegex(RuntimeError, expected),
+            ):
+                probe.check_profile_storage(
+                    Path("/profiles/original"), "http://127.0.0.1/"
+                )
+            other.close.assert_called_once_with()
+            if len(reads) == 3:
+                reopened.close.assert_called_once_with()
+
     def test_guest_cleans_disposable_account_after_probe_failure(self):
         commands = []
 

@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Disposable guest-only Brave Origin checks; CDP uses private pipes, never TCP."""
 
+from contextlib import closing
 import fcntl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -178,6 +179,12 @@ class Browser:
             time.sleep(0.1)
         raise RuntimeError(f"Brave did not load {url}")
 
+    def quit(self):
+        # Let Brave flush profile data and release its single-instance lock.
+        self.call("Browser.close")
+        if self.process.wait(timeout=30) != 0:
+            raise RuntimeError("Brave did not shut down cleanly: " + self.diagnostics())
+
     def close(self):
         try:
             if self.process.poll() is None:
@@ -270,7 +277,38 @@ def check_handlers():
                 )
 
 
-def check_web_navigation(browser):
+def check_profile_storage(profile, url):
+    # Keep the same loopback origin (including its port) for all three launches.
+    with closing(Browser(profile.with_name("other"))) as other:
+        session = other.page(url)
+        if (
+            other.evaluate(session, "localStorage.getItem('probe') === null")
+            is not True
+        ):
+            raise RuntimeError("A fresh Brave profile inherited site storage")
+        if (
+            other.evaluate(
+                session,
+                "localStorage.setItem('probe', 'other'); localStorage.getItem('probe') === 'other'",
+            )
+            is not True
+        ):
+            raise RuntimeError("The second Brave profile could not write site storage")
+        other.quit()
+
+    with closing(Browser(profile)) as reopened:
+        session = reopened.page(url)
+        if (
+            reopened.evaluate(session, "localStorage.getItem('probe') === 'saved'")
+            is not True
+        ):
+            raise RuntimeError(
+                "Brave did not preserve independent site storage after restart"
+            )
+        reopened.quit()
+
+
+def check_web_navigation(browser, profile):
     class PageHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             pages = {
@@ -309,13 +347,16 @@ def check_web_navigation(browser):
                         document.querySelector('h1')?.textContent === 'Next page' &&
                         localStorage.getItem('probe') === 'saved'""",
                     ):
-                        return
+                        break
                 except RuntimeError:
                     pass  # The link replaces the current execution context.
                 time.sleep(0.1)
-            raise RuntimeError(
-                "Brave did not follow the HTTP link and preserve site storage"
-            )
+            else:
+                raise RuntimeError(
+                    "Brave did not follow the HTTP link and preserve site storage"
+                )
+            browser.quit()
+            check_profile_storage(profile, url + "/")
         finally:
             server.shutdown()
             worker.join()
@@ -325,9 +366,9 @@ def probe():
     if os.geteuid() == 0:
         raise RuntimeError("Brave probe must run as an unprivileged guest user")
     check_handlers()
-    with tempfile.TemporaryDirectory(prefix="mertensia-browser-") as profile:
-        browser = Browser(profile)
-        try:
+    with tempfile.TemporaryDirectory(prefix="mertensia-browser-") as directory:
+        profile = Path(directory) / "original"
+        with closing(Browser(profile)) as browser:
             # Brave exposes these WebUI pages to CDP under chrome://.
             policy_page = browser.page("chrome://policy/")
             exported = browser.evaluate(
@@ -360,7 +401,7 @@ def probe():
             )
             if "site per process" not in mode.lower().replace("-", " "):
                 raise RuntimeError(f"Brave site isolation is inactive: {mode}")
-            check_web_navigation(browser)
+            check_web_navigation(browser, profile)
             return {
                 "policies": policies,
                 "sandbox": sandbox,
@@ -368,13 +409,13 @@ def probe():
                 "page_rendered": True,
                 "http_navigation": True,
                 "site_storage": True,
+                "profile_storage_after_restart": True,
+                "separate_profile_storage": True,
                 "default_handlers": True,
                 "user_default_override": True,
                 "graphical_session_tested": False,
                 "safe_browsing_network_tested": False,
             }
-        finally:
-            browser.close()
 
 
 if __name__ == "__main__":
