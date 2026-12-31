@@ -1176,17 +1176,31 @@ def run_suite(args, work, firmware, results):
 
             return results.step(name, action)
 
+        # Upgrade fixtures may install an older baseline without the setup
+        # option. First-install recovery checks also need an account-free boot.
+        setup_unlock = (
+            args.sealed
+            and not args.upgrade_image
+            and not args.require_greenboot_recovery
+        )
         if args.sealed:
             results.step(
                 "First sealed boot with recovery key",
                 lambda: boot_installed(unlock=recovery),
             )
-            results.step(
-                "Enroll signed TPM policy",
+            enrollment = results.step(
+                "Reject wrong recovery key and enroll TPM during account setup"
+                if setup_unlock
+                else "Enroll signed TPM policy",
                 lambda: guest.command(
-                    "reseal", recovery_key=recovery, check_trial=True
+                    "reseal",
+                    recovery_key=recovery,
+                    check_trial=True,
+                    **({"password": password} if setup_unlock else {}),
                 ),
             )
+            if setup_unlock and not enrollment.get("initial_admin_created"):
+                raise HarnessError("Guest did not exercise first-boot TPM enrollment")
             results.step("Power off after enrollment", guest.poweroff)
             guest = None
         results.step("Boot installed disk without installation media", boot_installed)
@@ -1229,10 +1243,11 @@ def run_suite(args, work, firmware, results):
                 "Verify first-boot setup remains healthy without accounts",
                 lambda: guest.check_root(recovery),
             )
-        results.step(
-            "Create initial administrator and additional encrypted account",
-            lambda: guest.command("create-accounts", password=password),
-        )
+        if not setup_unlock:
+            results.step(
+                "Create initial administrator and additional encrypted account",
+                lambda: guest.command("create-accounts", password=password),
+            )
         results.step(
             "Authenticate both accounts through GDM PAM, reject incorrect passwords and check retirement/cache",
             lambda: guest.command(

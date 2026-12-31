@@ -25,7 +25,13 @@ from .operations import SystemOperations
 from .management import manage_account
 from .state import DEFAULT_PATHS, LifecyclePaths
 from .permissions import local_permissions
-from .validation import RequestError, SETUP_USER, validate_request
+from .validation import (
+    RequestError,
+    SETUP_USER,
+    UnlockError,
+    recovery_key,
+    validate_request,
+)
 
 
 # Kept as a source-compatible name for callers/tests from the original helper.
@@ -98,7 +104,11 @@ def _setup_configuration(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _process_initial_setup(
-    data: dict[str, Any], paths: LifecyclePaths, operations: SystemOperations
+    data: dict[str, Any],
+    paths: LifecyclePaths,
+    operations: SystemOperations,
+    *,
+    unlock_key: str | None = None,
 ) -> RequestResult:
     state = storage.load_state(paths)
     if state is not None and state["username"] != data["username"]:
@@ -158,6 +168,11 @@ def _process_initial_setup(
     state["phase"] = "machine-configured"
     storage.write_state(paths, state)
 
+    # A retry authenticates the retained administrator above. Never put the
+    # recovery key in the homed record or the durable setup configuration.
+    if unlock_key is not None:
+        operations.enroll_tpm(unlock_key)
+
     # This durable marker is the authorization boundary. Both the helper and
     # the polkit rule deny the setup identity as soon as it exists.
     try:
@@ -206,8 +221,17 @@ def process_request(
             if not isinstance(request, dict) or request.get("firstboot") is not True:
                 raise RequestError("the setup account may only perform initial setup")
             data = validate_request(request, True)
-            return _process_initial_setup(data, paths, operations)
+            key = (
+                recovery_key(request["recovery_key"])
+                if "recovery_key" in request
+                else None
+            )
+            return _process_initial_setup(data, paths, operations, unlock_key=key)
 
+        if isinstance(request, dict) and "recovery_key" in request:
+            raise RequestError(
+                "automatic unlock is only available during initial setup"
+            )
         if not complete:
             raise RequestError("normal account management is unavailable before setup")
         if not caller.administrator:
@@ -309,6 +333,9 @@ def main() -> int:
         if warnings:
             response["warning"] = " ".join(warnings)
         _reply(response)
+    except UnlockError as error:
+        _reply({"event": "unlock-error", "ok": False, "message": str(error)})
+        return 1
     except (
         RequestError,
         json.JSONDecodeError,

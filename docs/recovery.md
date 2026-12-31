@@ -22,8 +22,9 @@ access to your account.
 
 ## Require the root recovery key at startup
 
-For a new verified installation, skip TPM enrollment after account setup. Keep
-the generated key outside the computer and available when the machine starts.
+For a new verified installation, turn off **Unlock automatically with the TPM**
+on the last setup screen. Keep the generated key outside the computer and
+available when the machine starts.
 
 For an existing installation, sign in and run:
 

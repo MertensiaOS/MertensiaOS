@@ -22,6 +22,24 @@ class RequestError(Exception):
     """A request cannot be safely fulfilled."""
 
 
+class UnlockError(RequestError):
+    """First-boot enrollment needs attention before setup can finish."""
+
+
+def recovery_key(value: Any) -> str:
+    """Accept the installer's eight groups, with optional separators."""
+    if not isinstance(value, str) or not value.isascii() or len(value) > 128:
+        raise UnlockError(
+            "Enter the system recovery key you saved during installation."
+        )
+    compact = re.sub(r"[-\s]", "", value).upper()
+    if not re.fullmatch("[A-HJ-NP-Z2-9]{48}", compact):
+        raise UnlockError(
+            "Enter all eight groups of six characters from your recovery key."
+        )
+    return "-".join(compact[i : i + 6] for i in range(0, 48, 6))
+
+
 def _require_string(data: dict[str, Any], key: str, maximum: int) -> str:
     value = data.get(key)
     if not isinstance(value, str):

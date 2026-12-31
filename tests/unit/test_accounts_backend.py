@@ -293,6 +293,90 @@ class CallerIdentityTests(unittest.TestCase):
 
 
 class AccountLifecycleTests(BackendTestCase):
+    def test_unlock_retry_reuses_authenticated_home_and_never_saves_key(self):
+        ops = FakeOperations()
+        key = "-".join(["ABC234"] * 8)
+        request = dict(setup_request(), recovery_key=key.lower().replace("-", " "))
+        ops.enroll_tpm = mock.Mock(
+            side_effect=[validation.UnlockError("Try again"), None]
+        )
+        with mock.patch.object(ops, "create_home", wraps=ops.create_home) as create:
+            status, reply = self.run_setup_helper(ops, request)
+            self.assertNotIn("recovery_key", create.call_args.args[0])
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            reply, {"event": "unlock-error", "ok": False, "message": "Try again"}
+        )
+        self.assertFalse(self.paths.marker.exists())
+        self.assertEqual(ops.retire_count, 0)
+        self.assertEqual(ops.schedule_count, 0)
+        self.assertNotIn(key, self.paths.state.read_text())
+        self.assertNotIn("recovery_key", self.paths.state.read_text())
+        with self.assertRaises(accounts.RequestError):
+            accounts.process_request(
+                dict(request, password="wrong account password"),
+                self.setup_caller,
+                self.paths,
+                ops,
+            )
+        ops.enroll_tpm.assert_called_once_with(key)
+        self.assertEqual(self.run_setup_helper(ops, request)[0], 0)
+        self.assertTrue(self.paths.marker.exists())
+        self.assertEqual(ops.create_count, 1)
+        self.assertEqual(ops.enroll_tpm.call_count, 2)
+        with self.assertRaises(accounts.RequestError):
+            accounts.process_request(request, self.setup_caller, self.paths, ops)
+        self.assertEqual(ops.enroll_tpm.call_count, 2)
+
+    def test_unlock_can_be_skipped_after_a_failure(self):
+        ops = FakeOperations()
+        ops.enroll_tpm = mock.Mock(side_effect=validation.UnlockError("Unavailable"))
+        request = dict(setup_request(), recovery_key="A" * 48)
+        self.assertEqual(self.run_setup_helper(ops, request)[0], 1)
+        self.assertEqual(self.run_setup_helper(ops)[0], 0)
+        ops.enroll_tpm.assert_called_once()
+        self.assertEqual(ops.create_count, 1)
+        self.assertEqual(ops.retire_count, 1)
+
+    def test_unlock_rejects_malformed_input_and_ordinary_account_requests(self):
+        ops = FakeOperations()
+        for bad in ("", "0" * 48, "A" * 49, None, 5, "Ａ" * 48):
+            with self.subTest(bad=bad), self.assertRaises(validation.UnlockError):
+                accounts.process_request(
+                    dict(setup_request(), recovery_key=bad),
+                    self.setup_caller,
+                    self.paths,
+                    ops,
+                )
+        self.paths.marker.parent.mkdir(parents=True, exist_ok=True)
+        self.paths.marker.touch()
+        with self.assertRaisesRegex(accounts.RequestError, "only available"):
+            accounts.process_request(
+                dict(normal_request(), recovery_key="A" * 48),
+                self.admin_caller,
+                self.paths,
+                ops,
+            )
+        self.assertEqual(ops.create_count, 0)
+
+    def test_unlock_key_only_goes_to_standard_input(self):
+        key = "-".join(["ABC234"] * 8)
+        with mock.patch.object(system_ops.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            accounts.SystemOperations().enroll_tpm(key)
+            args, kwargs = run.call_args
+            self.assertEqual(
+                args[0][-2:], ["/usr/bin/mertensia-reseal-root", "--firstboot"]
+            )
+            self.assertNotIn(key, str(args))
+            self.assertEqual(kwargs["input"], (key + "\n").encode())
+            self.assertIs(kwargs["stderr"], system_ops.subprocess.DEVNULL)
+            for code in (1, 65, 124):
+                run.return_value.returncode = code
+                with self.assertRaises(validation.UnlockError) as error:
+                    accounts.SystemOperations().enroll_tpm(key)
+                self.assertNotIn(key, str(error.exception))
+
     def test_retirement_selects_plasma_only_when_installed(self):
         operations = accounts.SystemOperations()
         for plasma in (False, True):
@@ -307,7 +391,7 @@ class AccountLifecycleTests(BackendTestCase):
                 self.assertIn("AutomaticLoginEnable=False", config)
                 self.assertEqual("FallbackSession=plasma" in config, plasma)
 
-    def run_setup_helper(self, operations):
+    def run_setup_helper(self, operations, request=None):
         process_request = accounts.process_request
         output = io.StringIO()
         with (
@@ -325,7 +409,9 @@ class AccountLifecycleTests(BackendTestCase):
             mock.patch.object(accounts, "SystemOperations", return_value=operations),
             mock.patch.object(accounts.sys, "argv", ["mertensia-accounts-helper"]),
             mock.patch.object(
-                accounts.sys, "stdin", io.StringIO(json.dumps(setup_request()) + "\n")
+                accounts.sys,
+                "stdin",
+                io.StringIO(json.dumps(request or setup_request()) + "\n"),
             ),
             mock.patch.object(accounts.sys, "stdout", output),
             mock.patch.object(accounts.sys, "stderr", io.StringIO()),

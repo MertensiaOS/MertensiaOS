@@ -2,8 +2,16 @@
 set -euo pipefail
 
 disable_tpm=false
+firstboot=false
 case "$#:${1-}" in
     0:) ;;
+    1:--firstboot)
+        # Private pipe from the initial account helper. Never fall back to
+        # interactive authorization or the legacy PCR 7 policy on this path.
+        [[ $EUID -eq 0 && ! -t 0 && ! -e /var/lib/mertensia/firstboot-complete &&
+            ! -e /var/lib/mertensia/setup-account-disabled ]] || exit 1
+        firstboot=true
+        ;;
     1:--disable-tpm-unlock) disable_tpm=true ;;
     1:--help|1:-h)
         echo "Usage: mertensia-reseal-root [--disable-tpm-unlock]"
@@ -56,20 +64,24 @@ if [[ ! "$backing_device" =~ ^/dev/[^[:space:]]+$ ]]; then
 fi
 
 if ! "$disable_tpm"; then
-    policy=(--tpm2-pcrs=7)
-    case " $(</proc/cmdline) " in
-        *" composefs.digest="*|*" composefs="*)
-            pcr_key=/run/systemd/tpm2-pcr-public-key.pem
-            pcr_signature=/run/systemd/tpm2-pcr-signature.json
-            if [[ ! -s "$pcr_key" || ! -s "$pcr_signature" ]]; then
-                echo "Composefs root requires a signed UKI TPM policy. Boot an approved image before enrolling." >&2
-                exit 1
-            fi
-            policy=(--tpm2-pcrs=7+12+13 --tpm2-public-key="$pcr_key"
-                    --tpm2-public-key-pcrs=11 --tpm2-signature="$pcr_signature")
-            ;;
-    esac
-    if ! LC_ALL=C bootctl status 2>/dev/null | grep -q 'Secure Boot: enabled'; then
+    cmdline="$(</proc/cmdline)"
+    if "$firstboot"; then
+        [[ $cmdline =~ (^|[[:space:]])composefs\.digest=v1-sha512-12:[a-f0-9]{128}([[:space:]]|$) ]] || exit 1
+        cmp -s /usr/lib/mertensia/sealed/pcr.pem /run/systemd/tpm2-pcr-public-key.pem || exit 1
+    fi
+    if "$firstboot" || [[ $cmdline =~ (^|[[:space:]])composefs(\.digest)?= ]]; then
+        pcr_key=/run/systemd/tpm2-pcr-public-key.pem
+        pcr_signature=/run/systemd/tpm2-pcr-signature.json
+        if [[ ! -s "$pcr_key" || ! -s "$pcr_signature" ]]; then
+            echo "Composefs root requires a signed UKI TPM policy. Boot an approved image before enrolling." >&2
+            exit 1
+        fi
+        policy=(--tpm2-pcrs=7+12+13 --tpm2-public-key="$pcr_key"
+                --tpm2-public-key-pcrs=11 --tpm2-signature="$pcr_signature")
+    else
+        policy=(--tpm2-pcrs=7)
+    fi
+    if ! LC_ALL=C bootctl status 2>/dev/null | grep 'Secure Boot: enabled' >/dev/null; then
         echo "Secure Boot must be enabled before resealing the root volume." >&2
         exit 1
     fi
@@ -81,9 +93,15 @@ if ! "$disable_tpm"; then
 fi
 
 key_file="$(mktemp --tmpdir=/run mertensia-recovery.XXXXXX)"
+trap 'exit 1' TERM
 trap 'shred -u "$key_file" 2>/dev/null || rm -f "$key_file"' EXIT
 chmod 600 "$key_file"
-recovery_key="$(systemd-ask-password "Enter the MertensiaOS root recovery key:")"
+if "$firstboot"; then
+    IFS= read -r recovery_key
+    [[ -n "$recovery_key" ]] || exit 1
+else
+    recovery_key="$(systemd-ask-password "Enter the MertensiaOS root recovery key:")"
+fi
 printf '%s' "$recovery_key" >"$key_file"
 unset recovery_key
 
@@ -91,7 +109,10 @@ verify_recovery_key() {
     cryptsetup open --test-passphrase --disable-external-tokens --key-file "$key_file" "$backing_device"
 }
 
-verify_recovery_key
+if ! verify_recovery_key; then
+    if "$firstboot"; then exit 65; fi
+    exit 1
+fi
 if "$disable_tpm"; then
     # The LUKS header is shared by all deployments, including rollback.
     systemd-cryptenroll --wipe-slot=tpm2 "$backing_device"
@@ -101,8 +122,10 @@ if "$disable_tpm"; then
 fi
 
 enroll_tpm() {
+    local replace=(--wipe-slot=tpm2)
+    if "$firstboot"; then replace=(); fi
     systemd-cryptenroll \
-        --wipe-slot=tpm2 \
+        "${replace[@]}" \
         --unlock-key-file="$key_file" \
         --tpm2-device=auto \
         "${policy[@]}" \
@@ -120,7 +143,7 @@ if ! diagnostic="$(verify_tpm 2>&1)"; then
     # With the same PCR policy, cryptenroll can report success without
     # replacing a key sealed by another TPM. Retry only for that specific
     # integrity failure, after verifying independent recovery again.
-    if [[ "$diagnostic" == *"TPM key integrity check failed"* ]]; then
+    if ! "$firstboot" && [[ "$diagnostic" == *"TPM key integrity check failed"* ]]; then
         echo "Replacing the unusable TPM enrollment. Keep your recovery key available." >&2
         systemd-cryptenroll --wipe-slot=tpm2 "$backing_device"
         verify_recovery_key

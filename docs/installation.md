@@ -66,23 +66,33 @@ stop and check the certificate from trusted installation media. Leave Secure
 Boot enabled.
 
 Restart and enter the root recovery key when prompted. This first unlock is
-expected. Automatic unlock requires a separate step after account setup.
+expected. Keep the key handy for the last step of setup.
 
 ## Set up your desktop
 
 Choose a device name, language, keyboard layout and time zone. Select **Retry
 loading settings** if the regional options fail to load.
 
-Select **Create account** to create the first administrator. If creation times
-out, wait a minute and retry with the same username and password. If setup
-reports success but the sign-in screen never appears, restart. Keep your
-password separate from the root recovery key.
+Enter your name, username and password for the first administrator account.
+Select **Continue**. Your password unlocks your personal files. Keep it separate
+from the root recovery key.
 
 ## Enable automatic unlock
 
-To have the TPM unlock the system disk, open a terminal after signing in and run
-the following command. Skip this step if you want to enter the recovery key at
-every startup.
+On **Unlock the system disk**, choose how to start your computer.
+
+- Leave **Unlock automatically with the TPM** on and enter the recovery key you
+  saved during installation. You can omit the hyphens. You will still sign in
+  with your account password.
+- Turn the switch off to enter the recovery key at every startup.
+
+Select **Finish setup**. If the key is rejected, correct it and try again. If
+setup cannot confirm automatic unlock, keep the key and turn the switch off to
+finish without another attempt. If setup is interrupted, retry with the same
+username and password. If the sign-in screen does not open after setup succeeds,
+restart the computer.
+
+To enable automatic unlock later, sign in and run this command in a terminal.
 
 ```sh
 sudo mertensia-reseal-root

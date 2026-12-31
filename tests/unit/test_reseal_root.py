@@ -114,6 +114,9 @@ class ResealRootTests(unittest.TestCase):
         guard = 'if [[ $EUID -ne 0 ]]; then\n    exec pkexec "$0" "$@"\nfi'
         self.assertIn(guard, source)
         source = source.replace(guard, ": # privilege guard omitted in test fixture")
+        source = source.replace("$EUID -eq 0", "1 -eq 1")
+        source = source.replace("/var/lib/mertensia/", str(self.work) + "/")
+        source = source.replace("/usr/lib/mertensia/sealed/", str(self.work) + "/")
         source = source.replace(
             "/sys/class/block/", str(self.work / "sys/class/block") + "/"
         )
@@ -134,11 +137,12 @@ class ResealRootTests(unittest.TestCase):
             "FAKE_ROOT_SOURCE": "overlay",
         }
 
-    def run_reseal(self, *arguments, **environment):
+    def run_reseal(self, *arguments, stdin="", **environment):
         result = subprocess.run(
             ["bash", str(self.script), *arguments],
             env=self.environment | environment,
             capture_output=True,
+            input=stdin,
             text=True,
             timeout=15,
         )
@@ -162,6 +166,72 @@ class ResealRootTests(unittest.TestCase):
 
     def assert_no_enrollment(self):
         self.assertEqual(self.calls("systemd-cryptenroll"), [])
+
+    def sealed_fixture(self):
+        (self.work / "cmdline").write_text(
+            "root=gpt-auto composefs.digest=v1-sha512-12:" + "a" * 128 + "\n"
+        )
+        for filename in ("pcr.pem", "tpm2-pcr-public-key.pem"):
+            (self.work / filename).write_text("fixture public key")
+        (self.work / "tpm2-pcr-signature.json").write_text("test signature")
+
+    def test_firstboot_enrolls_signed_policy_over_stdin_without_replacing_slots(self):
+        self.sealed_fixture()
+        result = self.run_reseal("--firstboot", stdin=FAKE_RECOVERY_KEY + "\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.calls("systemd-ask-password"))
+        (enroll,) = self.calls("systemd-cryptenroll")
+        self.assertTrue(enroll["key_matches"])
+        self.assertNotIn("--wipe-slot=tpm2", enroll["args"])
+        self.assertIn("--tpm2-pcrs=7+12+13", enroll["args"])
+        self.assertIn("--tpm2-public-key-pcrs=11", enroll["args"])
+        self.assertIn("--token-only", self.calls("cryptsetup")[-1]["args"])
+
+    def test_firstboot_refuses_legacy_policy_untrusted_key_and_completed_setup(self):
+        self.sealed_fixture()
+        for filename in (
+            "cmdline",
+            "pcr.pem",
+            "tpm2-pcr-signature.json",
+            "firstboot-complete",
+            "setup-account-disabled",
+        ):
+            with self.subTest(filename=filename):
+                path = self.work / filename
+                before = path.read_bytes() if path.exists() else None
+                path.write_text("different" if filename == "pcr.pem" else "")
+                result = self.run_reseal("--firstboot", stdin=FAKE_RECOVERY_KEY + "\n")
+                self.assertNotEqual(result.returncode, 0)
+                self.assert_no_enrollment()
+                if before is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(before)
+
+    def test_firstboot_requires_signed_policy_with_tab_separated_arguments(self):
+        self.sealed_fixture()
+        cmdline = self.work / "cmdline"
+        cmdline.write_text(cmdline.read_text().replace(" ", "\t"))
+        (self.work / "tpm2-pcr-signature.json").unlink()
+        result = self.run_reseal("--firstboot", stdin=FAKE_RECOVERY_KEY + "\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assert_no_enrollment()
+
+    def test_firstboot_bad_key_does_not_enroll_or_replace_tokens(self):
+        self.sealed_fixture()
+        result = self.run_reseal(
+            "--firstboot", stdin=FAKE_RECOVERY_KEY + "\n", FAKE_RECOVERY_VERIFY_FAIL="1"
+        )
+        self.assertEqual(result.returncode, 65)
+        self.assert_no_enrollment()
+        result = self.run_reseal(
+            "--firstboot",
+            stdin=FAKE_RECOVERY_KEY + "\n",
+            FAKE_REPLACED_TPM="persistent",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        (attempt,) = self.calls("systemd-cryptenroll")
+        self.assertNotIn("--wipe-slot=tpm2", attempt["args"])
 
     def test_composefs_uses_exact_sysroot_mount_without_inspecting_overlay_root(self):
         result = self.run_reseal()

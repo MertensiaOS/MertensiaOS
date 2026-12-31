@@ -76,7 +76,7 @@ def verify_sealed_policy(metadata, booted, cmdline):
     )
 
 
-def reseal(recovery_key, check_trial=False):
+def reseal(recovery_key, check_trial=False, setup_password=None):
     require(
         role() == "payload" and secure_boot() and sealed_boot(),
         "expected a sealed guest",
@@ -92,6 +92,16 @@ def reseal(recovery_key, check_trial=False):
             and "+" not in entries[0].stem,
             "sealed trial counter was not cleared",
         )
+    if setup_password is not None:
+        require(check_trial, "expected initial setup")
+        result = create_accounts(setup_password, recovery_key=recovery_key)
+    else:
+        interactive_reseal(recovery_key)
+        result = {}
+    return dict(result, resealed=True, remeasured_objects=check_verity_warnings())
+
+
+def interactive_reseal(recovery_key):
     pid, fd = pty.fork()
     if not pid:
         os.execv("/usr/bin/mertensia-reseal-root", ["mertensia-reseal-root"])
@@ -118,7 +128,6 @@ def reseal(recovery_key, check_trial=False):
         os.close(fd)
         _, status_code = os.waitpid(pid, 0)
     require(sent and status_code == 0, "guest TPM reseal failed")
-    return {"resealed": True, "remeasured_objects": check_verity_warnings()}
 
 
 HEALTH_UNIT = "greenboot-healthcheck.service"
@@ -833,7 +842,7 @@ def restore_grub_entry():
     return {"grub_entry_restored": True}
 
 
-def account_request(user, password, *, firstboot):
+def account_request(user, password, *, firstboot, recovery_key=None):
     data = {
         "username": user,
         "real_name": "Integration Test",
@@ -848,6 +857,21 @@ def account_request(user, password, *, firstboot):
             timezone="UTC",
             keymap="us",
         )
+        if recovery_key is not None:
+            wrong = ("A" if recovery_key[0] != "A" else "B") + recovery_key[1:]
+            reply = account_helper(
+                "mertensia-setup",
+                dict(data, recovery_key=wrong),
+                expect_denial="Could not verify the recovery key",
+            )
+            require(
+                reply.get("event") == "unlock-error", "expected a retryable key error"
+            )
+            require(
+                not Path("/var/lib/mertensia/firstboot-complete").exists(),
+                "wrong key completed setup",
+            )
+            data["recovery_key"] = recovery_key
     return account_helper("mertensia-setup" if firstboot else ACCOUNT, data)
 
 
@@ -883,9 +907,11 @@ def account_helper(caller, data, *, expect_denial=None):
     return reply
 
 
-def create_accounts(password):
+def create_accounts(password, *, recovery_key=None):
     require(role() == "payload", "accounts must be created in the installed payload")
-    first = account_request(ACCOUNT, password, firstboot=True)
+    first = account_request(
+        ACCOUNT, password, firstboot=True, recovery_key=recovery_key
+    )
     require(
         first.get("firstboot") is True, "initial request was not handled as first boot"
     )
@@ -1732,7 +1758,9 @@ def main():
                     )
                 elif command == "reseal":
                     result = reseal(
-                        request["recovery_key"], request.get("check_trial", False)
+                        request["recovery_key"],
+                        request.get("check_trial", False),
+                        request.get("password"),
                     )
                 elif command == "root-checks":
                     result = root_checks(

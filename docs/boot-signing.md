@@ -97,9 +97,9 @@ gh variable set MERTENSIA_PCR_PUBLIC_SHA256 "${target[@]}" --body "$pin"
    computer before writing media. Compare the certificate fingerprint with the
    offline record. In MokManager choose **Enroll key from disk**, select
    `mertensia-mok.der` from the installed EFI partition and confirm the
-   identity. Boot with the disk recovery passphrase, run
-   `sudo mertensia-reseal-root`, then cold boot and confirm TPM unlock. Keep the
-   recovery passphrase offline.
+   identity. Boot with the disk recovery passphrase, enable TPM unlock during
+   [first-boot setup](installation.md#enable-automatic-unlock), then cold boot
+   and confirm TPM unlock. Keep the recovery passphrase offline.
 
 The base image is signed first. A disposable-key VM tests installation and TPM
 recovery before the protected signing job imports the exact verified digest. The

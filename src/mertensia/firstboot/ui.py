@@ -15,7 +15,12 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
 
-from mertensia.accounts.validation import HOSTNAME_RE, account_error
+from mertensia.accounts.validation import (
+    HOSTNAME_RE,
+    UnlockError,
+    account_error,
+    recovery_key,
+)
 from mertensia.ui.branding import load_brand_style
 from mertensia.ui.session import foreground_setup
 from mertensia.ui.setup import SetupWindowBase, handle_exit, show_exit_dialog
@@ -31,6 +36,11 @@ from .regions import (
 
 MARKER = Path("/var/lib/mertensia/firstboot-complete")
 HELPER = "/usr/libexec/mertensia-accounts-helper"
+SEALED = Path("/usr/lib/mertensia/sealed/mok.der")
+
+
+class SetupError(ValueError):
+    """A setup error safe to show to the user."""
 
 
 class SetupWindow(SetupWindowBase):
@@ -42,11 +52,13 @@ class SetupWindow(SetupWindowBase):
         self.selectors = {}
         self.region_choices = {}
         self.selected_regions = {}
+        self.unlock_switch = None
+        steps = 3 if SEALED.is_file() else 2
         box = self._page(
             "device",
             "Make this computer yours",
             "Choose a device name and the regional settings for your system.",
-            "Step 1 of 2 · Your computer",
+            f"Step 1 of {steps} · Your computer",
             "mertensia-computer-symbolic",
         )
         group = Adw.PreferencesGroup(
@@ -102,7 +114,7 @@ class SetupWindow(SetupWindowBase):
             "account",
             "Create your account",
             "Your password protects your personal files and unlocks your encrypted home.",
-            "Step 2 of 2 · Your account",
+            f"Step 2 of {steps} · Your account",
             "mertensia-key-symbolic",
         )
         group = Adw.PreferencesGroup(title="About you")
@@ -128,8 +140,14 @@ class SetupWindow(SetupWindowBase):
         self.submit = self._actions(
             box,
             ("Back", lambda *_: self.stack.set_visible_child_name("device"), "flat"),
-            ("Create account", self._submit, "suggested-action"),
+            (
+                "Continue" if steps == 3 else "Create account",
+                self._submit,
+                "suggested-action",
+            ),
         )[-1]
+        if steps == 3:
+            self._build_unlock()
         box = self._page(
             "working",
             "Creating your account",
@@ -156,6 +174,58 @@ class SetupWindow(SetupWindowBase):
         )
         box.append(self.completion_message)
         self.stack.set_visible_child_name("device")
+
+    def _build_unlock(self):
+        box = self._page(
+            "unlock",
+            "Unlock the system disk",
+            "You’ll still use your password to sign in and unlock your files.",
+            "Step 3 of 3 · Startup",
+            "mertensia-key-symbolic",
+        )
+        group = Adw.PreferencesGroup()
+        self.unlock_switch = Adw.SwitchRow(
+            title="Unlock automatically with the TPM",
+            active=True,
+            subtitle="Use this computer’s security chip to unlock the system disk at startup.",
+        )
+        group.add(self.unlock_switch)
+        box.append(group)
+        self.key_group = Adw.PreferencesGroup(
+            title="System recovery key",
+            description="Enter the key you saved during installation. Hyphens are optional. Keep the key safe for recovery.",
+        )
+        self.unlock_key = Adw.PasswordEntryRow(title="Recovery key")
+        self.key_group.add(self.unlock_key)
+        box.append(self.key_group)
+        self.manual_note = Gtk.Label(
+            label="Setup will skip TPM enrollment. Keep your recovery key handy for startup. You can enable automatic unlock later.",
+            visible=False,
+            wrap=True,
+            xalign=0,
+            css_classes=["secondary-text"],
+        )
+        box.append(self.manual_note)
+        self.unlock_message = self._message(box)
+        self.unlock_switch.connect("notify::active", self._toggle_unlock)
+        self._actions(
+            box,
+            ("Back", self._back_to_account, "flat"),
+            ("Finish setup", self._submit, "suggested-action"),
+        )
+
+    def _toggle_unlock(self, *_args):
+        active = self.unlock_switch.get_active()
+        self.key_group.set_visible(active)
+        self.manual_note.set_visible(not active)
+        self.unlock_message.set_visible(False)
+        if not active:
+            self.unlock_key.set_text("")
+
+    def _back_to_account(self, *_args):
+        self.unlock_key.set_text("")
+        self.unlock_message.set_visible(False)
+        self.stack.set_visible_child_name("account")
 
     def _close_requested(self, *_args) -> bool:
         if self._close_dialog is not None:
@@ -379,6 +449,20 @@ class SetupWindow(SetupWindowBase):
             return
         values.pop("confirm")
         values.update(self._regional_values(), firstboot=True, admin=True)
+        if self.unlock_switch is not None:
+            if self.stack.get_visible_child_name() == "account":
+                self.stack.set_visible_child_name("unlock")
+                return
+            if self.unlock_switch.get_active():
+                try:
+                    values["recovery_key"] = recovery_key(self.unlock_key.get_text())
+                except UnlockError as error:
+                    self.unlock_message.set_text(str(error))
+                    self.unlock_message.set_visible(True)
+                    self.unlock_key.grab_focus()
+                    return
+                self.unlock_key.set_text("")
+            self.unlock_message.set_visible(False)
         self.submit.set_sensitive(False)
         self.busy = True
         self.message.set_visible(False)
@@ -389,12 +473,18 @@ class SetupWindow(SetupWindowBase):
             try:
                 data = self._create_account(values)
                 if not isinstance(data, dict):
-                    raise ValueError(
+                    raise SetupError(
                         "The account service returned an invalid response."
                     )
-            except Exception as error:
+            except SetupError as error:
                 data = {"event": "error", "message": str(error)}
+            except Exception:
+                data = {
+                    "event": "error",
+                    "message": "Could not finish setup. Check your settings and try again.",
+                }
             values["password"] = ""
+            values.pop("recovery_key", None)
             GLib.idle_add(self._done, data)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -412,14 +502,14 @@ class SetupWindow(SetupWindowBase):
         if responses:
             return json.loads(responses[-1])
         if result.returncode == 126:
-            raise ValueError(
+            raise SetupError(
                 "Authentication was cancelled. Try again to create the account."
             )
         if result.returncode == 127:
-            raise ValueError(
+            raise SetupError(
                 "Authorization failed. Sign in as an administrator and try again."
             )
-        raise ValueError("The account service returned no response. Please try again.")
+        raise SetupError("The account service returned no response. Please try again.")
 
     def _done(self, data: dict) -> bool:
         self.busy = False
@@ -431,6 +521,12 @@ class SetupWindow(SetupWindowBase):
             if isinstance(warning, str) and warning:
                 self.completion_message.set_text(warning)
             self.stack.set_visible_child_name("complete")
+        elif data.get("event") == "unlock-error":
+            self.submit.set_sensitive(True)
+            self.unlock_message.set_text(data["message"])
+            self.unlock_message.set_visible(True)
+            self.stack.set_visible_child_name("unlock")
+            self.unlock_key.grab_focus()
         else:
             self.message.set_text(data.get("message", "Account creation failed."))
             self.message.set_visible(True)

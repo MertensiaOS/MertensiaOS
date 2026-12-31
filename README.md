@@ -26,7 +26,7 @@ development.
 
 - [Install MertensiaOS](docs/installation.md) and save the root recovery key
   outside the live session. Enroll the boot certificate and use the key for the
-  first boot. You can enable automatic TPM unlock after account setup.
+  first boot. Setup offers automatic TPM unlock by default.
 - [Manage accounts](docs/accounts.md) and
   [update the OS and apps](docs/updates.md).
 - [Recover a system or restore files](docs/recovery.md).

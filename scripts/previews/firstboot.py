@@ -4,6 +4,7 @@
 import argparse
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 import mertensia.firstboot.ui as ui
@@ -90,7 +91,8 @@ def main():
             if args.theme == "dark"
             else Adw.ColorScheme.FORCE_LIGHT
         )
-        window = PreviewWindow(app)
+        with patch.object(ui, "SEALED", Path(__file__)):
+            window = PreviewWindow(app)
         window.unfullscreen()
         window.set_default_size(args.width, args.height)
         theme = Gtk.IconTheme.get_for_display(window.get_display())
@@ -110,6 +112,7 @@ def main():
         window.present()
         if args.check_selectors:
             check_selectors(window)
+            check_unlock(window)
         if not args.capture:
             return
         args.capture.mkdir(parents=True, exist_ok=True)
@@ -122,6 +125,8 @@ def main():
                 "picker-timezone",
                 "picker-empty",
                 "account",
+                "unlock",
+                "manual",
                 "error",
                 "working",
                 "complete",
@@ -184,6 +189,8 @@ def main():
                     active_picker._search_key(None, Gdk.KEY_Down, 0, 0)
                 elif key == "timezone":
                     active_picker.search.set_text("new zealand")
+            elif page == "manual":
+                window.unlock_switch.set_active(False)
             elif page == "error":
                 window._done(
                     {
@@ -202,6 +209,34 @@ def main():
         schedule(300, advance)
 
     run_preview(app, activate, capture=args.capture)
+
+
+def check_unlock(window):
+    """Exercise the sealed setup flow without handing a key to any service."""
+    window.entries["hostname"].set_text("mertensia-laptop")
+    window._next()
+    for field in ("password", "confirm"):
+        window.entries[field].set_text("Preview only")
+    window._submit()
+    assert window.stack.get_visible_child_name() == "unlock"
+    assert window.unlock_switch.get_active() and window.key_group.get_visible()
+    window.unlock_key.set_text("incomplete")
+    window._submit()
+    assert window.unlock_message.get_visible() and not window.busy
+    window.unlock_switch.set_active(False)
+    assert not window.unlock_key.get_text() and not window.key_group.get_visible()
+    assert window.manual_note.get_visible() and not window.unlock_message.get_visible()
+    window.unlock_switch.set_active(True)
+    window.unlock_key.set_text("private")
+    window._back_to_account()
+    assert not window.unlock_key.get_text()
+    assert window.stack.get_visible_child_name() == "account"
+    for field in ("hostname", "password", "confirm"):
+        window.entries[field].set_text("")
+    window.stack.set_visible_child_name("device")
+    print(
+        "PASS: automatic unlock default, key validation, opt-out and back", flush=True
+    )
 
 
 def check_selectors(window):
