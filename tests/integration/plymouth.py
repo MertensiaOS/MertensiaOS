@@ -82,11 +82,12 @@ class GraphicalBoot:
     def type_recovery(self):
         # A first frame can appear while Plymouth is still taking keyboard
         # control. Require the entry to remain visible before sending anything.
-        if self.stop.wait(0.5):
-            return
-        current = self.screenshot("current")
-        if not classify_ppm(current)[1]:
-            return
+        for _ in range(4):
+            if self.stop.wait(0.5):
+                return
+            current = self.screenshot("current")
+            if not classify_ppm(current)[1]:
+                return
         (self.work / (self.prefix + "-recovery.ppm")).write_bytes(current)
         for character in self.key + "\n":
             # Preserve the installer's uppercase, case-sensitive recovery key.
@@ -105,7 +106,7 @@ class GraphicalBoot:
             ]
             with self.lock:
                 qmp(self.monitor, "input-send-event", events=events)
-            if self.stop.wait(0.1):
+            if self.stop.wait(0.15):
                 return
         self.prompt_answered = True
         self.key = None
