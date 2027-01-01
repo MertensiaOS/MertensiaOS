@@ -174,7 +174,8 @@ class SystemOperations:
             )
         if result is None or result.returncode:
             raise UnlockError(
-                "Could not confirm automatic unlock. Keep your recovery key. "
+                "Automatic unlock may already be enabled, but setup could not verify it. "
+                "Keep your recovery key. "
                 "Retry or turn off the switch to finish without another attempt."
             )
 

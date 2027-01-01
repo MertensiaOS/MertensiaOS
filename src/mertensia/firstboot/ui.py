@@ -199,7 +199,13 @@ class SetupWindow(SetupWindowBase):
         self.key_group.add(self.unlock_key)
         box.append(self.key_group)
         self.manual_note = Gtk.Label(
-            label="Setup will skip TPM enrollment. Keep your recovery key handy for startup. You can enable automatic unlock later.",
+            label=(
+                "Setup will skip TPM enrollment. Keep your recovery key handy for startup.\n\n"
+                "An earlier attempt may already have enabled automatic unlock. "
+                "To disable it, sign in and run this command in a terminal.\n"
+                "sudo mertensia-reseal-root --disable-tpm-unlock"
+            ),
+            selectable=True,
             visible=False,
             wrap=True,
             xalign=0,

@@ -226,6 +226,11 @@ def check_unlock(window):
     window.unlock_switch.set_active(False)
     assert not window.unlock_key.get_text() and not window.key_group.get_visible()
     assert window.manual_note.get_visible() and not window.unlock_message.get_visible()
+    assert "may already have enabled" in window.manual_note.get_text()
+    assert (
+        "sudo mertensia-reseal-root --disable-tpm-unlock"
+        in window.manual_note.get_text()
+    )
     window.unlock_switch.set_active(True)
     window.unlock_key.set_text("private")
     window._back_to_account()

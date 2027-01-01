@@ -84,13 +84,19 @@ On **Unlock the system disk**, choose how to start your computer.
 - Leave **Unlock automatically with the TPM** on and enter the recovery key you
   saved during installation. You can omit the hyphens. You will still sign in
   with your account password.
-- Turn the switch off to enter the recovery key at every startup.
+- Turn the switch off to skip TPM enrollment. On a fresh installation, you will
+  need the recovery key at every startup.
 
 Select **Finish setup**. If the key is rejected, correct it and try again. If
 setup cannot confirm automatic unlock, keep the key and turn the switch off to
 finish without another attempt. If setup is interrupted, retry with the same
 username and password. If the sign-in screen does not open after setup succeeds,
 restart the computer.
+
+An interrupted or unsuccessful attempt may already have enabled automatic
+unlock. Turning the switch off leaves any existing enrollment in place. To
+[require the recovery key at startup](recovery.md#require-the-root-recovery-key-at-startup),
+sign in and run `sudo mertensia-reseal-root --disable-tpm-unlock`.
 
 To enable automatic unlock later, sign in and run this command in a terminal.
 

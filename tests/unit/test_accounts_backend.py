@@ -338,6 +338,31 @@ class AccountLifecycleTests(BackendTestCase):
         self.assertEqual(ops.create_count, 1)
         self.assertEqual(ops.retire_count, 1)
 
+    def test_skip_after_enrollment_timeout_preserves_slot_and_warns(self):
+        ops = FakeOperations()
+        ops.enroll_tpm = accounts.SystemOperations().enroll_tpm
+        request = dict(setup_request(), recovery_key="A" * 48)
+        slots = {"recovery"}
+
+        def timeout_after_enrollment(command, **kwargs):
+            self.assertEqual(command[-1], "--firstboot")
+            slots.add("tpm2")
+            return SimpleNamespace(returncode=124)
+
+        with mock.patch.object(
+            system_ops.subprocess, "run", side_effect=timeout_after_enrollment
+        ) as run:
+            status, reply = self.run_setup_helper(ops, request)
+            self.assertEqual(status, 1)
+            self.assertEqual(reply["event"], "unlock-error")
+            self.assertIn("may already be enabled", reply["message"])
+            self.assertFalse(self.paths.marker.exists())
+            self.assertEqual(self.run_setup_helper(ops)[0], 0)
+            run.assert_called_once()
+        self.assertEqual(slots, {"recovery", "tpm2"})
+        self.assertEqual(ops.authenticate_count, 1)
+        self.assertTrue(self.paths.marker.exists())
+
     def test_unlock_rejects_malformed_input_and_ordinary_account_requests(self):
         ops = FakeOperations()
         for bad in ("", "0" * 48, "A" * 49, None, 5, "Ａ" * 48):
