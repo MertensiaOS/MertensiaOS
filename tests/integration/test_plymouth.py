@@ -122,9 +122,15 @@ class GraphicalPlymouthTests(unittest.TestCase):
         observer.key = "AB-23"
         observer.stop = mock.Mock()
         observer.stop.wait.return_value = False
-        observer.screenshot = mock.Mock(return_value=b"P6\n1 1\n255\n\0\0\0")
-        with mock.patch.object(plymouth, "qmp") as qmp:
+        observer.screenshot = mock.Mock(return_value=b"frame")
+        with (
+            mock.patch.object(plymouth, "qmp") as qmp,
+            mock.patch.object(
+                plymouth, "classify_ppm", side_effect=[(True, True), (True, False)]
+            ),
+        ):
             observer.type_recovery()
+        self.assertEqual(observer.screenshot.call_count, 2)
         qmp.assert_not_called()
         self.assertEqual(observer.key, "AB-23")
 

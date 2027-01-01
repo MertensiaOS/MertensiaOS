@@ -96,6 +96,66 @@ class FirstbootTests(unittest.TestCase):
             self.ui.SetupWindow._submit(window)
         thread.assert_not_called()
 
+    def test_unlock_choice_controls_submission_and_clears_the_field(self):
+        for choice in (True, False, None):
+            with self.subTest(choice=choice):
+                values = self.values()
+                window = mock.Mock(
+                    busy=False,
+                    entries={
+                        key: mock.Mock(get_text=lambda v=v: v)
+                        for key, v in values.items()
+                    },
+                )
+                window._regional_values.return_value = {}
+                window.stack.get_visible_child_name.return_value = "account"
+                window.unlock_key.get_text.return_value = "abc234" * 8
+                sent = {}
+
+                def submit(request):
+                    sent.update(request)
+                    return {"event": "complete"}
+
+                window._create_account.side_effect = submit
+                if choice is None:
+                    window.unlock_switch = None
+                else:
+                    window.unlock_switch.get_active.return_value = choice
+                with (
+                    mock.patch.object(self.ui.threading, "Thread") as thread,
+                    mock.patch.object(self.ui.GLib, "idle_add"),
+                ):
+                    if choice is not None:
+                        self.ui.SetupWindow._submit(window)
+                        window.stack.set_visible_child_name.assert_called_once_with(
+                            "unlock"
+                        )
+                        thread.assert_not_called()
+                        window.stack.get_visible_child_name.return_value = "unlock"
+                    self.ui.SetupWindow._submit(window)
+                    thread.call_args.kwargs["target"]()
+                self.assertTrue(window.busy)
+                window._create_account.assert_called_once()
+                cleared = window._create_account.call_args.args[0]
+                self.assertNotIn("recovery_key", cleared)
+                self.assertEqual(cleared["password"], "")
+                if choice:
+                    self.assertEqual(sent["recovery_key"], "-".join(["ABC234"] * 8))
+                    window.unlock_key.set_text.assert_called_once_with("")
+                else:
+                    self.assertNotIn("recovery_key", sent)
+                    window.unlock_key.get_text.assert_not_called()
+
+    def test_unlock_failure_returns_to_key_entry_for_retry_or_skip(self):
+        window = mock.Mock(busy=True)
+        self.ui.SetupWindow._done(
+            window, {"event": "unlock-error", "message": "Check your key"}
+        )
+        window.stack.set_visible_child_name.assert_called_once_with("unlock")
+        self.assertFalse(window.busy)
+        window.unlock_message.set_text.assert_called_once_with("Check your key")
+        window.unlock_key.grab_focus.assert_called_once_with()
+
     def test_firstboot_close_keeps_setup_accessible_and_blocks_busy_exit(self):
         for busy in (False, True):
             with self.subTest(busy=busy):

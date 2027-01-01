@@ -121,11 +121,15 @@ sudo -n bash scripts/test-iso.sh --build --sealed "$keys" --accel kvm
 The harness adds its test agent before sealing the payload. It enrolls the test
 certificate in a private OVMF variable store and gives the initial boot entry
 three attempts. It confirms that the first boot requires recovery and that the
-health service clears the counter after desktop checks. It then enrolls TPM
-unlock and checks the signed PCR policy. On subsequent boots the agent can
-connect before systemd measures the signed `ready` phase into PCR 11. The
-harness waits for desktop health before testing the TPM token in userspace. The
-initial unlock must still succeed without a passphrase on normal boots.
+health service clears the counter after desktop checks. A fresh sealed run
+without upgrade or first-install failure fixtures submits an incorrect recovery
+key through the account helper, checks that setup remains open, and retries with
+the correct key. Upgrade and first-install failure fixtures use the standalone
+enrollment command. Both paths check the signed PCR policy. On subsequent boots
+the agent can connect before systemd measures the signed `ready` phase into PCR
+11\. The harness waits for desktop health before testing the TPM token in
+userspace. The initial unlock must still succeed without a passphrase on normal
+boots.
 
 On a cold boot after rollback, reading the deployment metadata can take several
 seconds. The sealed health service allows up to 20 seconds for the initial
@@ -295,6 +299,10 @@ Secure Boot and TPM 2.0. Record each result for the tested digest.
 - Check disk identity, in-use disk rejection, explicit erase confirmation,
   progress and saving the recovery key. Remove the ISO and finish setup. Check
   regional settings, keyboard and time zone.
+- On a sealed install, verify that **Unlock automatically with the TPM** starts
+  on. Correct a mistyped key, finish setup and cold boot without a key prompt.
+  On a separate fresh installation, turn the switch off, check that the field
+  clears and confirm that the next boot requests the recovery key.
 - Test the [graphical recovery prompt](plymouth.md#graphical-vm-acceptance)
   after changing TPM or Secure Boot state. Reseal root and verify automatic
   unlock. Check suspend, resume and home recovery on supported hardware.

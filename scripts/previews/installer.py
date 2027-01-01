@@ -62,7 +62,13 @@ class PreviewWindow(ui.InstallerWindow):
         GLib.timeout_add(1800, self._event, {"event": "recovery-key", "key": KEY})
 
     def _confirm_recovery(self, *_args):
-        self._event({"event": "complete"})
+        self._event(
+            {
+                "event": "complete",
+                "sealed_composefs": True,
+                "mok_fingerprint": "0123456789ABCDEF" * 4,
+            }
+        )
 
     def _save_recovery(self, *_args):
         dialog = Adw.AlertDialog(
@@ -130,6 +136,12 @@ def main():
             {"event": "phase", "message": "Copying the system image", "progress": 0.42}
         )
         window._event({"event": "recovery-key", "key": KEY})
+        if args.capture or args.page == "finish":
+            window._confirm_recovery()
+            assert window.enrollment_note.get_visible()
+            rows = window.enrollment_note.get_text().splitlines()[-2:]
+            assert all(len(row.rstrip(":").split(":")) == 16 for row in rows)
+            assert "".join(rows).replace(":", "") == "0123456789ABCDEF" * 4
         window.install_disk = "Example NVMe SSD at /dev/disk/by-id/nvme-EXAMPLE_512GB"
         window._show_failure(
             "The example TPM could not enroll the root volume. This is a preview diagnostic."

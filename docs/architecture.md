@@ -181,6 +181,15 @@ root volume with the recovery key on first boot. Optional TPM unlock binds PCRs
 7, 12 and 13 and requires a signed PCR 11 policy. systemd-homed manages
 encrypted user homes, which unlock with their account passwords.
 
+On sealed systems the last setup page offers TPM unlock by default. Turning it
+off omits the recovery key from the request and leaves the disk unchanged. The
+helper creates or authenticates the first administrator before passing the key
+through a pipe to `mertensia-reseal-root --firstboot`. It never saves the key in
+the account or setup record. This mode requires the sealed PCR public key and
+signed policy and does not replace existing TPM slots. The helper checks both
+unlock methods before committing setup. A failure leaves setup open for an
+authenticated retry or completion without another enrollment attempt.
+
 Installer helpers emit newline-delimited JSON events. Installation retains its
 temporary LUKS key until the UI sends `confirm-recovery` on stdin and unlock/key
 removal checks succeed. New installations format the encrypted ext4 root with

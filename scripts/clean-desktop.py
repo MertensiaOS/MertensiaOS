@@ -117,6 +117,21 @@ def clean_kernel_artifacts(root: Path):
         state.rmdir()
 
 
+def clean_selinux_artifacts(root: Path):
+    # RPM updates can recreate these empty directories. At boot tmpfiles
+    # creates /run/setrans and links /var/lib/selinux to the live policy store.
+    setrans = root / "run/setrans"
+    if setrans.exists():
+        setrans.rmdir()
+    store = root / "var/lib/selinux"
+    if store.is_symlink() or not store.exists():
+        return
+    temporary = store / "tmp"
+    if temporary.exists():
+        temporary.rmdir()
+    store.rmdir()
+
+
 def clean(*, installer=False):
     before = inventory()
     removing = sorted(name for name in before if excluded(name))
@@ -167,3 +182,4 @@ if __name__ == "__main__":
     clean(installer=args.installer)
     if args.selinux_module:
         install_modules(args.selinux_module)
+    clean_selinux_artifacts(Path("/"))

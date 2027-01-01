@@ -455,9 +455,10 @@ class InstallerWindow(SetupWindowBase):
         )
         self.enrollment_note = Gtk.Label(
             label="In MokManager, choose Enroll key from disk and select mertensia-mok.der on the installed EFI partition. "
-            "Check the fingerprint below before enrolling. Reboot and enter your recovery key. After setup, run sudo mertensia-reseal-root "
-            "to enable TPM unlock.",
+            "Check the fingerprint below before enrolling. Reboot and enter your recovery key. "
+            "Keep it handy to set up automatic unlock during first boot.",
             wrap=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
             xalign=0,
             visible=False,
         )
@@ -770,8 +771,10 @@ class InstallerWindow(SetupWindowBase):
         elif event == "complete":
             if data.get("sealed_composefs"):
                 digest = data.get("mok_fingerprint", "")
-                fingerprint = ":".join(
-                    digest[i : i + 2] for i in range(0, len(digest), 2)
+                # Keep the fingerprint readable on small installer displays.
+                pairs = [digest[i : i + 2] for i in range(0, len(digest), 2)]
+                fingerprint = ":\n".join(
+                    ":".join(pairs[i : i + 16]) for i in range(0, len(pairs), 16)
                 )
                 self.enrollment_note.set_text(
                     self.enrollment_note.get_text()

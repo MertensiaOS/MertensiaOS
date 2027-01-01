@@ -24,6 +24,31 @@ class HarnessTests(unittest.TestCase):
     def args(self, *arguments):
         return harness.parser().parse_args(arguments)
 
+    def test_setup_retries_bad_key_and_never_sends_it_to_additional_account(self):
+        key = "-".join(["ABC234"] * 8)
+        with (
+            mock.patch.object(guest, "role", return_value="payload"),
+            mock.patch.object(Path, "exists", return_value=False),
+            mock.patch.object(
+                guest,
+                "account_helper",
+                side_effect=[
+                    {"event": "unlock-error"},
+                    {"firstboot": True},
+                    {"firstboot": False},
+                ],
+            ) as helper,
+        ):
+            guest.create_accounts("fixture password", recovery_key=key)
+        wrong, retry, additional = helper.call_args_list
+        self.assertEqual(wrong.args[0], "mertensia-setup")
+        self.assertNotEqual(wrong.args[1]["recovery_key"], key)
+        self.assertEqual(
+            retry.args, (wrong.args[0], dict(wrong.args[1], recovery_key=key))
+        )
+        self.assertEqual(additional.args[0], guest.ACCOUNT)
+        self.assertNotIn("recovery_key", additional.args[1])
+
     def test_sealed_recovery_can_finish_after_the_old_health_deadline(self):
         with (
             mock.patch.object(guest, "role", return_value="payload"),

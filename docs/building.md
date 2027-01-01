@@ -229,8 +229,8 @@ builder detects the sealed layout from the payload label. An explicit
 and initramfs needed for live boot. The installer writes Fedora shim,
 MokManager, and the public certificate to the installed EFI partition. Its
 completion screen shows the certificate fingerprint for owner verification. Use
-the recovery key for first boot after enrollment and run
-`sudo mertensia-reseal-root` from the running system to enroll TPM unlock.
+the recovery key for first boot after enrollment. On the last setup screen,
+leave **Unlock automatically with the TPM** on and enter the key again.
 
 Test TPM policy with disposable LUKS volumes. PCR 7 covers Secure Boot, the
 signed PCR 11 policy covers the UKI, and PCRs 12 and 13 cover EFI companion

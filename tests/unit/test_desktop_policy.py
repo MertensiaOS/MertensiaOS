@@ -22,6 +22,37 @@ CHECK_SPEC.loader.exec_module(checks)
 
 
 class DesktopPolicyTests(unittest.TestCase):
+    def test_selinux_cleanup_removes_empty_rpm_directories_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            setrans = root / "run/setrans"
+            store = root / "var/lib/selinux"
+            setrans.mkdir(parents=True)
+            (store / "tmp").mkdir(parents=True)
+            policy.clean_selinux_artifacts(root)
+            policy.clean_selinux_artifacts(root)
+            self.assertFalse(setrans.exists())
+            self.assertFalse(store.exists())
+
+            active = root / "etc/selinux"
+            (active / "tmp").mkdir(parents=True)
+            store.symlink_to("../../etc/selinux")
+            policy.clean_selinux_artifacts(root)
+            self.assertTrue(store.is_symlink())
+            self.assertTrue((active / "tmp").is_dir())
+
+    def test_selinux_cleanup_rejects_unexpected_contents(self):
+        for name in ("run/setrans", "var/lib/selinux/tmp", "var/lib/selinux"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                directory = root / name
+                directory.mkdir(parents=True)
+                pending = directory / "pending"
+                pending.touch()
+                with self.assertRaises(OSError):
+                    policy.clean_selinux_artifacts(root)
+                self.assertTrue(pending.is_file())
+
     def test_kernel_cleanup_preserves_other_boot_files_and_nonempty_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

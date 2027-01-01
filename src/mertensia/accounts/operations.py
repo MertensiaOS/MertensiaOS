@@ -12,7 +12,7 @@ import dbus
 
 from . import capacity, state
 from .state import LifecyclePaths
-from .validation import RequestError, SETUP_USER, validate_password
+from .validation import RequestError, SETUP_USER, UnlockError, validate_password
 
 
 def hash_password(password: str) -> str:
@@ -149,6 +149,35 @@ class SystemOperations:
             raise RequestError(
                 "the password does not unlock the recovered initial administrator"
             ) from error
+
+    def enroll_tpm(self, key: str) -> None:
+        # Pass only the key over a private pipe. Keep tool diagnostics out of
+        # the JSON protocol and avoid retrying an unconfirmed mutation.
+        try:
+            result = subprocess.run(
+                [
+                    "/usr/bin/timeout",
+                    "--kill-after=10",
+                    "180",
+                    "/usr/bin/mertensia-reseal-root",
+                    "--firstboot",
+                ],
+                input=(key + "\n").encode("ascii"),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            result = None
+        if result is not None and result.returncode == 65:
+            raise UnlockError(
+                "Could not verify the recovery key. Check it and try again."
+            )
+        if result is None or result.returncode:
+            raise UnlockError(
+                "Automatic unlock may already be enabled, but setup could not verify it. "
+                "Keep your recovery key. "
+                "Retry or turn off the switch to finish without another attempt."
+            )
 
     def configure_machine(self, data: dict[str, Any]) -> None:
         subprocess.run(
